@@ -254,7 +254,9 @@ export function HabitPanel({ habit, state }: { habit: Habit; state: HabitState }
             >
               <ChevronLeft className="size-4" />
             </NavBtn>
-            <span className="w-28 truncate text-center font-medium">{label}</span>
+            <span className={`${isDay ? "w-18" : "w-28"} truncate text-center font-medium`}>
+              {label}
+            </span>
             {/* No hay "siguiente" desde hoy: el futuro no se corrige. */}
             <NavBtn
               label="Período siguiente"
