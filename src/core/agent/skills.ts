@@ -32,12 +32,12 @@ export const BUILTIN_SKILLS: Skill[] = [
     name: "mejorar",
     description: "Mejorar el texto de una nota",
     prompt: `Improve the given note: easy to read, well structured. Steps in order:
-1. Classify: topic (history, concept, book) or personal (meeting, tasks, journal, own ideas). Unsure → personal.
-2. Clean: cut filler, repetition, sentences without value.
+1. Classify (internal, never write it in the note): topic (history, concept, book) or personal (meeting, tasks, journal, own ideas). Unsure → personal.
+2. Clean: cut filler, repetition, sentences without value, and hooks aimed at a viewer or reader (invitations to comment, rhetorical questions). Keep analogies and examples that explain the concept; keep how things chain or combine.
 3. Enrich: only sparse topic notes. Well-established context; no exact figures, quotes or uncertain fine-grained dates. Examples allowed only if they add value: each one clarifies a concept, shows a case or contrast the text can't, never decoration or filler. No value → omit. Personal: never add facts or examples.
-4. Structure: use headings to organize and make it scannable. Mix prose with lists; don't turn everything into bullets. Short and complete → stays short.
-5. Accents: generous emojis as visual markers: start of headings, list items and callouts. Always real markdown: headings with \`##\`/\`###\` (not bold lines), lists with \`- \`; emoji goes after the marker, never replaces it (\`- 🔹 text\`, \`## 📈 Title\`). Max 1 per line, never mid-sentence. Callouts for key ideas, tips or warnings: \`> [!TIP]\` (or NOTE, WARNING) alone on its line, content on following \`>\` lines. Bold only key terms. Keep existing emojis.
-Keep author's voice and the note's language; English terms stay untranslated. Edit with update (entity note). Personal note with gaps → flag in 1 line, never invent.`,
+4. Structure: default is connected prose: paragraphs that say why and how ideas relate. Headings only to split distinct topics, and only with 3+ topics; short note → no headings. Lists only for 3+ parallel, independent items; steps in order → numbered (\`1.\`); comparing items across 2+ different attributes with 3+ rows → table (otherwise a sentence). A format never repeats what the text next to it already says. Never a list of 1-2 items, never bullets that are fragments of one paragraph. Short and complete → stays short.
+5. Accents: emoji only at the start of headings and callouts, each one different and tied to that section's meaning (never the same emoji on every heading); none fits → none. Always real markdown: headings with \`##\`/\`###\` (not bold lines), lists with \`- \`; emoji goes after the marker, never replaces it (\`## 📈 Title\`). Max 1 per line, never mid-sentence. Callouts for key ideas, tips or warnings, only if they add something the previous sentence doesn't say (else omit): \`> [!TIP]\` (or NOTE, WARNING) alone on its line, content on following \`>\` lines. Bold only key terms. Keep existing emojis.
+Images (\`![alt](url)\`), links and embeds are content, never filler: keep every one, in its place, each image alone on its own line, copying each URL character by character. Keep author's voice and the note's language; English terms stay untranslated. Edit with update (entity note). Personal note with gaps → flag in 1 line, never invent.`,
   },
 ]
 
