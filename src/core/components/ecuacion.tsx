@@ -133,8 +133,8 @@ export function editLatex(view: EditorView | undefined, pos: number) {
 // Copiar con ecuaciones: Notion ignora `$$x$$` si el clipboard trae text/html (verificado a mano),
 // así que con math en la selección solo va text/plain (formato docToNotionMarkdown). El HTML de
 // ProseMirror viaja en un MIME propio que Chrome conserva y Notion no lee: pegar adentro de
-// Bitácora lo recupera (pasteBitacora) sin perder formato. Sin math = copy normal de ProseMirror.
-export const BITACORA_MIME = "application/x-bitacora-html"
+// Octa lo recupera (pasteOcta) sin perder formato. Sin math = copy normal de ProseMirror.
+export const OCTA_MIME = "application/x-octa-html"
 
 export function copyWithMath(view: EditorView, event: ClipboardEvent, cut: boolean) {
   const slice = view.state.selection.content()
@@ -153,15 +153,15 @@ export function copyWithMath(view: EditorView, event: ClipboardEvent, cut: boole
     "text/plain",
     docToNotionMarkdown({ type: "doc", content: blocks } as TiptapDoc),
   )
-  event.clipboardData.setData(BITACORA_MIME, view.serializeForClipboard(slice).dom.innerHTML)
+  event.clipboardData.setData(OCTA_MIME, view.serializeForClipboard(slice).dom.innerHTML)
   if (cut) view.dispatch(view.state.tr.deleteSelection().scrollIntoView())
   return true
 }
 
 // pasteHTML vuelve a llamar handlePaste con el mismo event: el flag corta la recursión.
 let pasting = false
-export function pasteBitacora(view: EditorView, event: ClipboardEvent) {
-  const html = event.clipboardData?.getData(BITACORA_MIME)
+export function pasteOcta(view: EditorView, event: ClipboardEvent) {
+  const html = event.clipboardData?.getData(OCTA_MIME)
   if (pasting || !html) return false
   pasting = true
   try {

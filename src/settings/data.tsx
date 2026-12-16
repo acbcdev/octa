@@ -189,7 +189,7 @@ export function ExportPage() {
     try {
       const a = document.createElement("a")
       a.href = url
-      a.download = `bitacora-${new Date().toISOString().slice(0, 10)}.json`
+      a.download = `octa-${new Date().toISOString().slice(0, 10)}.json`
       a.click()
     } finally {
       URL.revokeObjectURL(url)

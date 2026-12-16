@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="33 79 404 325" fill="none" >
-  <!-- Bitácora: pulpo de línea. Claro en tabs oscuros, oscuro en tabs claros. -->
+  <!-- Octa: pulpo de línea. Claro en tabs oscuros, oscuro en tabs claros. -->
   <style>
     :is(path,circle){stroke:#f0f0f0}
     @media (prefers-color-scheme: light){ :is(path,circle){stroke:#242424} }

@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       workbox: { sourcemap: false },
       manifest: {
-        name: "Bitácora",
-        short_name: "Bitácora",
+        name: "Octa",
+        short_name: "Octa",
         lang: "es",
         // = --background dark (index.css). Splash y barra de estado sin salto de color.
         background_color: "#131315",

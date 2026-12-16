@@ -7,7 +7,7 @@ index 5bb89346860e3c334731755df48cfb72a6a9d3b7..9870b689438016290015c1706ce81fc2
  	if (!posInfo) return null;
  	const { doc } = view.state;
 -	const $pos = doc.resolve(posInfo.pos);
-+	// patch(bitacora): sobre la mitad inferior de un atom de bloque (blockMath, imagen) posAtCoords
++	// patch(octa): sobre la mitad inferior de un atom de bloque (blockMath, imagen) posAtCoords
 +	// devuelve la pos DESPUÉS del atom → nodeAfter es el siguiente bloque y el atom nunca es candidato.
 +	// `inside` apunta al atom: resolver ahí lo deja como nodeAfter.
 +	const insideNode = posInfo.inside >= 0 ? doc.nodeAt(posInfo.inside) : null;
@@ -20,7 +20,7 @@ index 5bb89346860e3c334731755df48cfb72a6a9d3b7..9870b689438016290015c1706ce81fc2
  	const nodeAfter = $pos.nodeAfter;
  	if (nodeAfter && nodeAfter.isAtom && !nodeAfter.isInline) {
 -		const nodePos = posInfo.pos;
-+		// patch(bitacora): $pos.pos, no posInfo.pos — con el resolve de arriba difieren y el
++		// patch(octa): $pos.pos, no posInfo.pos — con el resolve de arriba difieren y el
 +		// candidato quedaba con el nodo de un atom y el pos/dom del bloque siguiente.
 +		const nodePos = $pos.pos;
  		const depth = $pos.depth + 1;
@@ -35,7 +35,7 @@ index 48ce5bafcbf764d8bfe8dde7c0d8c679317e7e1a..34b86bc96ee5e7cb9c087a1784493eba
  	if (!posInfo) return null;
  	const { doc } = view.state;
 -	const $pos = doc.resolve(posInfo.pos);
-+	// patch(bitacora): sobre la mitad inferior de un atom de bloque (blockMath, imagen) posAtCoords
++	// patch(octa): sobre la mitad inferior de un atom de bloque (blockMath, imagen) posAtCoords
 +	// devuelve la pos DESPUÉS del atom → nodeAfter es el siguiente bloque y el atom nunca es candidato.
 +	// `inside` apunta al atom: resolver ahí lo deja como nodeAfter.
 +	const insideNode = posInfo.inside >= 0 ? doc.nodeAt(posInfo.inside) : null;
@@ -48,7 +48,7 @@ index 48ce5bafcbf764d8bfe8dde7c0d8c679317e7e1a..34b86bc96ee5e7cb9c087a1784493eba
  	const nodeAfter = $pos.nodeAfter;
  	if (nodeAfter && nodeAfter.isAtom && !nodeAfter.isInline) {
 -		const nodePos = posInfo.pos;
-+		// patch(bitacora): $pos.pos, no posInfo.pos — con el resolve de arriba difieren y el
++		// patch(octa): $pos.pos, no posInfo.pos — con el resolve de arriba difieren y el
 +		// candidato quedaba con el nodo de un atom y el pos/dom del bloque siguiente.
 +		const nodePos = $pos.pos;
  		const depth = $pos.depth + 1;

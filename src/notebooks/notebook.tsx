@@ -175,7 +175,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
   if (!notebook) return <MissingNotebook />
 
   // Índice del notebook: header + búsqueda + notas + Nueva nota. Desktop: segundo Sidebar (derecha).
-  // Mobile: adentro del bottom sheet. Mismo contenido, otro contenedor. Variant E ("UI Bitácora",
+  // Mobile: adentro del bottom sheet. Mismo contenido, otro contenedor. Variant E ("UI Octa",
   // .scratch/sidebar-redesign): header compacto + chips, búsqueda con /, filas con frescura y
   // footer con Nueva nota. Solo la lista scrollea — cabecera y acciones quedan fijas.
   const index = (

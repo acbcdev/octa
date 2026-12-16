@@ -46,7 +46,7 @@ export function Login() {
       <section className="flex flex-1 flex-col justify-between gap-8 p-6 sm:p-12 lg:bg-hero lg:p-16">
         <img src="/favicon.svg" alt="" className="size-12 sm:size-24" />
         <div>
-          <h1 className="text-4xl font-semibold tracking-tighter sm:text-8xl">Bitácora</h1>
+          <h1 className="text-4xl font-semibold tracking-tighter sm:text-8xl">Octa</h1>
           {/* Se oculta al enfocar el input (mobile) para dejarle aire al teclado. */}
           <p className="mt-3 max-w-md text-lg text-muted-foreground transition-opacity duration-200 group-has-[input:focus]:opacity-0 sm:mt-6 sm:text-xl lg:group-has-[input:focus]:opacity-100">
             Tu registro de estudio. Repasá, trackeá, avanzá.

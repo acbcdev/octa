@@ -83,7 +83,7 @@ export function MobileDrawer({
           <div className="flex h-14 shrink-0 items-center px-4">
             <Link to="/" className="flex items-center gap-2">
               <Logo />
-              <span className="text-lg font-semibold tracking-tight">Bitácora</span>
+              <span className="text-lg font-semibold tracking-tight">Octa</span>
             </Link>
           </div>
 

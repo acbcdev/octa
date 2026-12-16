@@ -155,7 +155,7 @@ export function Sidebar({
       <SidebarHeader className="flex-row items-center justify-between gap-0 pt-4 pr-2 pb-2 pl-4">
         <NavLink to="/" aria-label="Inicio" className="flex items-center gap-2">
           <Logo />
-          <span className="text-lg font-semibold tracking-tight">Bitácora</span>
+          <span className="text-lg font-semibold tracking-tight">Octa</span>
         </NavLink>
         <SidebarTrigger />
       </SidebarHeader>

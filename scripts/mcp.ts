@@ -1,4 +1,4 @@
-// MCP server (stdio) de bitacora: expone las mismas `agentTools` que el Agente del browser.
+// MCP server (stdio) de octa: expone las mismas `agentTools` que el Agente del browser.
 // Correr: tsx --tsconfig tsconfig.app.json scripts/mcp.ts (registrado con `claude mcp add`).
 //
 // Sin aprobación propia: cada escritura se aplica directo, la aprobación la pone el cliente MCP
@@ -69,7 +69,7 @@ const view: AgentView = {
   },
 }
 
-const server = new Server({ name: "bitacora", version: "1.0.0" }, { capabilities: { tools: {} } })
+const server = new Server({ name: "octa", version: "1.0.0" }, { capabilities: { tools: {} } })
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: agentTools.map((t) => ({
@@ -108,4 +108,4 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
 })
 
 await server.connect(new StdioServerTransport())
-console.error("bitacora MCP listo")
+console.error("octa MCP listo")

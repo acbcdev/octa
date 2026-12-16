@@ -34,7 +34,7 @@ import { Outline } from "@/core/components/outline"
 import { SlashMenu, isSlashMenuActive, slashMenuPluginKey } from "@/core/components/slash-menu"
 import { exitSuggestion } from "@tiptap/suggestion"
 import { BlockMarquee } from "@/core/components/block-marquee"
-import { BITACORA_MIME, copyWithMath, editLatex, pasteBitacora } from "@/core/components/ecuacion"
+import { OCTA_MIME, copyWithMath, editLatex, pasteOcta } from "@/core/components/ecuacion"
 import { FormatBubbleMenu } from "@/core/components/bubble-menu"
 import { useAiEdit } from "@/core/components/ai-edit"
 import { TableHoverControls } from "@/core/components/table-controls"
@@ -190,9 +190,9 @@ function pasteIntoEditor(
   event: ClipboardEvent,
   onPaste?: (text: string) => string,
 ) {
-  // Copia propia con ecuaciones (ver copyWithMath): el HTML viene en el MIME de Bitácora.
+  // Copia propia con ecuaciones (ver copyWithMath): el HTML viene en el MIME de Octa.
   // En la reentrada de pasteHTML devuelve false y ProseMirror pega el slice por default.
-  if (event.clipboardData?.getData(BITACORA_MIME)) return pasteBitacora(view, event)
+  if (event.clipboardData?.getData(OCTA_MIME)) return pasteOcta(view, event)
   // Imagen en el portapapeles (screenshot copiado, o archivo copiado del finder):
   // sube al store y lo inserta. Sin esto, pegar imagen era un silencio total —
   // `raw` venía vacío y caía al default de ProseMirror, que no hace nada.

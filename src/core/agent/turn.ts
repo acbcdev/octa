@@ -28,7 +28,7 @@ export const THINKING_BUDGET = 4000
 const NO_THINKING = /^claude-(3-5|3-haiku|3-opus|3-sonnet|2|instant)/
 
 // Namespace propio en providerOptions de la parte reasoning: guarda cuánto tardó el paso.
-export const THINK_NS = "bitacora"
+export const THINK_NS = "octa"
 export const thinkingMs = (p: { providerOptions?: Record<string, Record<string, unknown>> }) => {
   const ms = p.providerOptions?.[THINK_NS]?.thinkingMs
   return typeof ms === "number" ? ms : undefined

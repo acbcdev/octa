@@ -2,7 +2,7 @@
 
 ## Pregunta que se respondió
 
-¿Qué lenguaje visual adopta Bitácora? Se tomó el **concepto** de 6 referencias (Dribbble: apps de
+¿Qué lenguaje visual adopta Octa? Se tomó el **concepto** de 6 referencias (Dribbble: apps de
 bienestar + dashboards Skymetrics/allocation), no sus layouts. La estructura de la app no cambia.
 
 **Prototipo (fuente primaria):** branch `prototype/design-system`, commit `bb5fcf0` —

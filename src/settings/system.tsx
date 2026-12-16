@@ -57,7 +57,7 @@ export function AboutPage() {
         <Row label="Cloudflare Web Analytics" desc="Métricas de rendimiento. Sin cookies." />
         <Row
           label="Proveedor del Agente"
-          desc="Recibe tus prompts y las notas que el Agente lea, con tu key. Bitácora no paga ni ve esos tokens."
+          desc="Recibe tus prompts y las notas que el Agente lea, con tu key. Octa no paga ni ve esos tokens."
         />
       </Group>
     </Page>

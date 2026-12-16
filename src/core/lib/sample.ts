@@ -11,7 +11,7 @@ type Sample = {
   sidebar: Record<"pinned" | "active" | "recent" | "chats", SidebarGroup>
 }
 
-const KEY = "bitacora:sample"
+const KEY = "octa:sample"
 const DEFAULTS: Sample = {
   habits: 3,
   notebooks: 6,
@@ -46,5 +46,5 @@ export function useSaveSample(ready: boolean, patch: Partial<Sample>) {
   }, [json])
 }
 
-// Debug: `localStorage.setItem("bitacora:debug-loading", "1")` + recargar deja los skeletons fijos.
-export const forceLoading = () => localStorage.getItem("bitacora:debug-loading") === "1"
+// Debug: `localStorage.setItem("octa:debug-loading", "1")` + recargar deja los skeletons fijos.
+export const forceLoading = () => localStorage.getItem("octa:debug-loading") === "1"

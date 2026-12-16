@@ -1,4 +1,4 @@
-# Handoff — bitacora (app de gestión de estudio)
+# Handoff — octa (app de gestión de estudio)
 
 **Fecha:** 2026-07-23
 **Repo:** `/Users/acbc/Dev/projects/bitacora` — git init hecho, **cero commits, cero archivos**. Greenfield total.

@@ -123,9 +123,9 @@ export function finishTimer(name: string, seconds: number) {
     // Chrome Android tira "Illegal constructor" con `new Notification` — ahí sólo vale vía SW.
     // Sin SW registrado (dev en desktop) cae al constructor, que en desktop sí anda.
     void navigator.serviceWorker?.getRegistration().then((reg) => {
-      if (reg) return reg.showNotification("Bitácora", { body })
+      if (reg) return reg.showNotification("Octa", { body })
       // oxlint-disable-next-line no-new -- la notificación es puro efecto, no hay nada que guardar
-      new Notification("Bitácora", { body })
+      new Notification("Octa", { body })
     })
   }
 }

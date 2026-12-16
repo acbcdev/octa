@@ -25,7 +25,7 @@ export const SNAPSHOT_KEY = ["snapshot"]
 // Escritura que no salió del editor (el Agente aprobó/aplicó/deshizo): los borradores abiertos
 // descartan su estado local y releen. Sin esto el draft (autoridad, ADR 0015) muestra el texto
 // viejo y el próximo autosave pisa el cambio.
-const EXTERNAL_WRITE = "bitacora:external-write"
+const EXTERNAL_WRITE = "octa:external-write"
 export const notifyExternalWrite = () => window.dispatchEvent(new Event(EXTERNAL_WRITE))
 export const onExternalWrite = (fn: () => void) => {
   window.addEventListener(EXTERNAL_WRITE, fn)
