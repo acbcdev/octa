@@ -42,6 +42,8 @@ import { BlockControls } from "@/core/components/block-controls"
 import { BlockHoldDrag, BlockTouch } from "@/core/components/block-touch"
 import { useIsMobile } from "@/core/lib/hooks/use-mobile"
 import { BlockFlip } from "@/core/components/block-flip"
+import { LinkHover } from "@/core/components/link-hover"
+import { PlainUrlLinks } from "@/core/components/plain-url-links"
 import { CrossBlockSelect } from "@/core/components/cross-block-select"
 import { BlockSelectionKeys, collapseBlockSelection } from "@/core/components/block-selection-keys"
 import { EditorLightbox } from "@/core/components/editor-lightbox"
@@ -114,7 +116,13 @@ const ResizableImage = Image.extend({
 
 function editorExtensions(onMathClick: (pos: number) => void) {
   return [
-    StarterKit.configure({ codeBlock: false, bold: false, dropcursor: false, blockquote: false }),
+    StarterKit.configure({
+      link: { openOnClick: false },
+      codeBlock: false,
+      bold: false,
+      dropcursor: false,
+      blockquote: false,
+    }),
     // `> ` + espacio es del Desplegable (editor-blocks/01): la cita queda solo por /cita. Pegar
     // `> texto` sigue dando cita (eso es el parser de tiptap-markdown, no una input rule).
     Blockquote.extend({ addInputRules: () => [], addKeyboardShortcuts: () => ({}) }),
@@ -149,6 +157,7 @@ function editorExtensions(onMathClick: (pos: number) => void) {
     NodeRange,
     CrossBlockSelect,
     BlockFlip,
+    PlainUrlLinks,
     BlockSelectionKeys,
     // Formato visible (historia 4): color y highlight son marks oficiales con la paleta fija
     // de 8 (ver bubble-menu.tsx). TextStyleKit trae TextStyle + Color; el resto (fuentes,
@@ -447,6 +456,7 @@ export function Editor({
           </>
         ))}
       {editor && <BlockMarquee editor={editor} host={host} />}
+      <LinkHover host={host} />
       {/* Bubble de formato (historia 4): aparece con selección no vacía. */}
       {editor && <FormatBubbleMenu editor={editor} runAi={runAi} />}
       <EditorLightbox
