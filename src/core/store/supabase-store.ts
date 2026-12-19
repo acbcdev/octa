@@ -49,9 +49,12 @@ export function supabaseStore(): Store {
       },
       async save({ id, ...values }) {
         const table = getSupabase().from("skills")
-        const { error } = id ? await table.update(values).eq("id", id) : await table.insert(values)
+        const { data, error } = id
+          ? await table.update(values).eq("id", id).select("*").single()
+          : await table.insert(values).select("*").single()
         if (error)
           throw error.code === "23505" ? new Error("Ya existe un skill con ese nombre") : error
+        return data
       },
       // Hard delete (ADR 0028).
       async remove(id) {

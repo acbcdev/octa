@@ -38,6 +38,7 @@ import { NoteSkeleton } from "@/core/components/skeletons"
 import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
+import { HabitTimerHost } from "@/habits/habit-timer"
 import { AgentUiContext, useDialogState, type AgentUi } from "@/agent/agent-ui"
 import type { Picked } from "@/agent/attachments"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
@@ -195,6 +196,7 @@ function Shell({ user }: { user: AuthUser }) {
               onAgent={notebookId ? undefined : () => setAgentOpen(true)}
             />
           )}
+          <HabitTimerHost />
           {jumps.map(([n, c]) => (
             <NotebookHotkey key={n} n={n} id={c.id} />
           ))}

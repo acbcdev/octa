@@ -15,7 +15,7 @@ import { useSafeHotkeys } from "@/core/lib/hooks/use-safe-hotkeys"
 import { deriveHabit, parseDay, type HabitState } from "@/habits/habits"
 import { useHabitLog, useHabits, useSetDay } from "@/habits/habits.api"
 import { HabitsDialog } from "@/habits/habits-dialog"
-import { useHabitTimer } from "@/habits/use-habit-timer"
+import { useHabitTimer } from "@/habits/habit-timer"
 import { HabitZoom } from "@/habits/habit-zoom"
 import { HabitFold } from "@/habits/habit-fold"
 import { HabitListRow } from "@/habits/habit-list"
@@ -41,7 +41,7 @@ export function HabitTiles() {
     [habits, log, day],
   )
 
-  const { runningId, shown, clock, toggle } = useHabitTimer(habits, log)
+  const { runningId, shown, clock, toggle } = useHabitTimer()
   const { lingering, leaving, arrived } = useHabitLinger(entries)
 
   // La acción rápida del cuerpo del tile, que es la misma que dispara el chord h>N.

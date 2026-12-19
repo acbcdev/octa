@@ -1,98 +1,107 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { SkillsSettings } from "@/agent/skills-settings"
 import { BUILTIN_SKILLS } from "@/core/agent/skills"
-import type { SkillRow } from "@/core/types/database"
+import { store } from "@/core/store"
 
-const { rows, save } = vi.hoisted(() => ({
-  rows: [] as SkillRow[],
-  save: vi.fn(),
-}))
-
-// Store en memoria con el contrato real: `save` sin id crea, con id edita, nombre repetido tira.
-vi.mock("@/core/store", () => ({
-  store: {
-    skills: {
-      list: async () => [...rows],
-      save: async ({ id, ...v }: { id?: string; name: string }) => {
-        save({ id, ...v })
-        if (rows.some((r) => r.name === v.name && r.id !== id))
-          throw new Error("Ya existe un skill con ese nombre")
-        if (id)
-          rows.splice(
-            rows.findIndex((r) => r.id === id),
-            1,
-            { ...rows.find((r) => r.id === id)!, ...v } as SkillRow,
-          )
-        else
-          rows.push({ id: `r${rows.length + 1}`, user_id: "u", created_at: "", ...v } as SkillRow)
-      },
-      remove: async (id: string) => {
-        rows.splice(
-          rows.findIndex((r) => r.id === id),
-          1,
-        )
-      },
-    },
-  },
-}))
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }))
 
 const explicar = BUILTIN_SKILLS.find((s) => s.name === "explicar")!
 
+beforeEach(() => {
+  localStorage.clear()
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 function setup() {
-  rows.length = 0
-  save.mockClear()
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      {/* Ajustes monta esto dentro de un DrialogContent; acá alcanza con el contenedor. */}
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      {/* Ajustes monta esto dentro de un DialogContent; acá alcanza con el contenedor. */}
       <SkillsSettings />
     </QueryClientProvider>,
   )
 }
+
 const open = (name: string) => fireEvent.click(screen.getByText(`/${name}`))
 const setDescription = (value: string) =>
   fireEvent.change(screen.getByLabelText("Descripción del skill"), { target: { value } })
+const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
 test("editar un built-in crea UN override y los autosaves siguientes lo editan (sin duplicar)", async () => {
   setup()
   open("explicar")
   setDescription("primera")
-  await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 3000 })
-  expect(save.mock.calls[0]![0]).toMatchObject({
-    id: undefined,
+  await advance(800)
+
+  const [first] = await store.skills.list()
+  expect(first).toMatchObject({
     name: "explicar",
     description: "primera",
     prompt: explicar.prompt,
   })
 
   setDescription("segunda")
-  await waitFor(() => expect(save).toHaveBeenCalledTimes(2), { timeout: 3000 })
-  // Mismo skill: la 2da vez resuelve el id del override ya creado en vez de crear otro.
-  expect(save.mock.calls[1]![0]).toMatchObject({ id: "r1", description: "segunda" })
+  await advance(800)
+
+  const rows = await store.skills.list()
   expect(rows).toHaveLength(1)
+  expect(rows[0]).toMatchObject({
+    id: first.id,
+    name: "explicar",
+    description: "segunda",
+  })
 })
 
 test("un skill nuevo no toca el Store mientras no tenga prompt", async () => {
   setup()
   fireEvent.click(screen.getByRole("button", { name: /Nuevo$/ }))
   fireEvent.change(screen.getByLabelText("Nombre del skill"), { target: { value: "poema" } })
-  await new Promise((r) => setTimeout(r, 1100))
-  expect(save).not.toHaveBeenCalled()
+  await advance(1100)
+
+  expect(await store.skills.list()).toEqual([])
   expect(screen.getByText(/falta el prompt/)).toBeTruthy()
+})
+
+test("autosave usa el id devuelto por save sin listar el Store de más", async () => {
+  setup()
+  await act(async () => {})
+  const listSpy = vi.spyOn(store.skills, "list")
+
+  open("explicar")
+  setDescription("primera")
+  await advance(800)
+
+  // Solo la invalidación de React Query vuelve a listar (no rowOf ni fresh).
+  expect(listSpy).toHaveBeenCalledTimes(1)
+  listSpy.mockRestore()
 })
 
 test("Restaurar de fábrica descarta el autosave pendiente: no reescribe el override", async () => {
   setup()
   open("explicar")
   setDescription("primera")
-  await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 3000 })
+  await advance(800)
+  expect(await store.skills.list()).toHaveLength(1)
+
   setDescription("segunda")
   fireEvent.pointerDown(screen.getByLabelText("Acciones del skill"), { button: 0, ctrlKey: false })
-  fireEvent.click(await screen.findByText("Restaurar de fábrica"))
-  await new Promise((r) => setTimeout(r, 1100))
-  expect(save).toHaveBeenCalledTimes(1)
-  expect(rows).toHaveLength(0)
+  await act(async () => {})
+  fireEvent.click(screen.getByText("Restaurar de fábrica"))
+  await advance(1100)
+
+  expect(await store.skills.list()).toEqual([])
+  expect(screen.getByLabelText("Descripción del skill")).toHaveValue(explicar.description)
+
+  // Volver a editar tras restaurar crea un override limpio (sin reusar el id borrado).
+  setDescription("tercera")
+  await advance(800)
+  expect(await store.skills.list()).toMatchObject([{ name: "explicar", description: "tercera" }])
 })
 
 test("Esc en el modo grande lo cierra sin dejar pasar el evento a Ajustes", () => {
