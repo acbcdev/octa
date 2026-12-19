@@ -3,6 +3,7 @@ import { FileText, Target } from "lucide-react"
 import { ItemIcon } from "@/core/components/icon"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { cn } from "@/core/lib/utils"
+import { contextRefKey } from "@/core/agent/attachments"
 import type { OpenContext } from "@/core/agent/prompt"
 import { rankContext, type PickKind, type RankedItem } from "@/core/agent/rank-context"
 
@@ -16,9 +17,6 @@ const TABS: { id: Tab; name: string }[] = [
   { id: "habito", name: "Hábitos" },
 ]
 const ICON = { nota: FileText, notebook: undefined, habito: Target }
-
-// Lo ya adjuntado (o abierto con chip) no se vuelve a ofrecer.
-const optionKey = (o: { kind: PickKind; id: string }) => `${o.kind}:${o.id}`
 
 // Estado y teclado compartidos por `@` y `+`: ↑↓ recorren, ←→ cambian de categoría (`arrows`).
 export function useContextList(
@@ -35,7 +33,9 @@ export function useContextList(
   const options = useMemo(
     () =>
       snap
-        ? rankContext(snap, open, query, tab).filter((o) => !key.split(",").includes(optionKey(o)))
+        ? rankContext(snap, open, query, tab).filter(
+            (o) => !key.split(",").includes(contextRefKey(o)),
+          )
         : [],
     // `open` entra por id/kind: el objeto se recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,7 +115,7 @@ export function ContextList({
           const Icon = ICON[o.kind]
           return (
             <div
-              key={optionKey(o)}
+              key={contextRefKey(o)}
               role="option"
               tabIndex={-1}
               aria-selected={i === active}

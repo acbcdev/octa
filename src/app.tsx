@@ -40,7 +40,7 @@ import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost } from "@/habits/habit-timer"
 import { AgentUiContext, useDialogState, type AgentUi } from "@/agent/agent-ui"
-import type { Picked } from "@/agent/attachments"
+import type { Picked } from "@/core/agent/attachments"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
 import { returnTo } from "@/login/return-to"
 

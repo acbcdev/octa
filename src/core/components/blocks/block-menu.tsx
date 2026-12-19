@@ -30,7 +30,7 @@ import {
 import { NODE } from "@/core/lib/tiptap-markdown"
 import { EDIT_SKILLS } from "@/core/agent/edit-skill"
 import { sliceMd } from "@/core/components/ai-edit"
-import type { Picked } from "@/agent/attachments"
+import type { Picked } from "@/core/agent/attachments"
 import { parseAgentSettings, PROVIDER_KEY, resolveSkillModel } from "@/core/agent/provider"
 import { editEmptyMath } from "@/core/components/ecuacion"
 import { isLive, topmostBlocks, type BlockTarget } from "@/core/components/blocks/block-tree"

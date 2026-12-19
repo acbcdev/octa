@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai"
-import { SKILL_TAG } from "@/core/agent/attachments"
+import { inspectUserMessage } from "@/core/agent/attachments"
 
 export type ContextPart = "system" | "tools" | "skills" | "attachments" | "messages" | "toolResults"
 export type ContextParts = Record<ContextPart, number>
@@ -29,18 +29,19 @@ export function contextParts(
   for (const m of messages) {
     if (m.role === "system") c.system += m.content.length
     else if (m.role === "tool") c.toolResults += size(m.content)
-    else if (typeof m.content === "string") c.messages += m.content.length
+    else if (m.role === "user") {
+      const u = inspectUserMessage(m)
+      c.messages += u.textChars
+      c.skills += u.skillChars
+      c.attachments += u.attachmentChars
+    } else if (typeof m.content === "string") c.messages += m.content.length
     else
-      m.content.forEach((p, i) => {
-        if (p.type === "text") {
-          // userMessage(): parte 0 = lo que tipeó; <skill> = instrucción; el resto = adjuntos.
-          if (m.role === "user" && p.text.startsWith(`<${SKILL_TAG}`)) c.skills += p.text.length
-          else if (m.role === "user" && i > 0) c.attachments += p.text.length
-          else c.messages += p.text.length
-        } else if (p.type === "file" || p.type === "image") c.attachments += IMAGE
+      for (const p of m.content) {
+        if (p.type === "text") c.messages += p.text.length
+        else if (p.type === "file") c.attachments += IMAGE
         else if (p.type === "tool-call" || p.type === "tool-result") c.toolResults += size(p)
         else if (p.type !== "reasoning") c.messages += size(p) // reasoning no vuelve al prompt
-      })
+      }
   }
   const sum = Object.values(c).reduce((a, b) => a + b, 0) || 1
   for (const k of Object.keys(c) as ContextPart[]) c[k] = Math.round((c[k] / sum) * total)

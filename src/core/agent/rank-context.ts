@@ -1,9 +1,10 @@
+import type { ContextRef } from "@/core/agent/attachments"
 import type { Snapshot } from "@/core/store/types"
 
 // Orden del picker de contexto (`+` y `@` del composer): sale de lo que el usuario tiene abierto.
 // Puro: Snapshot → lista. `useOpenContext` (agent-panel) ya resuelve ese contexto para el sidebar,
 // el dialog de Repaso y /chat, así que acá no hay lógica por superficie.
-export type PickKind = "nota" | "notebook" | "habito"
+export type PickKind = ContextRef["kind"]
 type Group = "aqui" | "reciente" | "hoy" | "otros"
 export type Open = { kind: "nota" | "notebook"; id: string } | null
 

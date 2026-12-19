@@ -1,6 +1,6 @@
 import { useEffect, useReducer, type RefObject } from "react"
 import { useAgentUi } from "@/agent/agent-ui"
-import { addPicked, type Picked } from "@/agent/attachments"
+import { addPicked, type Picked } from "@/core/agent/attachments"
 import { usePickRef } from "@/agent/attach-menu"
 
 // Input del chat: texto, caret, adjuntos y chip de contexto se mueven juntos. `ctxId` es la nota
