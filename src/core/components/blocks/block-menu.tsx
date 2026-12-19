@@ -27,15 +27,14 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/core/ui/dropdown-menu"
-import { toast } from "sonner"
-import { docToMarkdown, NODE } from "@/core/lib/tiptap-markdown"
+import { NODE } from "@/core/lib/tiptap-markdown"
 import { EDIT_SKILLS } from "@/core/agent/edit-skill"
 import { sliceMd } from "@/core/components/ai-edit"
 import type { Picked } from "@/agent/attachments"
 import { parseAgentSettings, PROVIDER_KEY, resolveSkillModel } from "@/core/agent/provider"
 import { editEmptyMath } from "@/core/components/ecuacion"
-import type { BlockTarget } from "@/core/components/block-drag"
-import { duplicate, isLive, removeBlock } from "@/core/components/block-ops"
+import { isLive, topmostBlocks, type BlockTarget } from "@/core/components/blocks/block-tree"
+import { copyBlocks, duplicateBlocks, removeBlocks } from "@/core/components/blocks/block-ops"
 
 const itemIcon = "size-4 text-fg-secondary"
 
@@ -93,15 +92,12 @@ export const CONVERTS: Array<{
     can: (e) => e.can().toggleCodeBlock(),
     apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().toggleCodeBlock().run(),
   },
-  // blockMath es atom (sin contenido, solo attrs.latex): no se transforma, se reemplaza el
-  // nodo. El texto del bloque pasa a ser el LaTeX; bloque vacío → editor de ecuación.
   {
     label: "Ecuación",
     icon: <SigmaIcon />,
     can: () => true,
     apply: (e, t) => {
       const isItem = t.node.type.name === "listItem" || t.node.type.name === "taskItem"
-      // Ítem: solo su primer párrafo (textContent del ítem incluye las sublistas).
       const latex = (isItem ? t.node.firstChild : t.node)?.textContent.trim() ?? ""
       const math = { type: NODE.blockMath, attrs: { latex } }
       if (!isItem) {
@@ -110,8 +106,6 @@ export const CONVERTS: Array<{
           .insertContentAt({ from: t.pos, to: t.pos + t.node.nodeSize }, math)
           .run()
       } else {
-        // blockMath no cabe en bulletList/taskList: reemplazar el ítem directo partía la lista
-        // y dejaba un resto arriba. Primero lift (el ítem sale como párrafo), luego se reemplaza.
         e.chain()
           .setTextSelection(t.pos + 2)
           .focus()
@@ -128,14 +122,11 @@ export const CONVERTS: Array<{
   },
 ]
 
-// Selección de texto dentro del contenido del bloque: los comandos de conversión
-// (toggleList incluido) operan sobre ella y transforman el bloque entero.
 const rangeOf = (t: BlockTarget) => ({
   from: t.pos + 1,
   to: t.pos + t.node.nodeSize - 1,
 })
 
-// Header del menú (estilo Notion): tipo del bloque. Nodo sin entrada → sin header.
 const BLOCK_LABELS: Record<string, string> = {
   paragraph: "Párrafo",
   bulletList: "Lista",
@@ -152,29 +143,10 @@ const BLOCK_LABELS: Record<string, string> = {
 }
 const labelOf = (n: Node) =>
   n.type.name === "heading" ? `Heading ${n.attrs.level}` : BLOCK_LABELS[n.type.name]
-// El ítem de lista no tiene nombre propio: toma el de su lista (Lista, Lista numerada, To-do).
+
 export const blockLabel = (doc: Node, t: BlockTarget) =>
   labelOf(t.node) ?? labelOf(doc.resolve(t.pos).parent)
 
-// Copiar como Markdown. Ítem suelto: se envuelve en su lista padre (con sus attrs) para que
-// salga con su marcador (`- `, `1. `, `- [ ] `) — un listItem pelado no serializa.
-async function copyMarkdown(editor: Editor, t: BlockTarget) {
-  const parent = editor.state.doc.resolve(t.pos).parent
-  const node = t.node.type.name.endsWith("Item")
-    ? {
-        type: parent.type.name,
-        attrs: parent.attrs,
-        content: [t.node.toJSON()],
-      }
-    : t.node.toJSON()
-  await navigator.clipboard.writeText(docToMarkdown({ type: "doc", content: [node] }))
-  toast.success("Bloque copiado")
-}
-
-// Items del menú de bloque, operando sobre el target t: el mismo menú para el asa de
-// hover (fija su target al abrir). Los
-// handlers capturan t en render y validan contra el doc vivo (un undo/edición externa
-// puede borrar el bloque entre apertura y click).
 const preview = (md: string) => {
   const t = md.replace(/\s+/g, " ")
   return t.length > 30 ? `${t.slice(0, 30)}…` : t
@@ -189,21 +161,19 @@ export function blockMenu(
   ask: (p: Picked) => void,
   sel: BlockTarget[] = [],
 ): ReactNode {
-  const staleAny = (bs: BlockTarget[]) => bs.some((b) => !isLive(editor, b))
-  const stale = () => !isLive(editor, t)
+  const staleAny = (bs: BlockTarget[]) => bs.some((b) => !isLive(editor.state.doc, b))
+  const stale = () => !isLive(editor.state.doc, t)
   const multi = sel.length > 1
-  // El set del multi-select puede estar en cualquier orden; el diff y el tr van en orden de doc.
   const blocks = multi ? sel.toSorted((a, b) => a.pos - b.pos) : [t]
-  // Habilidades se habilitan si hay algún bloque de texto; todo el rango viaja como markdown.
   const editable = blocks.filter((b) => AI_EDITABLE.has(b.node.type.name))
-  // Misma resolución que corre la Habilidad (runEditSkill): modelo de Habilidades, si no el activo.
   const hasProvider = !!resolveSkillModel(parseAgentSettings(localStorage.getItem(PROVIDER_KEY)))
   const label = multi ? `${sel.length} bloques` : blockLabel(editor.state.doc, t)
+
   return (
     <>
       {label && <DropdownMenuLabel className="text-fg-secondary">{label}</DropdownMenuLabel>}
       <DropdownMenuSub>
-        <DropdownMenuSubTrigger>
+        <DropdownMenuSubTrigger disabled={multi}>
           <TypeIcon className={itemIcon} /> Convertir a
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent className="min-w-40">
@@ -221,19 +191,18 @@ export function blockMenu(
           ))}
         </DropdownMenuSubContent>
       </DropdownMenuSub>
-      <DropdownMenuItem onSelect={() => duplicate(editor, t)}>
+      <DropdownMenuItem onSelect={() => duplicateBlocks(editor.view, blocks)}>
         <CopyIcon className={itemIcon} /> Duplicar
         <DropdownMenuShortcut>⌘D</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => {
-          if (stale()) return
-          void copyMarkdown(editor, t)
+          void copyBlocks(editor, blocks)
         }}
       >
         <ClipboardIcon className={itemIcon} /> Copiar
       </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => removeBlock(editor, t)}>
+      <DropdownMenuItem onSelect={() => removeBlocks(editor.view, blocks)}>
         <Trash2Icon className={itemIcon} /> Eliminar
         <DropdownMenuShortcut>Del</DropdownMenuShortcut>
       </DropdownMenuItem>
@@ -274,12 +243,12 @@ export function blockMenu(
         className="whitespace-nowrap"
         onSelect={() => {
           if (staleAny(blocks)) return
-          // Un slice por bloque: un multi-select con huecos no arrastra los bloques no elegidos.
-          const body = blocks
+          const top = topmostBlocks(blocks)
+          const body = top
             .map((b) => sliceMd(editor.state, b.pos, b.pos + b.node.nodeSize).trim())
             .join("\n\n")
           ask({
-            label: multi ? `${blocks.length} bloques` : `Bloque: «${preview(t.node.textContent)}»`,
+            label: multi ? `${top.length} bloques` : `Bloque: «${preview(t.node.textContent)}»`,
             attachment: { kind: "text", tag: "bloque", attrs: {}, body },
           })
         }}

@@ -3,19 +3,14 @@ import type { RefObject } from "react"
 import { createPortal } from "react-dom"
 import type { Editor } from "@tiptap/react"
 import { NodeRangeSelection } from "@tiptap/extension-node-range"
-import { collapseBlockSelection } from "@/core/components/block-selection-keys"
-
-// Marquee (spec block-selection, historias 8–15, 17, 18): mousedown en zona sin texto del
-// área de la nota + drag → rectángulo; los bloques top-level que toca quedan en un único
-// NodeRangeSelection (halo, drag y bubble salen de la capa de bloques). Siempre reemplaza.
+import { collapseBlockSelection } from "@/core/components/blocks/block-interaction"
 
 const THRESHOLD = 4
-const EDGE = 40 // franja de auto-scroll (historia 16)
-const STEP = 12 // px por frame, fijo: sin aceleración
+const EDGE = 40
+const STEP = 12
 
 type Rect = { left: number; top: number; right: number; bottom: number }
 
-// Contenedor scrolleable de la nota (main / dialog): delimita dónde arranca el Marquee.
 function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p
@@ -23,7 +18,6 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null
 }
 
-// Tramo contiguo de bloques top-level que el rect toca → NodeRangeSelection (o nada).
 function selectBlocks(editor: Editor, rect: Rect) {
   const { view } = editor
   let from = -1
@@ -44,41 +38,33 @@ function selectBlocks(editor: Editor, rect: Rect) {
   })
   const { doc, tr } = view.state
   if (from >= 0) view.dispatch(tr.setSelection(NodeRangeSelection.create(doc, from, to, 0)))
-  // El rect ya no toca nada: se va la Selección de bloque (incluida la previa).
   else collapseBlockSelection(view)
 }
 
-// La sesión de selección es del DOM. Devuelve el cierre que cancela tanto un drag activo
-// como el click pendiente después de soltarlo.
 function listenForMarquee(
   editor: Editor,
   host: RefObject<HTMLElement | null>,
   setRect: (rect: Rect | null) => void,
 ) {
+  if (editor.isDestroyed) return () => {}
   let stopDrag: (() => void) | null = null
   let clickTimeout: number | undefined
   const stopClick = (e: Event) => e.stopPropagation()
   const onDown = (e: MouseEvent) => {
     const hostEl = host.current
     const target = e.target
-    if (e.button !== 0 || !hostEl || !(target instanceof Element)) return
+    if (e.button !== 0 || !hostEl || !(target instanceof Element) || editor.isDestroyed) return
     const dom = editor.view.dom
-    // Zona del área de la nota: márgenes/padding (ancestros del host: scroller, columna,
-    // el hueco bajo el último bloque) o el host mismo. Footer, título, etc. quedan nativos.
     if (!target.contains(hostEl) && !hostEl.contains(target)) return
-    // Texto (cualquier cosa dentro del contenteditable salvo su propio padding) y
-    // controles (asa, gutters, botones) siguen siendo suyos.
     if (dom.contains(target) && target !== dom) return
     if (target.closest("button, a, input, textarea, select, .block-drag-handle")) return
     const scroller = scrollParent(hostEl)
     if (!(scroller ?? document.body).contains(target)) return
-    if (e.clientY < hostEl.getBoundingClientRect().top) return // header / título de la nota
-    e.preventDefault() // sin selección nativa de texto durante el drag
+    if (e.clientY < hostEl.getBoundingClientRect().top) return
+    e.preventDefault()
     stopDrag?.()
 
     const scrollTop = () => scroller?.scrollTop ?? 0
-    // Inicio en coordenadas de contenido (sigue al bloque aunque la nota scrollee); el
-    // puntero actual en coordenadas de viewport (client).
     const startX = e.clientX
     const startYContent = e.clientY + scrollTop()
     let pointerX = startX
@@ -96,7 +82,6 @@ function listenForMarquee(
       setRect(next)
       selectBlocks(editor, next)
     }
-    // Auto-scroll: a ≤EDGE px del borde del scroller, paso fijo por frame + hit-test.
     const edgeDir = () => {
       if (!scroller) return 0
       const box = scroller.getBoundingClientRect()
@@ -123,7 +108,6 @@ function listenForMarquee(
       stopDrag?.()
       setRect(null)
       if (!active) return
-      // El click que sigue al drag no debe colapsar la selección (focusEnd de note-body).
       window.addEventListener("click", stopClick, { capture: true, once: true })
       window.clearTimeout(clickTimeout)
       clickTimeout = window.setTimeout(() => window.removeEventListener("click", stopClick, true))
@@ -142,7 +126,7 @@ function listenForMarquee(
     document.removeEventListener("mousedown", onDown)
     window.removeEventListener("click", stopClick, true)
     window.clearTimeout(clickTimeout)
-    stopDrag?.() // desmonte en pleno drag: nada toca un editor destruido
+    stopDrag?.()
   }
 }
 
@@ -158,7 +142,6 @@ export function BlockMarquee({
   useEffect(() => listenForMarquee(editor, host, setRect), [editor, host])
 
   if (!rect) return null
-  // Portal: el dialog de nota tiene transform, que rompería el position: fixed.
   return createPortal(
     <div
       data-testid="block-marquee"
