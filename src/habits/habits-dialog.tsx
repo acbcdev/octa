@@ -5,7 +5,7 @@ import { ConfirmDelete } from "@/core/components/confirm-delete"
 import { Button } from "@/core/ui/button"
 import { Drialog, DrialogContent, DrialogTitle } from "@/core/ui/drialog"
 import { cn } from "@/core/lib/utils"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { deriveHabit, streakText } from "@/habits/habits"
 import { HabitForm } from "@/habits/habit-form"
 import { useArchiveHabit, useHabitLog, useHabits } from "@/habits/habits.api"
@@ -137,7 +137,7 @@ export function HabitsDialog({ startNew, onClose }: { startNew: boolean; onClose
                         on && "bg-accent font-medium",
                       )}
                     >
-                      <NotebookIcon icon={h.icon} fallback={Target} className="size-4" />
+                      <ItemIcon icon={h.icon} fallback={Target} className="size-4" />
                       <span className="min-w-0 flex-1 truncate">{h.name}</span>
                       {streak >= 2 && (
                         <span className="mono-dim inline-flex items-center gap-0.5 text-xs">

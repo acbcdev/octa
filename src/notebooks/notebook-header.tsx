@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Check, Globe, Layers, MoreHorizontal, Pin, RotateCcw, Trash2 } from "lucide-react"
-import { IconPicker } from "@/notebooks/icon-picker"
+import { IconPicker } from "@/core/components/icon"
 import { useNotebookFieldSuggestions } from "@/notebooks/notebook-edit-card"
 import { FieldPill } from "@/core/ui/field-pill"
 import { STATUS, STATUS_DOT } from "@/notebooks/notebook-status"

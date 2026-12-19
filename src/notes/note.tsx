@@ -9,7 +9,7 @@ import { Kbd } from "@/core/ui/kbd"
 import { alt, mod } from "@/core/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { useNotebooks } from "@/notebooks/notebooks.api"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { useNoteDraft } from "@/notes/notes.api"
 import { NoteBody } from "@/notes/note-body"
 import { dayOf } from "@/core/lib/day"
@@ -140,7 +140,7 @@ function NoteHeader({
       {/* También en embedded: acompaña al ⋯ (solo en la fila se veía huérfano). */}
       {/* Mismo patrón que el eyebrow de NoteDialog. */}
       <span className="eyebrow flex min-w-0 items-center gap-1.5">
-        <NotebookIcon icon={notebook?.icon ?? null} className="size-6" />
+        <ItemIcon icon={notebook?.icon ?? null} className="size-6" />
         <span className="truncate">{notebook?.name ?? "Sin notebook"}</span>
       </span>
       <div className="-mr-2 ml-auto flex shrink-0 items-center">

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react"
 import { Check, ChevronDown, Target } from "lucide-react"
 import { cn } from "@/core/lib/utils"
 import { useIsMobile } from "@/core/lib/hooks/use-mobile"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import type { Habit } from "@/core/types/database"
 
 // Tarjetas plegadas: 2 filas a la vista (6 = 3 columnas en desktop), el resto detrás de una fila
@@ -73,7 +73,7 @@ export function HabitFold<T extends { h: Habit; state: { met: boolean } }>({
                       h.id === arrived && "z-10 animate-in duration-300 ease-out zoom-in-125",
                     )}
                   >
-                    <NotebookIcon
+                    <ItemIcon
                       icon={h.icon}
                       fallback={Target}
                       // En el ícono y no en el span: el tinte propio del hábito pisaría el heredado.

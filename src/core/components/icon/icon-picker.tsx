@@ -1,19 +1,106 @@
-import { step } from "@/notebooks/icon-grid-navigation"
-import { useEffect, useRef, useState } from "react"
-import { Search, Shuffle, Smile } from "lucide-react"
-import { EMOJIS, TONES, TONEABLE } from "@/notebooks/emojis"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
-import { ICON_TINTS, TINT_DOTS } from "@/notebooks/icon-tints"
-import { PRESET_GROUPS } from "@/notebooks/preset-icons"
-import { IconUploadZone } from "@/notebooks/icon-upload-zone"
-import { keywordsOf, useIconSearch } from "@/notebooks/use-icon-search"
-import { useIconUpload } from "@/notebooks/use-icon-upload"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Image as ImageIcon, Loader2, Search, Shuffle, Smile } from "lucide-react"
 import { Button } from "@/core/ui/button"
-import { Kbd } from "@/core/ui/kbd"
-import { cn, MOD } from "@/core/lib/utils"
 import { Dropover, DropoverContent, DropoverTrigger } from "@/core/ui/dropover"
+import { Kbd } from "@/core/ui/kbd"
 import { ScrollArea } from "@/core/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/core/ui/tabs"
+import { cn, MOD } from "@/core/lib/utils"
+import { EMOJI_GROUPS, EMOJI_KEYWORDS, EMOJIS, TONES, TONEABLE } from "./emojis"
+import { formatIcon, ICON_TINTS, parseIcon, TINT_DOTS, withIconTint } from "./icon-format"
+import { ItemIcon } from "./item-icon"
+import { PRESET_GROUPS, type PresetIcon } from "./preset-icons"
+import { PRESET_KEYWORDS } from "./preset-keywords"
+import { useIconUpload, type UploadStatus } from "./use-icon-upload"
+
+// ── búsqueda ─────────────────────────────────────────────────────────────────
+
+// Sin tildes ni mayúsculas: "termometro" encuentra "termómetro".
+const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+
+// Índice armado una vez al cargar el módulo, no por tecla. Preset = nombre lucide partido
+// ("TrendingUp" → "trending up") + keywords en español; emoji = el glifo + sus keywords. A
+// todos se les suma el título de su grupo: "animal" o "comida" traen la categoría entera.
+const SEARCH_INDEX = new Map<string, string>([
+  ...PRESET_GROUPS.flatMap((g) =>
+    g.icons.map(
+      (n) =>
+        [
+          n,
+          norm(`${n.replace(/(?<=[a-z0-9])(?=[A-Z])/g, " ")} ${PRESET_KEYWORDS[n]} ${g.label}`),
+        ] as const,
+    ),
+  ),
+  ...EMOJI_GROUPS.flatMap((g) =>
+    g.emojis.map((e) => [e, `${e} ${norm(`${EMOJI_KEYWORDS[e]} ${g.label}`)}`] as const),
+  ),
+])
+
+// Cada término del query tiene que aparecer (AND): "cafe taza" acota, no amplía.
+const matches = (item: string, terms: string[]) => {
+  const hay = SEARCH_INDEX.get(item) ?? ""
+  return terms.every((t) => hay.includes(t))
+}
+
+// `q` normalizado ("" = sin búsqueda) lo usa el picker para ocultar el nav de categorías.
+function useIconSearch(query: string) {
+  const q = norm(query.trim())
+  const presetGroups = useMemo(() => {
+    const terms = q.split(/\s+/)
+    return PRESET_GROUPS.map((g) => ({
+      label: g.label,
+      icon: g.icon,
+      items: g.icons.filter((i) => matches(i, terms)),
+    })).filter((g) => g.items.length > 0)
+  }, [q])
+  const emojiGroups = useMemo(() => {
+    const terms = q.split(/\s+/)
+    return EMOJI_GROUPS.map((g) => ({
+      label: g.label,
+      icon: g.icon,
+      items: g.emojis.filter((e) => matches(e, terms)),
+    })).filter((g) => g.items.length > 0)
+  }, [q])
+  return { q, presetGroups, emojiGroups }
+}
+
+// Texto del tooltip de cada celda.
+const keywordsOf = (item: string) =>
+  PRESET_KEYWORDS[item as keyof typeof PRESET_KEYWORDS] ?? EMOJI_KEYWORDS[item]
+
+// ── navegación por grilla ────────────────────────────────────────────────────
+
+// Flechas sobre la grilla agrupada. Izq/der recorren la lista plana; arriba/abajo saltan una
+// fila respetando la columna, y al cruzar de grupo caen en la misma columna del grupo vecino
+// (o en su último ítem si esa fila es corta) — con índice plano ± cols se desalinearía, porque
+// cada grupo arranca fila nueva.
+function stepGrid(sizes: number[], i: number, key: string, cols: number) {
+  const total = sizes.reduce((a, b) => a + b, 0)
+  if (key === "ArrowLeft") return Math.max(i - 1, 0)
+  if (key === "ArrowRight") return Math.min(i + 1, total - 1)
+  let g = 0
+  let start = 0
+  while (i >= start + sizes[g]) start += sizes[g++]
+  const j = i - start
+  const col = j % cols
+  if (key === "ArrowDown") {
+    if (j + cols < sizes[g]) return i + cols
+    // Fila corta debajo dentro del mismo grupo: su último ítem.
+    if (Math.floor(j / cols) < Math.floor((sizes[g] - 1) / cols)) return start + sizes[g] - 1
+    if (g + 1 < sizes.length) return start + sizes[g] + Math.min(col, sizes[g + 1] - 1)
+    return i
+  }
+  if (key === "ArrowUp") {
+    if (j >= cols) return i - cols
+    if (g === 0) return i
+    const prev = sizes[g - 1]
+    const lastRow = Math.floor((prev - 1) / cols) * cols
+    return start - prev + Math.min(lastRow + col, prev - 1)
+  }
+  return i
+}
+
+// ── subcomponentes privados ──────────────────────────────────────────────────
 
 type Group = { label: string; icon: string; items: string[] }
 type GridProps = {
@@ -150,7 +237,7 @@ function Grid({ groups, selected, onPick, render, nav, cursor }: GridProps) {
               )}
               onClick={() => go(g.label)}
             >
-              <NotebookIcon icon={`lucide:${g.icon}`} className="size-4" />
+              <ItemIcon icon={`lucide:${g.icon}`} className="size-4" />
             </Button>
           ))}
         </nav>
@@ -203,13 +290,62 @@ function IconButton({
   )
 }
 
+// `preventDefault` en dragOver es lo único que hace la zona soltable: sin eso el browser abre la
+// imagen en la pestaña. En mobile el botón crece para llenar el alto del drawer (max-md:flex-1).
+function IconUploadZone({
+  status,
+  onClick,
+  onDragging,
+  onFile,
+}: {
+  status: UploadStatus
+  onClick: () => void
+  onDragging: (on: boolean) => void
+  onFile: (f: File | undefined) => void
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      disabled={status === "uploading"}
+      className={cn(
+        "w-full gap-2 rounded-xl border border-dashed text-base transition-colors md:h-32 max-md:flex-1",
+        status === "dragging"
+          ? "border-ring bg-muted text-foreground"
+          : "border-border bg-muted/40 text-muted-foreground",
+      )}
+      onClick={onClick}
+      onDragOver={(e) => {
+        e.preventDefault()
+        onDragging(true)
+      }}
+      onDragLeave={() => onDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        onDragging(false)
+        onFile(e.dataTransfer.files[0])
+      }}
+    >
+      {status === "uploading" ? <Loader2 className="animate-spin" /> : <ImageIcon />}
+      {status === "uploading"
+        ? "Subiendo…"
+        : status === "dragging"
+          ? "Soltá acá"
+          : "Subir una imagen"}
+    </Button>
+  )
+}
+
 function iconAppearance(icon: string | null, onChange: (icon: string) => void) {
+  const parsed = parseIcon(icon)
   // Tono de piel actual del emoji elegido (−1 = sin tono / no aplica).
-  const toneIndex =
-    icon?.startsWith("lucide:") || icon?.startsWith("http")
-      ? -1
-      : TONES.findIndex((t) => icon?.endsWith(t))
-  const toneBase = toneIndex >= 0 ? icon!.slice(0, icon!.length - TONES[toneIndex].length) : icon
+  const toneIndex = parsed.kind === "emoji" ? TONES.findIndex((t) => parsed.value.endsWith(t)) : -1
+  const toneBase =
+    parsed.kind === "emoji"
+      ? toneIndex >= 0
+        ? parsed.value.slice(0, parsed.value.length - TONES[toneIndex].length)
+        : parsed.value
+      : null
 
   // Cicla el tono de piel del emoji elegido; inerte si no hay emoji toneable elegido.
   function cycleTone() {
@@ -218,20 +354,18 @@ function iconAppearance(icon: string | null, onChange: (icon: string) => void) {
   }
 
   // Cicla el tinte preset del ícono lucide elegido (tinte vacío → primer color → … → vacío).
-  const tint = icon?.startsWith("lucide:") ? icon.slice(7).split("|")[1] : undefined
-  const tintIndex = ICON_TINTS.indexOf(tint as (typeof ICON_TINTS)[number])
+  const tintIndex = parsed.kind === "lucide" && parsed.tint ? ICON_TINTS.indexOf(parsed.tint) : -1
   function cycleTint() {
-    if (!icon?.startsWith("lucide:")) return
-    const [name, cur = ""] = icon.slice(7).split("|")
-    const next =
-      ICON_TINTS[
-        (ICON_TINTS.indexOf(cur as (typeof ICON_TINTS)[number]) + 1) % (ICON_TINTS.length + 1)
-      ]
-    onChange(next ? `lucide:${name}|${next}` : `lucide:${name}`)
+    if (parsed.kind !== "lucide") return
+    const next = ICON_TINTS[(tintIndex + 1) % (ICON_TINTS.length + 1)]
+    const formatted = withIconTint(icon, next)
+    if (formatted) onChange(formatted)
   }
 
-  return { toneIndex, toneBase, cycleTone, tintIndex, cycleTint }
+  return { parsed, toneIndex, toneBase, cycleTone, tintIndex, cycleTint }
 }
+
+// ── IconPicker ───────────────────────────────────────────────────────────────
 
 // Popover a lo Notion en desktop, drawer en mobile (Dropover): el trigger es el icono actual y
 // adentro van las dos fuentes (presets / imagen propia) en pestañas, más Eliminar. Elegir cierra —
@@ -258,7 +392,7 @@ export function IconPicker({
   const marked = active ?? (q ? 0 : null)
 
   function pickItem(item: string) {
-    set(tab === "iconos" ? `lucide:${item}` : item)
+    set(tab === "iconos" ? formatIcon({ kind: "lucide", name: item as PresetIcon }) : item)
   }
 
   function onSearchKey(e: React.KeyboardEvent) {
@@ -274,7 +408,7 @@ export function IconPicker({
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && active === null && query) return
     e.preventDefault()
     const cols = matchMedia("(min-width: 48rem)").matches ? 10 : 7
-    setActive(marked === null ? 0 : step(sizes, marked, e.key, cols))
+    setActive(marked === null ? 0 : stepGrid(sizes, marked, e.key, cols))
   }
 
   function set(v: string | null) {
@@ -282,9 +416,12 @@ export function IconPicker({
     setOpen(false)
   }
 
-  const { toneIndex, toneBase, cycleTone, tintIndex, cycleTint } = iconAppearance(icon, onChange)
+  const { parsed, toneIndex, toneBase, cycleTone, tintIndex, cycleTint } = iconAppearance(
+    icon,
+    onChange,
+  )
 
-  // Elije uno al azar de la lista de la pestaña (si hay búsqueda, de lo filtrado; si no queda
+  // Elige uno al azar de la lista de la pestaña (si hay búsqueda, de lo filtrado; si no queda
   // nada, de la lista completa). Aplica directo sin cerrar el popover — es prueba y error.
   function randomPick() {
     const filtered = (tab === "iconos" ? presetGroups : emojiGroups).flatMap((g) => g.items)
@@ -295,8 +432,8 @@ export function IconPicker({
         : EMOJIS
     let v = list[Math.floor(Math.random() * list.length)]
     if (tab === "iconos") {
-      const tint = icon?.split("|")[1]
-      v = `lucide:${v}${tint ? `|${tint}` : ""}`
+      const tint = parsed.kind === "lucide" ? parsed.tint : undefined
+      v = formatIcon({ kind: "lucide", name: v as PresetIcon, tint })!
     } else if (TONEABLE.has(v) && toneIndex >= 0) {
       v += TONES[toneIndex] // el random respeta el tono elegido
     }
@@ -331,7 +468,7 @@ export function IconPicker({
           className={cn("size-10 text-muted-foreground", className)}
         >
           {icon ? (
-            <NotebookIcon icon={icon} className="size-6.5 text-2xl leading-none" />
+            <ItemIcon icon={icon} className="size-6.5 text-2xl leading-none" />
           ) : (
             <Smile className="size-5.5" />
           )}
@@ -422,7 +559,7 @@ export function IconPicker({
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Cambiar color del ícono"
-                  disabled={!icon?.startsWith("lucide:")}
+                  disabled={parsed.kind !== "lucide"}
                   className="shrink-0 text-muted-foreground"
                   onClick={cycleTint}
                 >
@@ -460,12 +597,12 @@ export function IconPicker({
             nav={q === ""}
             groups={presetGroups}
             cursor={tab === "iconos" ? marked : null}
-            selected={(n) => icon === `lucide:${n}`}
-            onPick={(n) => set(`lucide:${n}`)}
-            render={(n) => <NotebookIcon icon={`lucide:${n}`} className="size-5 max-md:size-6" />}
+            selected={(n) => parsed.kind === "lucide" && parsed.name === n}
+            onPick={(n) => set(formatIcon({ kind: "lucide", name: n as PresetIcon }))}
+            render={(n) => <ItemIcon icon={`lucide:${n}`} className="size-5 max-md:size-6" />}
           />
 
-          {/* El emoji se guarda crudo (no 'lucide:' ni http): NotebookIcon lo dibuja como texto,
+          {/* El emoji se guarda crudo (no 'lucide:' ni URL): ItemIcon lo dibuja como texto,
               igual que los íconos que llegan del import de Notion. La caja fija de 24px centrada
               es lo que alinea los emojis entre sí: los glifos varían de ancho y sueltos hacen
               columnas desprolijas. */}
@@ -474,7 +611,7 @@ export function IconPicker({
             nav={q === ""}
             groups={emojiGroups}
             cursor={tab === "emojis" ? marked : null}
-            selected={(e) => icon === e}
+            selected={(e) => parsed.kind === "emoji" && parsed.value === e}
             onPick={(e) => set(e)}
             render={(emoji) => (
               <span className="grid size-7 place-items-center text-xl leading-none max-md:size-8 max-md:text-2xl">

@@ -12,7 +12,7 @@ import {
   streakText,
   type HabitState,
 } from "@/habits/habits"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import type { Habit } from "@/core/types/database"
 
 const TONE = { over: "text-destructive", done: "text-signal", off: "text-muted-foreground" }
@@ -65,7 +65,7 @@ export function HabitListRow({
           running && "text-signal",
         )}
       >
-        <NotebookIcon icon={h.icon} fallback={Target} className="size-4" />
+        <ItemIcon icon={h.icon} fallback={Target} className="size-4" />
       </span>
 
       <span className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1.5">
