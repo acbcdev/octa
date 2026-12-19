@@ -300,7 +300,7 @@ function useShellHotkeys(
     enableOnContentEditable: true,
     preventDefault: true,
   })
-  useHotkeys("g>h", () => navigate("/"), { sequenceTimeoutMs: 900, preventDefault: true })
+  useSafeHotkeys("g>h", () => navigate("/"), { sequenceTimeoutMs: 900, preventDefault: true })
   // En el home la N la maneja la lista embebida (abre el form sin navegar).
   useSafeHotkeys("n", () => navigate("/?new=1"), {
     enabled: pathname !== "/",
@@ -520,7 +520,7 @@ function ShellRoutes({
 
 function NotebookHotkey({ n, id }: { n: number; id: string }) {
   const navigate = useNavigate()
-  useHotkeys(`g>${n}`, () => navigate(`/notebook/${id}`), {
+  useSafeHotkeys(`g>${n}`, () => navigate(`/notebook/${id}`), {
     sequenceTimeoutMs: 900,
     preventDefault: true,
   })
