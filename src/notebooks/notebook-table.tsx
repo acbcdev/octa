@@ -1,5 +1,5 @@
 import { NotebookEmpty } from "@/notebooks/notebook-empty"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { NotebookRowActions } from "@/notebooks/notebook-row-actions"
 import { STATUS, STATUS_DOT } from "@/notebooks/notebook-status"
 import { Card } from "@/core/ui/card"
@@ -72,7 +72,7 @@ export function NotebookTable({
               >
                 <TableCell className="px-6">
                   <span className="flex min-w-0 items-center gap-3">
-                    <NotebookIcon icon={c.icon} className="text-muted-foreground" />
+                    <ItemIcon icon={c.icon} className="text-muted-foreground" />
                     <span className="truncate font-medium">{c.name}</span>
                     {c.status !== "done" && (
                       <Tooltip>

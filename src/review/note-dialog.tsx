@@ -9,7 +9,7 @@ import { AgentDialogCard } from "@/agent/agent-dialog-card"
 import { useAgentUi } from "@/agent/agent-ui"
 import { Drialog, DrialogContent, DrialogTitle } from "@/core/ui/drialog"
 import { Kbd } from "@/core/ui/kbd"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import type { Notebook, Note } from "@/core/types/database"
 
 // El textarea del título ES el DrialogTitle: mantiene el título accesible de Radix.
@@ -150,7 +150,7 @@ export function NoteDialog({
           >
             <div className="mx-auto flex min-h-full max-w-2xl flex-col">
               <p className="eyebrow mb-4 flex items-center gap-1.5">
-                <NotebookIcon icon={notebook?.icon ?? null} />
+                <ItemIcon icon={notebook?.icon ?? null} />
                 {notebook?.name ?? "Sin notebook"}
                 {/* Cuántas veces se leyó esta nota (filas en read_log): contexto de "¿ya la vi?" */}
                 <span className="mono-dim normal-case">

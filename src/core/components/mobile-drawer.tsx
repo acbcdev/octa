@@ -18,7 +18,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { store } from "@/core/store"
 import { Logo } from "@/core/components/sidebar"
 import { sidebarNotebookGroups } from "@/core/components/sidebar-groups"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { toggleNotebookDone, useUpdateNotebook } from "@/notebooks/notebooks.api"
 import { togglePinnedNotebook, usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { useAllNoteRefs } from "@/notes/notes.api"
@@ -174,7 +174,7 @@ function Row({ notebook, pinned, notes }: { notebook: Notebook; pinned: boolean;
         to={`/notebook/${notebook.id}`}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 active:bg-muted aria-[current=page]:bg-muted"
       >
-        <NotebookIcon icon={notebook.icon} className="size-9 shrink-0" />
+        <ItemIcon icon={notebook.icon} className="size-9 shrink-0" />
         <span className="grid min-w-0 gap-0.5">
           <span className="line-clamp-2 text-base leading-snug">{notebook.name}</span>
           <span className="truncate text-xs text-muted-foreground">{meta}</span>

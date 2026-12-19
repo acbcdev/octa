@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { FileText, Target } from "lucide-react"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { cn } from "@/core/lib/utils"
 import type { OpenContext } from "@/core/agent/prompt"
@@ -130,7 +130,7 @@ export function ContextList({
               {o.kind === "nota" ? (
                 <FileText className="size-4 shrink-0 text-muted-foreground" />
               ) : (
-                <NotebookIcon icon={o.icon} fallback={Icon} className="text-muted-foreground" />
+                <ItemIcon icon={o.icon} fallback={Icon} className="text-muted-foreground" />
               )}
               <span className="truncate">{o.label || "(sin título)"}</span>
               {o.hint && (

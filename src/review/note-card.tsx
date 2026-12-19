@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { ArrowLeft } from "lucide-react"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { Button } from "@/core/ui/button"
 import { Kbd, KbdGroup } from "@/core/ui/kbd"
 import { docToPlainText } from "@/core/lib/tiptap-markdown"
@@ -43,7 +43,7 @@ export function NoteCard({
       {/* Mobile: una sola fila (notebook + chip); la posición baja al footer. */}
       <div className="mb-2 flex min-h-[2lh] items-start justify-between gap-3 max-md:min-h-0 max-md:items-center">
         <p className="eyebrow flex min-w-0 items-center gap-1.5">
-          <NotebookIcon icon={notebook?.icon ?? null} />
+          <ItemIcon icon={notebook?.icon ?? null} />
           <span className="min-w-0 truncate">{notebook?.name ?? "Sin notebook"}</span>
         </p>
         <span className="flex shrink-0 items-center gap-4 whitespace-nowrap">

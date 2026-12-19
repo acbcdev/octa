@@ -22,7 +22,7 @@ import { notebookJumps, sidebarNotebookGroups } from "@/core/components/sidebar-
 import { SidebarProvider, SidebarTrigger } from "@/core/ui/sidebar"
 import { Toaster } from "@/core/ui/sonner"
 import { TooltipProvider } from "@/core/ui/tooltip"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { forceLoading } from "@/core/lib/sample"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
@@ -414,7 +414,7 @@ function usePaletteActions({
         group: "Notebooks",
         label: c.name,
         kbd: jumpKey.get(c.id),
-        icon: <NotebookIcon icon={c.icon} />,
+        icon: <ItemIcon icon={c.icon} />,
         run: () => navigate(`/notebook/${c.id}`),
       })),
       ...notes.map((n) => ({

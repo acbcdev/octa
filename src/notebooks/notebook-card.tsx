@@ -1,4 +1,4 @@
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { NotebookRowActions } from "@/notebooks/notebook-row-actions"
 import { STATUS, STATUS_DOT } from "@/notebooks/notebook-status"
 import { Card } from "@/core/ui/card"
@@ -31,7 +31,7 @@ export function NotebookCard({
       className="group cursor-pointer gap-5 p-5 transition-colors duration-150 ease-out hover:bg-sunken dark:hover:bg-muted data-[active=true]:outline-3 data-[active=true]:outline-offset-2 data-[active=true]:outline-ring/50"
     >
       <div className="flex items-start gap-3">
-        <NotebookIcon icon={c.icon} className="size-8" />
+        <ItemIcon icon={c.icon} className="size-8" />
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-base leading-snug font-medium text-pretty">{c.name}</h3>
           {meta && <p className="mt-1 truncate text-sm text-muted-foreground">{meta}</p>}

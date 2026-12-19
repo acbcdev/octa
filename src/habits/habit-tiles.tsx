@@ -6,7 +6,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { HabitTileActions } from "@/habits/habit-tile-actions"
 import { HabitTileInfo, HabitTileValue } from "@/habits/habit-tile-info"
 import { habitTileState, quickLabel } from "@/habits/habit-tile-state"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon, parseIcon, stripIconTint } from "@/core/components/icon"
 import { todayKey, useToday } from "@/core/lib/day"
 import { HabitsSkeleton } from "@/core/components/skeletons"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
@@ -204,7 +204,13 @@ function HabitTile({
   const { tone, block, run: r } = habitTileState(h, total, running, clock)
   const { paused } = r
   // Glifo: 'lucide:Name' sin el tinte; null = fallback; undefined = imagen/emoji → sin glifo.
-  const glyph = !h.icon ? null : h.icon.startsWith("lucide:") ? h.icon.split("|")[0] : undefined
+  const parsedIcon = parseIcon(h.icon)
+  const glyph =
+    parsedIcon.kind === "empty"
+      ? null
+      : parsedIcon.kind === "lucide"
+        ? stripIconTint(h.icon)
+        : undefined
   const [zoom, setZoom] = useState(false)
   // Estable: HabitZoom lo tiene de dep y el tile repinta cada segundo con el timer.
   const closeZoom = useCallback(() => setZoom(false), [])
@@ -251,7 +257,7 @@ function HabitTile({
           aria-hidden
           className="pointer-events-none absolute -right-6 -bottom-8 text-foreground/8"
         >
-          <NotebookIcon icon={glyph} fallback={Target} className="size-32" />
+          <ItemIcon icon={glyph} fallback={Target} className="size-32" />
         </span>
       )}
 
@@ -276,7 +282,7 @@ function HabitTile({
           {running ? (
             <Pause size={20} fill="currentColor" strokeWidth={0} />
           ) : (
-            <NotebookIcon icon={h.icon} fallback={Target} className="size-6" />
+            <ItemIcon icon={h.icon} fallback={Target} className="size-6" />
           )}
         </span>
 

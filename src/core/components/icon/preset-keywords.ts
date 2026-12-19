@@ -1,4 +1,4 @@
-import type { PresetIcon } from "@/notebooks/preset-icons"
+import type { PresetIcon } from "./preset-icons"
 
 // Keywords en español del buscador del IconPicker; también son el tooltip (title) de cada
 // celda. El nombre lucide en inglés ya entra solo al índice

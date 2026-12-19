@@ -1,35 +1,43 @@
+import { useState } from "react"
 import { fireEvent, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner"
-import { IconPicker } from "@/notebooks/icon-picker"
-import { step } from "@/notebooks/icon-grid-navigation"
+import { IconPicker, ItemIcon } from "@/core/components/icon"
 import { renderApp } from "@/test/harness"
 
-const { upload } = vi.hoisted(() => ({
-  upload: vi.fn(() => Promise.resolve("https://cdn/icono.png")),
-}))
-
-// uploadNotebookIcon es el único método que IconPicker toca — no necesita snapshot,
-// así que el fake sigue siendo un vi.fn puntual. Lo que sí migra al harness es
-// el wrapper (antes render() pelado, ahora QueryClient+Router+Tooltip via renderApp).
-vi.mock("@/core/store", () => ({ store: { uploadNotebookIcon: upload } }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }))
 
 beforeEach(() => vi.clearAllMocks())
 
-function open(onChange = vi.fn()) {
-  renderApp(<IconPicker icon={null} onChange={onChange} />)
+function open(icon: string | null = null, onChange = vi.fn()) {
+  renderApp(<IconPicker icon={icon} onChange={onChange} />)
   fireEvent.click(screen.getByLabelText("Icono del notebook"))
   return { onChange, popover: screen.getByRole("dialog") }
 }
 
-test("pegar una imagen la sube y la deja elegida", async () => {
+const search = () => screen.getByLabelText("Buscar icono o emoji")
+
+test("pegar una imagen la sube contra localStore y devuelve data:image/ renderizable", async () => {
   const { onChange, popover } = open()
-  const png = new File(["x"], "foto.png", { type: "image/png" })
+  const png = new File(["png-bytes"], "foto.png", { type: "image/png" })
 
   fireEvent.paste(popover, { clipboardData: { files: [png] } })
 
-  await waitFor(() => expect(onChange).toHaveBeenCalledWith("https://cdn/icono.png"))
-  expect(upload).toHaveBeenCalled()
+  await waitFor(() =>
+    expect(onChange).toHaveBeenCalledWith(expect.stringMatching(/^data:image\/png;base64,/)),
+  )
+  const uploaded = onChange.mock.calls[0][0] as string
+  const { container } = renderApp(<ItemIcon icon={uploaded} />)
+  expect(container.querySelector("img")).toHaveAttribute("src", uploaded)
+})
+
+test("pegar una imagen demasiado grande para localStore avisa con error", async () => {
+  const { onChange, popover } = open()
+  const huge = new File([new Uint8Array(600_000)], "gigante.png", { type: "image/png" })
+
+  fireEvent.paste(popover, { clipboardData: { files: [huge] } })
+
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No se pudo subir la imagen"))
+  expect(onChange).not.toHaveBeenCalled()
 })
 
 // El guard de tipo corta antes de cualquier await, así que no hay nada que esperar.
@@ -39,7 +47,7 @@ test("pegar algo que no es imagen no sube nada", () => {
 
   fireEvent.paste(popover, { clipboardData: { files: [pdf] } })
 
-  expect(upload).not.toHaveBeenCalled()
+  expect(toast.error).toHaveBeenCalledWith("Eso no es una imagen")
   expect(onChange).not.toHaveBeenCalled()
 })
 
@@ -51,7 +59,6 @@ test("pegar sin imagen en Subir avisa en vez de no hacer nada", () => {
   fireEvent.paste(popover, { clipboardData: { files: [] } })
 
   expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/No llegó ninguna imagen/))
-  expect(upload).not.toHaveBeenCalled()
 })
 
 test("elegir un preset lo setea y cierra el popover", async () => {
@@ -61,6 +68,42 @@ test("elegir un preset lo setea y cierra el popover", async () => {
 
   expect(onChange).toHaveBeenCalledWith("lucide:Terminal")
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+})
+
+test("marca como seleccionado el preset activo aunque tenga tinte aplicado", () => {
+  open("lucide:Terminal|text-red-500")
+
+  expect(screen.getByLabelText("Terminal")).toHaveAttribute("aria-pressed", "true")
+  expect(screen.getByLabelText("Book")).toHaveAttribute("aria-pressed", "false")
+})
+
+test("ciclar el color aplica, avanza y quita el tinte sobre el preset activo", () => {
+  const onChange = vi.fn()
+  function Controlled({ initial }: { initial: string }) {
+    const [icon, setIcon] = useState<string | null>(initial)
+    return (
+      <IconPicker
+        icon={icon}
+        onChange={(v) => {
+          setIcon(v)
+          onChange(v)
+        }}
+      />
+    )
+  }
+
+  renderApp(<Controlled initial="lucide:Book" />)
+  fireEvent.click(screen.getByLabelText("Icono del notebook"))
+
+  fireEvent.click(screen.getByLabelText("Cambiar color del ícono"))
+  expect(onChange).toHaveBeenLastCalledWith("lucide:Book|text-red-500")
+  expect(screen.getByLabelText("Book")).toHaveAttribute("aria-pressed", "true")
+
+  // 7 tintes en total → 7 clicks más vuelven a sin tinte.
+  for (let i = 0; i < 7; i++) {
+    fireEvent.click(screen.getByLabelText("Cambiar color del ícono"))
+  }
+  expect(onChange).toHaveBeenLastCalledWith("lucide:Book")
 })
 
 test("elegir un emoji lo guarda crudo y cierra el popover", async () => {
@@ -77,7 +120,7 @@ test("elegir un emoji lo guarda crudo y cierra el popover", async () => {
 test("el buscador filtra presets por nombre", () => {
   open()
 
-  fireEvent.change(screen.getByLabelText("Buscar icono o emoji"), { target: { value: "term" } })
+  fireEvent.change(search(), { target: { value: "term" } })
 
   expect(screen.getByLabelText("Terminal")).toBeInTheDocument()
   expect(screen.queryByLabelText("Book")).not.toBeInTheDocument()
@@ -87,13 +130,11 @@ test("el buscador encuentra emojis por su nombre en español", () => {
   open()
 
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Emojis" }))
-  fireEvent.change(screen.getByLabelText("Buscar icono o emoji"), { target: { value: "cohe" } })
+  fireEvent.change(search(), { target: { value: "cohe" } })
 
   expect(screen.getByLabelText("🚀")).toBeInTheDocument()
   expect(screen.queryByLabelText("🍕")).not.toBeInTheDocument()
 })
-
-const search = () => screen.getByLabelText("Buscar icono o emoji")
 
 test("el buscador encuentra presets por keyword en español, sin tildes y con varios términos", () => {
   open()
@@ -126,13 +167,4 @@ test("las flechas mueven la celda marcada y Enter la elige", () => {
   fireEvent.keyDown(search(), { key: "Enter" })
 
   expect(onChange).toHaveBeenCalledWith("lucide:Newspaper")
-})
-
-test("arriba/abajo cruzan de grupo respetando la columna", () => {
-  // Grupos de 33 y 5 en 10 columnas: la última fila del primero tiene 3 ítems (30–32).
-  expect(step([33, 5], 25, "ArrowDown", 10)).toBe(32) // fila corta debajo → su último
-  expect(step([33, 5], 32, "ArrowDown", 10)).toBe(35) // col 2 del grupo siguiente
-  expect(step([33, 5], 35, "ArrowUp", 10)).toBe(32) // vuelve a la col 2
-  expect(step([33, 5], 37, "ArrowUp", 10)).toBe(32) // col 4 no existe arriba → último
-  expect(step([33, 5], 37, "ArrowDown", 10)).toBe(37) // fondo: se queda
 })

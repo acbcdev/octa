@@ -24,7 +24,7 @@ import { CHATS_KEY, chatTitle, parseChats } from "@/core/agent/chats"
 import { useChatNavigation } from "@/agent/use-chat-route"
 import { useStored } from "@/core/lib/hooks/use-stored"
 import { useTheme } from "@/core/lib/hooks/use-theme"
-import { NotebookIcon } from "@/notebooks/notebook-icon"
+import { ItemIcon } from "@/core/components/icon"
 import { MiniTimer } from "@/habits/mini-timer"
 import { toggleNotebookDone, useUpdateNotebook } from "@/notebooks/notebooks.api"
 import { togglePinnedNotebook, usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
@@ -422,7 +422,7 @@ function NotebookMenuItem({ notebook, pinned }: { notebook: Notebook; pinned: bo
         className={`${ROW} ${ACTIVE} transition-none pointer-coarse:pr-15 group-focus-within/menu-item:pr-15 group-hover/menu-item:pr-15 group-has-data-[state=open]/menu-item:pr-15`}
       >
         <NavLink to={`/notebook/${notebook.id}`}>
-          <NotebookIcon icon={notebook.icon} className="size-5" />
+          <ItemIcon icon={notebook.icon} className="size-5" />
           <span>{notebook.name}</span>
         </NavLink>
       </SidebarMenuButton>

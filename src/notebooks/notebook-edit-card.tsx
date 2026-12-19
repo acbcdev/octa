@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Globe, Layers } from "lucide-react"
 import { toast } from "sonner"
-import { IconPicker } from "@/notebooks/icon-picker"
+import { IconPicker } from "@/core/components/icon"
 import { useCreateNotebook, useNotebooks, useUpdateNotebook } from "@/notebooks/notebooks.api"
 import { FieldPill } from "@/core/ui/field-pill"
 import { Button } from "@/core/ui/button"

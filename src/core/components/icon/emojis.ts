@@ -1,5 +1,5 @@
 // Emojis elegibles en el IconPicker. Se guardan crudos como `notebooks.icon` —
-// NotebookIcon ya los dibuja como texto, y los notebooks importados de Notion vienen así.
+// ItemIcon ya los dibuja como texto, y los notebooks importados de Notion vienen así.
 // Curados a mano. El valor es el keyword del buscador (en español). No usamos
 // Intl.DisplayNames: el type "emoji" depende del ICU del runtime y v8 de Node lo
 // rechaza fuera de builds full-ICU.
