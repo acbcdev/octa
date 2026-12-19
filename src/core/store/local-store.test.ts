@@ -126,11 +126,23 @@ test("sin env de Supabase, salir del modo local avisa que no hay a dónde ir", a
 })
 
 test("skills: se crean, se editan y borrar es hard delete", async () => {
-  await store.skills.save({ name: "poema", description: "d", prompt: "rimá" })
-  const [creado] = await store.skills.list()
-  expect(creado).toMatchObject({ name: "poema", prompt: "rimá" })
+  const creado = await store.skills.save({ name: "poema", description: "d", prompt: "rimá" })
+  expect(creado).toMatchObject({
+    id: expect.any(String),
+    name: "poema",
+    description: "d",
+    prompt: "rimá",
+    created_at: expect.any(String),
+  })
+  expect(await store.skills.list()).toEqual([creado])
 
-  await store.skills.save({ id: creado.id, name: "poema", description: "d", prompt: "otro" })
+  const editado = await store.skills.save({
+    id: creado.id,
+    name: "poema",
+    description: "d",
+    prompt: "otro",
+  })
+  expect(editado).toEqual({ ...creado, prompt: "otro" })
   expect((await store.skills.list())[0].prompt).toBe("otro")
 
   await store.skills.remove(creado.id)

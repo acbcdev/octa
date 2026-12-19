@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { Badge } from "@/core/ui/badge"
 import { Button } from "@/core/ui/button"
 import { store } from "@/core/store"
-import { effectiveSkills, isEdited, type EffectiveSkill } from "@/core/agent/skills"
+import { BUILTIN_SKILLS, isEdited, type EffectiveSkill } from "@/core/agent/skills"
 import { SKILLS_KEY, useSkills } from "@/agent/use-skills"
 import { SkillIndex } from "@/agent/skill-index"
 import { focusPrompt } from "@/agent/focus-prompt"
@@ -27,11 +27,9 @@ export function SkillsSettings() {
   const skills = useSkills()
   const qc = useQueryClient()
   const [open, setOpen] = useState<Open | null>(null)
-  // Nombre que tiene cada nota abierta en el Store tras su último save ("" = todavía no existe).
-  const names = useRef(new Map<string, string>())
-  // Cola: un built-in sin override no tiene `id` y `save` no lo devuelve, así que cada job resuelve
-  // la fila contra el Store al correr. Sin cola, dos autosaves seguidos crearían el mismo nombre dos
-  // veces ("Ya existe un skill con ese nombre").
+  // Id de la fila del Store asociada a cada nota abierta (ausente = todavía no existe fila).
+  const ids = useRef(new Map<string, string>())
+  // Cola liviana: serializa saves en vuelo mientras el primer insert todavía no devolvió su `id`.
   const chain = useRef<Promise<void> | null>(null)
   const enqueue = (job: () => Promise<void>) => {
     chain.current = (chain.current ?? Promise.resolve()).then(job).catch((e) => {
@@ -45,44 +43,55 @@ export function SkillsSettings() {
     })
   }
 
-  const rowOf = async (name: string) =>
-    name ? (await store.skills.list()).find((r) => r.name === name) : undefined
-  // Refresca la lista y devuelve el skill efectivo ya confirmado (undefined si no existe).
-  const fresh = async (name: string) => {
-    await qc.invalidateQueries({ queryKey: SKILLS_KEY })
-    return effectiveSkills(await store.skills.list()).find((s) => s.name === name)
-  }
-
   const show = (key: string, skill: EffectiveSkill) => {
-    names.current.set(key, skill.name)
+    if (skill.id) ids.current.set(key, skill.id)
     setOpen({ key, v: 0, skill })
   }
 
   const save = (key: string, d: SkillDraft) =>
     enqueue(async () => {
-      const row = await rowOf(names.current.get(key) ?? "")
-      await store.skills.save({
-        id: row?.id,
+      const saved = await store.skills.save({
+        id: ids.current.get(key),
         name: d.name,
         description: d.description.trim(),
         prompt: d.prompt.trim(),
       })
-      names.current.set(key, d.name)
-      const skill = await fresh(d.name)
+      ids.current.set(key, saved.id)
+      void qc.invalidateQueries({ queryKey: SKILLS_KEY })
       // Si el usuario ya abrió otro skill, este resultado no le toca.
-      setOpen((o) => (o?.key === key && skill ? { ...o, skill } : o))
+      setOpen((o) =>
+        o?.key === key
+          ? {
+              ...o,
+              skill: {
+                id: saved.id,
+                name: saved.name,
+                description: saved.description,
+                prompt: saved.prompt,
+                builtin: o.skill.builtin,
+              },
+            }
+          : o,
+      )
     })
 
   // Propio → se borra. Built-in → se borra el override y vuelve el de fábrica. Un nuevo que nunca
   // se guardó no tiene fila: solo se cierra.
   const remove = (key: string) =>
     enqueue(async () => {
-      const name = names.current.get(key) ?? ""
-      const row = await rowOf(name)
-      if (row) await store.skills.remove(row.id)
-      const skill = await fresh(name)
-      if (!skill) return setOpen((o) => (o?.key === key ? null : o))
-      setOpen((o) => (o?.key === key ? { ...o, skill, v: o.v + 1 } : o))
+      const id = ids.current.get(key)
+      if (id) {
+        await store.skills.remove(id)
+        ids.current.delete(key)
+        void qc.invalidateQueries({ queryKey: SKILLS_KEY })
+      }
+      setOpen((o) => {
+        if (o?.key !== key) return o
+        const factory = o.skill.builtin
+          ? BUILTIN_SKILLS.find((b) => b.name === o.skill.name)
+          : undefined
+        return factory ? { ...o, skill: { ...factory, builtin: true }, v: o.v + 1 } : null
+      })
     })
 
   // Esc en el modo grande sale del modo grande, no cierra Ajustes. Radix escucha Esc en `document`

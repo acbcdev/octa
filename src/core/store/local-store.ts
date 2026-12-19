@@ -221,15 +221,24 @@ export function localStore(): Store {
         const rows = read("skills")
         if (rows.some((r) => r.name === values.name && r.id !== id))
           throw new Error("Ya existe un skill con ese nombre")
-        write(
-          "skills",
-          id
-            ? rows.map((r) => (r.id === id ? { ...r, ...values } : r))
-            : [
-                ...rows,
-                { id: crypto.randomUUID(), user_id: LOCAL_USER_ID, ...values, created_at: now() },
-              ],
-        )
+        if (id) {
+          const existing = rows.find((r) => r.id === id)
+          if (!existing) throw new Error("Skill no encontrado")
+          const updated: SkillRow = { ...existing, ...values }
+          write(
+            "skills",
+            rows.map((r) => (r.id === id ? updated : r)),
+          )
+          return updated
+        }
+        const created: SkillRow = {
+          id: crypto.randomUUID(),
+          user_id: LOCAL_USER_ID,
+          ...values,
+          created_at: now(),
+        }
+        write("skills", [...rows, created])
+        return created
       },
       // Hard delete (ADR 0028): a diferencia del resto, acá la fila sí sale del array.
       async remove(id) {

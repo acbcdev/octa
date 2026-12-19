@@ -144,7 +144,7 @@ export type Store = {
   // derivación. Hard delete. `save` sin `id` crea; con `id` edita. Nombre repetido tira Error.
   skills: {
     list(): Promise<SkillRow[]>
-    save(input: SkillInput): Promise<void>
+    save(input: SkillInput): Promise<SkillRow>
     remove(id: string): Promise<void>
   }
 
