@@ -1,15 +1,18 @@
+import { useMemo } from "react"
 import type { LanguageModel } from "ai"
-import type { Caps } from "@/core/agent/capabilities"
-import { setStored } from "@/core/lib/hooks/use-stored"
+import { setStored, useStored } from "@/core/lib/hooks/use-stored"
 
 // Proveedores del Agente: por dispositivo, en localStorage (ADR 0027). Varios a la vez; cada uno
 // guarda su lista de modelos con visibilidad. `ModelEntry` es el punto de extensión de metadata
 // por modelo (ej. capacidades).
 export type ProviderKind = "anthropic" | "openrouter" | "openai-compatible"
+// Capacidades por modelo, best-effort. `undefined` = desconocido = capaz: solo `false` muestra
+// badge, y ningún badge bloquea nada.
+export type Caps = { tools?: boolean; vision?: boolean }
 // Metadata que /models ya trae, best-effort: `created` = unix s, `price` = USD por 1M tokens [in, out].
 export type Info = { created?: number; context?: number; price?: [number, number] }
 export type ModelEntry = { id: string; visible: boolean; caps?: Caps; info?: Info }
-export type RemoteModel = { id: string; info?: Info }
+type RemoteModel = { id: string; info?: Info; caps?: Caps }
 export type ProviderConfig = {
   id: string
   kind: ProviderKind
@@ -93,6 +96,46 @@ export function saveAgentSettings(settings: AgentSettings) {
   setStored(PROVIDER_KEY, settings.providers.length ? JSON.stringify(settings) : null)
 }
 
+// Proveedores configurados en este dispositivo + el modelo activo (null = nada visible → empty
+// state del Agente).
+export function useAgentSettings() {
+  const raw = useStored(PROVIDER_KEY)
+  return useMemo(() => {
+    const settings = parseAgentSettings(raw)
+    return { settings, active: resolveActive(settings) }
+  }, [raw])
+}
+
+// Nivel de aprobación: cuánto pregunta el Agente. Por dispositivo (localStorage), como el Proveedor.
+export type ApprovalLevel = "ask" | "skip"
+
+export const APPROVAL_LEVELS: { id: ApprovalLevel; name: string; desc: string }[] = [
+  {
+    id: "ask",
+    name: "Preguntar siempre",
+    desc: "Cada cambio pasa por una Propuesta que aprobás vos.",
+  },
+  {
+    id: "skip",
+    name: "Omitir aprobaciones",
+    desc: "Aplica todo sin preguntar. Solo si confiás en el modelo.",
+  },
+]
+
+export const APPROVAL_KEY = "bita-agent-approval"
+
+export function parseApprovalLevel(raw: string | null): ApprovalLevel {
+  return APPROVAL_LEVELS.some((l) => l.id === raw) ? (raw as ApprovalLevel) : "ask"
+}
+
+export function saveApprovalLevel(level: ApprovalLevel) {
+  setStored(APPROVAL_KEY, level)
+}
+
+export function useApprovalLevel(): ApprovalLevel {
+  return parseApprovalLevel(useStored(APPROVAL_KEY))
+}
+
 export type VisibleModel = ModelEntry & { provider: ProviderConfig }
 
 export function visibleModels(s: AgentSettings): VisibleModel[] {
@@ -122,8 +165,10 @@ export function resolveSkillModel(s: AgentSettings) {
 
 export function withoutProvider(s: AgentSettings, id: string): AgentSettings {
   return {
+    ...s,
     providers: s.providers.filter((p) => p.id !== id),
     active: s.active?.providerId === id ? null : s.active,
+    ...(s.skillModel?.providerId === id && { skillModel: null }),
   }
 }
 
@@ -134,20 +179,39 @@ export function withProvider(s: AgentSettings, p: ProviderConfig): AgentSettings
     : [...s.providers, p]
   const first = p.models.find((m) => m.visible)
   const active = s.active ?? (first ? { providerId: p.id, modelId: first.id } : null)
-  return { providers, active }
+  return { ...s, providers, active }
+}
+
+export function setActiveModel(s: AgentSettings, active: ActiveModel | null): AgentSettings {
+  return { ...s, active }
+}
+
+export function setSkillModel(s: AgentSettings, skillModel: ActiveModel | null): AgentSettings {
+  return { ...s, skillModel }
+}
+
+// Clave canónica "<providerId>\n<modelId>" para selects/pickers; el id del modelo puede traer `:` o `::`.
+export function encodeModelKey(m: ActiveModel): string {
+  return `${m.providerId}\n${m.modelId}`
+}
+
+export function decodeModelKey(raw: string): ActiveModel | null {
+  const i = raw.indexOf("\n")
+  if (i <= 0 || i === raw.length - 1) return null
+  return { providerId: raw.slice(0, i), modelId: raw.slice(i + 1) }
 }
 
 // Mantiene la visibilidad ya elegida; los nuevos quedan visibles hasta llenar MAX_VISIBLE.
-export function mergeModels(
+function mergeModels(
   prev: ModelEntry[],
   remote: RemoteModel[],
   caps: Record<string, Caps> = {},
 ): ModelEntry[] {
   const seen = new Map(prev.map((m) => [m.id, m]))
   let visible = remote.filter((r) => seen.get(r.id)?.visible).length
-  return remote.map(({ id, info: fresh }) => {
+  return remote.map(({ id, info: fresh, caps: inlineCaps }) => {
     const known = seen.get(id)
-    const c = caps[id] ?? known?.caps
+    const c = caps[id] ?? inlineCaps ?? known?.caps
     const info = fresh ?? known?.info
     const extra = { ...(c && { caps: c }), ...(info && { info }) }
     if (known) return { id, visible: known.visible, ...extra }
@@ -193,11 +257,18 @@ function parseInfo(m: Record<string, unknown>, dated: boolean): Info | undefined
   return Object.keys(info).length ? info : undefined
 }
 
+// OpenRouter: cada modelo de GET /models ya trae `supported_parameters` (incluye "tools") y
+// `architecture.input_modalities` (incluye "image"). Si falta uno, ese dato queda desconocido.
+function parseOpenRouterCaps(m: Record<string, unknown>): Caps | undefined {
+  const caps: Caps = {}
+  if (Array.isArray(m.supported_parameters)) caps.tools = m.supported_parameters.includes("tools")
+  const arch = isObj(m.architecture) ? m.architecture : undefined
+  if (Array.isArray(arch?.input_modalities)) caps.vision = arch.input_modalities.includes("image")
+  return Object.keys(caps).length ? caps : undefined
+}
+
 // "Probar conexión": GET /models. Falla con el error crudo (status + body, o el de red/CORS).
-export async function fetchModels(
-  c: ProviderConfig,
-  f: typeof fetch = fetch,
-): Promise<RemoteModel[]> {
+async function fetchModels(c: ProviderConfig, f: typeof fetch): Promise<RemoteModel[]> {
   const [url, headers] = modelsRequest(c)
   const res = await f(url, { headers })
   const text = await res.text()
@@ -214,8 +285,108 @@ export async function fetchModels(
     if (!isObj(m) || typeof m.id !== "string" || !m.id.trim())
       throw new Error("Respuesta inesperada de /models")
     const info = parseInfo(m, c.preset !== "ollama")
-    return { id: m.id, ...(info && { info }) }
+    const caps = c.kind === "openrouter" ? parseOpenRouterCaps(m) : undefined
+    return { id: m.id, ...(info && { info }), ...(caps && { caps }) }
   })
+}
+
+async function getJson(f: typeof fetch, url: string, init?: RequestInit) {
+  const res = await f(url, init)
+  if (!res.ok) throw new Error(String(res.status))
+  return res.json()
+}
+
+// Cada respuesta trae una lista distinta y corta; no hace falta indexarla para dos búsquedas.
+function ollamaCaps(capabilities: unknown[]): Caps {
+  return { tools: capabilities.includes("tools"), vision: capabilities.includes("vision") }
+}
+
+// Ollama: POST /api/show por modelo → `capabilities: ["completion", "tools", "vision", ...]`.
+async function ollama(base: string, ids: string[], f: typeof fetch) {
+  const out: Record<string, Caps> = {}
+  await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const { capabilities } = await getJson(f, `${base}/api/show`, {
+          method: "POST",
+          body: JSON.stringify({ model: id }),
+        })
+        if (Array.isArray(capabilities)) out[id] = ollamaCaps(capabilities)
+      } catch {
+        // desconocido
+      }
+    }),
+  )
+  return out
+}
+
+// LM Studio: GET /api/v0/models → `type: "vlm"` = visión; `capabilities: ["tool_use"]` si la
+// versión lo trae (si no, tools queda desconocido).
+async function lmstudio(base: string, f: typeof fetch) {
+  const out: Record<string, Caps> = {}
+  const { data } = await getJson(f, `${base}/api/v0/models`)
+  for (const m of data as {
+    id: string
+    type?: string
+    capabilities?: string[]
+  }[]) {
+    out[m.id] = { vision: m.type === "vlm" }
+    if (Array.isArray(m.capabilities)) out[m.id].tools = m.capabilities.includes("tool_use")
+  }
+  return out
+}
+
+// Nunca tira: cualquier falla (CORS, red, formato) = sin datos = todo capaz.
+async function fetchCapabilities(
+  c: ProviderConfig,
+  ids: string[],
+  f: typeof fetch,
+): Promise<Record<string, Caps>> {
+  try {
+    if (c.kind !== "openai-compatible" || !c.baseUrl) return {}
+    const origin = new URL(c.baseUrl).origin
+    if (c.preset === "ollama") return await ollama(origin, ids, f)
+    if (c.preset === "lmstudio") return await lmstudio(origin, f)
+  } catch {
+    // best-effort
+  }
+  return {}
+}
+
+// Descubre modelos del Proveedor en una sola llamada a /models (+ capacidades locales best-effort
+// en Ollama/LM Studio) y mezcla visibilidad/metadata con los modelos previos.
+export async function discoverModels(
+  config: ProviderConfig,
+  prevModels: ModelEntry[] = [],
+  f: typeof fetch = globalThis.fetch,
+): Promise<ModelEntry[]> {
+  const remote = await fetchModels(config, f)
+  const caps = await fetchCapabilities(
+    config,
+    remote.map((r) => r.id),
+    f,
+  )
+  return mergeModels(prevModels, remote, caps)
+}
+
+// Ventana REAL de Ollama: `/api/ps` da el `context_length` con que se cargó el modelo (num_ctx,
+// p. ej. 4096). `/api/show` da el máximo entrenado (262k) y mentiría: lo que pasa num_ctx se
+// trunca en silencio. Solo existe con el modelo cargado → consultar tras un turno. Nunca tira.
+export async function ollamaWindow(
+  c: ProviderConfig,
+  modelId: string,
+  f: typeof fetch = fetch,
+): Promise<number | undefined> {
+  if (c.preset !== "ollama" || !c.baseUrl) return undefined
+  try {
+    const { models } = await getJson(f, `${new URL(c.baseUrl).origin}/api/ps`)
+    const n = (models as { model: string; context_length?: number }[]).find(
+      (m) => m.model === modelId,
+    )?.context_length
+    return typeof n === "number" && n > 0 ? n : undefined
+  } catch {
+    return undefined
+  }
 }
 
 // El SDK del Proveedor baja recién acá (import()), no con el bundle principal.

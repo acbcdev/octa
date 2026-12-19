@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai"
-import type { Caps } from "@/core/agent/capabilities"
+import type { Caps } from "@/core/agent/provider"
 import { asData } from "@/core/agent/prompt"
 
 // Adjuntos del `+` del composer (ticket 07): efímeros, viven en el hilo (el mensaje del usuario),

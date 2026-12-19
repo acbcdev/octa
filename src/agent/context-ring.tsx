@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
-import type { ProviderConfig } from "@/core/agent/provider"
-import { ollamaWindow } from "@/core/agent/capabilities"
+import { ollamaWindow, type ProviderConfig } from "@/core/agent/provider"
 import { cn } from "@/core/lib/utils"
 import type { ContextPart } from "@/core/agent/context"
 import type { Meter } from "@/core/agent/chats"

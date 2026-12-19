@@ -4,19 +4,17 @@ import { Button } from "@/core/ui/button"
 import { Input } from "@/core/ui/input"
 import { cn } from "@/core/lib/utils"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
-import { fetchCapabilities } from "@/core/agent/capabilities"
 import {
   DEFAULT_ANTHROPIC_MODEL,
   PRESETS,
-  fetchModels,
-  mergeModels,
+  discoverModels,
   saveAgentSettings,
+  useAgentSettings,
   withProvider,
   withoutProvider,
   type ProviderConfig,
   type ProviderKind,
 } from "@/core/agent/provider"
-import { useAgentSettings } from "@/agent/use-provider"
 import { ProviderIcon } from "@/agent/provider-icon"
 import { ProviderModels } from "@/agent/provider-models"
 
@@ -201,13 +199,9 @@ function ProviderForm({ initial, onDone }: { initial: ProviderConfig; onDone: ()
     setConn("testing")
     try {
       const probe = { ...draft, apiKey: draft.apiKey.trim() }
-      const remote = await fetchModels(probe)
-      const caps = await fetchCapabilities(
-        probe,
-        remote.map((r) => r.id),
-      )
-      setDraft((d) => ({ ...d, models: mergeModels(d.models, remote, caps) }))
-      setConn({ ok: true, text: `Conexión OK: ${remote.length} modelos.` })
+      const models = await discoverModels(probe, draft.models)
+      setDraft((d) => ({ ...d, models }))
+      setConn({ ok: true, text: `Conexión OK: ${models.length} modelos.` })
     } catch (e) {
       // Error crudo; el usuario puede tipear el id del modelo a mano.
       setConn({ ok: false, text: e instanceof Error ? e.message : String(e) })

@@ -3,8 +3,14 @@ import { Command } from "cmdk"
 import { Check, ChevronDown, EyeOff, Search, WrenchOff } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover"
-import type { Caps } from "@/core/agent/capabilities"
-import { saveAgentSettings, type AgentSettings, type ProviderConfig } from "@/core/agent/provider"
+import {
+  encodeModelKey,
+  saveAgentSettings,
+  setActiveModel,
+  type AgentSettings,
+  type Caps,
+  type ProviderConfig,
+} from "@/core/agent/provider"
 import { ProviderIcon } from "@/agent/provider-icon"
 
 // Best-effort: solo un `false` explícito muestra ícono tachado, y nunca bloquea elegir el modelo.
@@ -55,14 +61,14 @@ function Models({
           p.models
             .filter((m) => m.visible)
             .map((m) => {
-              const value = `${p.id}\n${m.id}`
+              const value = encodeModelKey({ providerId: p.id, modelId: m.id })
               return (
                 <Command.Item
                   key={value}
                   value={value}
                   keywords={[p.name]}
                   onSelect={() => {
-                    saveAgentSettings({ ...settings, active: { providerId: p.id, modelId: m.id } })
+                    saveAgentSettings(setActiveModel(settings, { providerId: p.id, modelId: m.id }))
                     onPick()
                   }}
                   className="flex cursor-default flex-col gap-0.5 rounded-menu-item px-3 py-2 transition-colors duration-100 data-selected:bg-accent"
@@ -113,7 +119,7 @@ export function ModelPicker({
       >
         <Models
           settings={settings}
-          selected={`${active.provider.id}\n${active.modelId}`}
+          selected={encodeModelKey({ providerId: active.provider.id, modelId: active.modelId })}
           onPick={() => setOpen(false)}
         />
       </PopoverContent>

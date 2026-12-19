@@ -1,5 +1,4 @@
 import type { ComponentType } from "react"
-import { useStored } from "@/core/lib/hooks/use-stored"
 import { ChevronDown, Hand, Zap } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import {
@@ -10,22 +9,16 @@ import {
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu"
 import {
-  APPROVAL_KEY,
   APPROVAL_LEVELS,
-  parseApprovalLevel,
   saveApprovalLevel,
+  useApprovalLevel,
   type ApprovalLevel,
-} from "@/core/agent/approval"
+} from "@/core/agent/provider"
 import { cn } from "@/core/lib/utils"
 
-export function useApprovalLevel(): ApprovalLevel {
-  return parseApprovalLevel(useStored(APPROVAL_KEY))
-}
-
-// Qué hace cada nivel — espeja `skip` en core/agent/turn.ts.
-const INFO: Record<ApprovalLevel, { icon: ComponentType<{ className?: string }>; desc: string }> = {
-  ask: { icon: Hand, desc: "Cada cambio pasa por una Propuesta que aprobás vos." },
-  skip: { icon: Zap, desc: "Aplica todo sin preguntar. Solo si confiás en el modelo." },
+const LEVEL_ICONS: Record<ApprovalLevel, ComponentType<{ className?: string }>> = {
+  ask: Hand,
+  skip: Zap,
 }
 
 // Selector del Nivel de aprobación en el composer; persiste por dispositivo. `skip` se tiñe de
@@ -34,7 +27,7 @@ export function ApprovalPicker() {
   const level = useApprovalLevel()
   const current = APPROVAL_LEVELS.find((l) => l.id === level)!
   const risky = level === "skip"
-  const Icon = INFO[level].icon
+  const Icon = LEVEL_ICONS[level]
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -58,7 +51,7 @@ export function ApprovalPicker() {
           onValueChange={(v) => saveApprovalLevel(v as ApprovalLevel)}
         >
           {APPROVAL_LEVELS.map((l) => {
-            const { icon: LevelIcon, desc } = INFO[l.id]
+            const LevelIcon = LEVEL_ICONS[l.id]
             return (
               <DropdownMenuRadioItem
                 key={l.id}
@@ -75,7 +68,7 @@ export function ApprovalPicker() {
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <span>{l.name}</span>
-                  <span className="text-xs leading-snug text-muted-foreground">{desc}</span>
+                  <span className="text-xs leading-snug text-muted-foreground">{l.desc}</span>
                 </span>
               </DropdownMenuRadioItem>
             )
