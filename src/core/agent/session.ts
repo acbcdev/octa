@@ -21,8 +21,6 @@ export type Session = {
   // Apila un turno que ya se aplicó por otro camino. `undo` = las Ops inversas de `applyProposal`.
   pushApplied(ops: Op[], undo: Op[]): void
   canUndo(): boolean
-  // Algo se aplicó en la sesión (aunque no tenga inversa: las creaciones no se deshacen).
-  hasApplied(): boolean
   // Etiquetas del turno que revertiría `undo()`.
   last(): string[]
   undo(opts?: { force?: boolean }): Promise<UndoResult>
@@ -72,7 +70,6 @@ async function changedSince(store: Store, ops: Op[]): Promise<string[]> {
 
 export function createSession(store: Store): Session {
   let stack: Applied[] = []
-  let any = false
 
   const session: Session = {
     async apply(proposal) {
@@ -81,11 +78,9 @@ export function createSession(store: Store): Session {
       session.pushApplied(proposal.ops, undo)
     },
     pushApplied(ops, undo) {
-      if (ops.length) any = true
       if (undo.length) stack.push({ ops, undo })
     },
     canUndo: () => stack.length > 0,
-    hasApplied: () => any,
     last: () => stack.at(-1)?.ops.map((o) => o.label) ?? [],
     async undo({ force = false } = {}) {
       const top = stack.at(-1)
@@ -104,7 +99,6 @@ export function createSession(store: Store): Session {
     },
     clear() {
       stack = []
-      any = false
     },
   }
   return session

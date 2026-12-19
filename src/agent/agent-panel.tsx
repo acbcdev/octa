@@ -21,16 +21,6 @@ import { cn } from "@/core/lib/utils"
 import type { ModelMessage } from "ai"
 import { Button } from "@/core/ui/button"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/core/ui/alert-dialog"
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -511,15 +501,11 @@ function Chat({
   const { route, navigate, state } = useChatNavigation()
   const routeId = route?.params.id
   const chat = useAgentChat(provider, modelId, routeId)
-  const { messages, chatId, busy, meter, send, stop, undo, undoable, proposal, reset, hasApplied } =
-    chat
+  const { messages, chatId, busy, meter, send, stop, undo, undoable, proposal, reset } = chat
   // El hilo ya está resuelto en render. El efecto solo refleja el ID definitivo en el historial.
   useEffect(() => {
     if (routeId && routeId !== chatId) navigate(`/chat/${chatId}`, { replace: true, state })
   }, [routeId, chatId, navigate, state])
-  // Acción que pierde el undo (nuevo chat / cambiar de chat) pendiente de confirmar.
-  const [confirm, setConfirm] = useState<(() => void) | null>(null)
-  const guard = (fn: () => void) => (hasApplied() ? setConfirm(() => fn) : fn())
   const caps = provider.models.find((m) => m.id === modelId)?.caps
   const isMobile = useIsMobile()
   // Mobile: el toast con Deshacer sobrevive al Drawer (el chat vive en AgentHost, no en el Drawer).
@@ -555,10 +541,10 @@ function Chat({
   function newChat() {
     ci.clearDraft()
     if (busy || messages.length === 0) return
-    guard(reset)
+    reset()
   }
   // Otro dialog de otra nota = chat limpio (no arrastra el hilo de la nota anterior). Reabrir la
-  // misma nota conserva el hilo. Sin `guard`: cambiar de nota ya es salir del chat, sin confirmar.
+  // misma nota conserva el hilo.
   const dialogNoteId = useAgentUi().dialogNote?.id
   const lastDialogNote = useRef(dialogNoteId)
   useEffect(() => {
@@ -597,22 +583,7 @@ function Chat({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ChatHeader chat={chat} onSelect={(id) => guard(() => chat.openChat(id))} onNew={newChat} />
-      <AlertDialog open={!!confirm} onOpenChange={(o) => o || setConfirm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Salir de este chat?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Ya se aplicaron cambios en este chat. Si seguís, ya no vas a poder deshacerlos desde
-              acá.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => confirm?.()}>Continuar</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ChatHeader chat={chat} onSelect={chat.openChat} onNew={newChat} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className={`flex min-h-0 flex-1 flex-col gap-3 px-4 py-3 ${column}`}>
           {messages.length === 0 && (

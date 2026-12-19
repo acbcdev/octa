@@ -173,7 +173,6 @@ test("seam undo: turno de solo creaciones cuenta como aplicado pero no se deshac
     approval: "skip",
     onApplied: (ops, inverse) => session.pushApplied(ops, inverse),
   })
-  expect(session.hasApplied()).toBe(true)
   expect(session.canUndo()).toBe(false)
 })
 

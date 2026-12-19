@@ -26,5 +26,7 @@ built-in nuevo en un release llega sin pisar nada.
   Nota (la opción "Nota con formato especial" sigue descartada). El prompt se guarda como markdown
   (`docToMarkdown` / `markdownToDoc`), no como documento Tiptap.
 - El autosave solo persiste un estado válido (nombre sin error y prompt no vacío): "Nuevo" abre un
-  borrador local y la fila nace recién entonces. Los saves van en cola porque `save` no devuelve el
-  `id` y un built-in sin override no tiene fila hasta el primero.
+  borrador local y la fila nace recién entonces. `store.skills.save` devuelve `Promise<SkillRow>`
+  (enmendado 2026-12-19, como `store.save("notes")`): el editor guarda el `id` devuelto tras el
+  primer save sin volver a listar el Store, manteniendo una cola mínima solo para serializar saves
+  en vuelo.

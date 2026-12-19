@@ -77,7 +77,6 @@ test("Nuevo chat limpia hilo, Propuesta, pila de undo y tokens", async () => {
   expect(result.current.proposal?.status).toBe("pending")
   expect(result.current.undoable).toEqual(["Editar nota «X»"])
   expect(result.current.tokens).toEqual({ input: 10, output: 5 })
-  expect(result.current.hasApplied()).toBe(true) // el panel pide confirmación antes de resetear
 
   act(() => result.current.reset())
 
@@ -86,7 +85,6 @@ test("Nuevo chat limpia hilo, Propuesta, pila de undo y tokens", async () => {
   expect(result.current.last).toBeNull()
   expect(result.current.undoable).toEqual([])
   expect(result.current.tokens).toEqual({ input: 0, output: 0 })
-  expect(result.current.hasApplied()).toBe(false) // sin nada aplicado, el próximo reset no confirma
 })
 
 describe("historial", () => {

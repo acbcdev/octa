@@ -71,7 +71,7 @@ test("pushApplied (turnos auto-aplicados) entra a la misma pila", async () => {
   expect(await md(nota.id)).toBe("uno")
 })
 
-test("clear vacía la pila; hasApplied cuenta hasta las creaciones (sin inversa)", async () => {
+test("clear vacía la pila", async () => {
   const session = createSession(store)
   const create: Op = {
     entity: "notebooks",
@@ -81,9 +81,7 @@ test("clear vacía la pila; hasApplied cuenta hasta las creaciones (sin inversa)
   }
   await session.apply({ ops: [create] })
   expect(session.canUndo()).toBe(false)
-  expect(session.hasApplied()).toBe(true)
   session.clear()
-  expect(session.hasApplied()).toBe(false)
 })
 
 test("una nota con imágenes reescrita conserva src y width", async () => {

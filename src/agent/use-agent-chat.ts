@@ -286,6 +286,5 @@ export function useAgentChat(provider: ProviderConfig, modelId: string, routeId?
     discard,
     undo,
     reset,
-    hasApplied: () => session.hasApplied(),
   }
 }
