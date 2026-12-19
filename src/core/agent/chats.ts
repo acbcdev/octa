@@ -1,4 +1,5 @@
 import type { ModelMessage } from "ai"
+import { inspectUserMessage } from "@/core/agent/attachments"
 import type { ContextParts } from "@/core/agent/context"
 
 type Tokens = { input: number; output: number }
@@ -24,9 +25,7 @@ export const MAX_RESULT = 2000
 export function chatTitle(messages: ModelMessage[]) {
   const m = messages.find((x) => x.role === "user")
   if (!m) return "Nuevo chat"
-  const first = typeof m.content === "string" ? m.content : m.content[0]
-  const t = typeof first === "string" ? first : first?.type === "text" ? first.text : ""
-  return t.trim() || "Nuevo chat"
+  return inspectUserMessage(m).text.trim() || "Nuevo chat"
 }
 
 function cut(s: string) {

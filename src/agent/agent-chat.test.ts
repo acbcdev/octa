@@ -8,7 +8,7 @@ import { setStored } from "@/core/lib/hooks/use-stored"
 import { localStore } from "@/core/store/local-store"
 import type { Store } from "@/core/store/types"
 import { docToMarkdown, markdownToDoc } from "@/core/lib/tiptap-markdown"
-import { readFile, resolveRef } from "@/agent/attachments"
+import { readFile, resolveRef } from "@/core/agent/attachments"
 import { agentTools } from "@/agent/tools"
 
 const store = localStore()

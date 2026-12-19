@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useReducer } from "react"
-import type { Picked } from "@/agent/attachments"
+import type { Picked } from "@/core/agent/attachments"
 
 // Estado de superficie del Agente (abierto/cerrado), compartido entre Shell (⌘., sidebar propio)
 // y Notebook (pestaña "Agente" del sidebar del índice). El Agente en sí vive en `agent-panel`.

@@ -36,7 +36,7 @@ import { useSnapshot } from "@/core/lib/snapshot"
 import { chatTitle, relativeDay, type Chat } from "@/core/agent/chats"
 import type { OpenContext } from "@/core/agent/prompt"
 import type { AgentSettings, ProviderConfig } from "@/core/agent/provider"
-import { SKILL_TAG } from "@/core/agent/attachments"
+import { contextRefKey, inspectUserMessage, takenKeys } from "@/core/agent/attachments"
 import { useAgentUi } from "@/agent/agent-ui"
 import { useChatInput } from "@/agent/use-chat-input"
 import { useChatNavigation } from "@/agent/use-chat-route"
@@ -45,7 +45,6 @@ import { SlashMenu } from "@/agent/slash-menu"
 import { useSlash } from "@/agent/use-slash"
 import { useSkills } from "@/agent/use-skills"
 import { AttachMenu } from "@/agent/attach-menu"
-import { takenKeys, toRef } from "@/agent/attachments"
 import { ChatMarkdown } from "@/agent/chat-markdown"
 import { ErrorLine } from "@/agent/error-line"
 import { describeError } from "@/agent/describe-error"
@@ -157,21 +156,6 @@ function ChatsMenu({
   )
 }
 
-// El Skill de un mensaje de usuario: nombre, argumentos (lo que sigue a `/nombre` en el texto) y
-// la instrucción expandida. null = mensaje sin Skill.
-function invokedSkill(content: ModelMessage["content"]) {
-  if (typeof content === "string") return null
-  const [first, second] = content
-  if (first?.type !== "text" || second?.type !== "text") return null
-  const name = new RegExp(`^<${SKILL_TAG} nombre="([^"]*)">`).exec(second.text)?.[1]
-  if (!name) return null
-  return {
-    name,
-    args: first.text.replace(/^\/\S+\s*/, ""),
-    instruction: second.text,
-  }
-}
-
 function messagePartKey(part: { type: string; text?: string; toolCallId?: string }) {
   return JSON.stringify([part.type, part.toolCallId ?? part.text])
 }
@@ -197,23 +181,18 @@ function Thread({
   const results = toolResults(messages)
   return keyedItems(messages.slice(from, to), messageKey).map(({ key, item: m }) => {
     if (m.role === "user") {
-      const parts = Array.isArray(m.content) ? m.content : []
-      // El Skill invocado va como segunda parte (`userMessage`): en la UI es un ToolBlock, no texto.
-      const skill = invokedSkill(m.content)
-      const attached = parts.length - 1 - (skill ? 1 : 0)
+      const info = inspectUserMessage(m)
       return (
         <div key={key} className="flex flex-col gap-2">
-          <UserMessage>
-            {typeof m.content === "string"
-              ? m.content
-              : parts.map((p) => (p.type === "text" ? p.text : "")).slice(0, 1)}
-          </UserMessage>
-          {attached > 0 && <span className="mono-dim">adjuntos: {attached}</span>}
-          {skill && (
+          <UserMessage>{info.text}</UserMessage>
+          {info.attachmentCount > 0 && (
+            <span className="mono-dim">adjuntos: {info.attachmentCount}</span>
+          )}
+          {info.skillName && (
             <ToolBlock
-              name={`skill_${skill.name}`}
-              input={{ argumentos: skill.args }}
-              result={skill.instruction}
+              name={`skill_${info.skillName}`}
+              input={{ argumentos: info.text.replace(/^\/\S+\s*/, "") }}
+              result={info.skillInstruction ?? undefined}
               busy={false}
             />
           )}
@@ -529,12 +508,12 @@ function Chat({
   // El contexto abierto que ve el turno: el chip quitado lo saca. Send, Reintentar y Continuar igual.
   const turnOpen = chipOff ? null : open
   // Lo que ya es chip (adjunto o contexto abierto) no se ofrece de nuevo en `@` ni en `+`.
-  const taken = [...takenKeys(picked), ...(turnOpen ? [`${turnOpen.kind}:${turnOpen.id}`] : [])]
+  const taken = [...takenKeys(picked), ...(turnOpen ? [contextRefKey(turnOpen)] : [])]
   const mention = useMention(
     draft,
     caret,
     ci.cut,
-    (o) => void ci.pickRef(toRef(o), o.label || "(sin título)"),
+    (o) => void ci.pickRef({ kind: o.kind, id: o.id }, o.label || "(sin título)"),
     open,
     taken,
   )

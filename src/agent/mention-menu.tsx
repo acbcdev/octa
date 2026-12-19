@@ -1,4 +1,4 @@
-import { findMention } from "@/agent/attachments"
+import { findMention } from "@/core/agent/attachments"
 import { useState } from "react"
 import { ContextList, useContextList, type ContextOption } from "@/agent/context-list"
 import type { OpenContext } from "@/core/agent/prompt"

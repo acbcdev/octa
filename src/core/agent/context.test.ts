@@ -42,3 +42,14 @@ test("contextParts: clasifica por categoría y reparte el total real (suma = tot
   expect(parts.toolResults).toBeGreaterThan(parts.system) // reasoning (9999) no cuenta
   expect(Object.values(parts).reduce((a, b) => a + b, 0)).toBeCloseTo(1000, -1)
 })
+
+test("contextParts: imágenes adjuntas suman peso de imagen en attachments", () => {
+  const parts = contextParts(
+    "sys",
+    [],
+    [userMessage("mirá", [{ kind: "image", name: "a.png", mediaType: "image/png", data: "x" }])],
+    1000,
+  )
+  expect(parts.attachments).toBeGreaterThan(950)
+  expect(parts.messages).toBeLessThan(20)
+})

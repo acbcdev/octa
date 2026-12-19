@@ -8,14 +8,20 @@ import { store } from "@/core/store"
 import type { OpenContext } from "@/core/agent/prompt"
 import { ContextList, useContextList, type ContextOption } from "@/agent/context-list"
 import type { Caps } from "@/core/agent/capabilities"
-import { supportsVision } from "@/core/agent/attachments"
-import { readFile, resolveRef, toRef, type AttachRef, type Picked } from "@/agent/attachments"
+import {
+  readFile,
+  resolveRef,
+  supportsVision,
+  type ContextRef,
+  type Picked,
+} from "@/core/agent/attachments"
 
 // Referencia → adjunto (con toast si falla). Lo comparten el `+` y el `@` del composer.
 export function usePickRef(onPick: (p: Picked) => void) {
-  return async (r: AttachRef, label: string) => {
+  return async (r: ContextRef, label: string) => {
+    const ref: ContextRef = { kind: r.kind, id: r.id }
     try {
-      onPick({ label, attachment: await resolveRef(store, r) })
+      onPick({ label, attachment: await resolveRef(store, ref), ref })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     }
@@ -47,7 +53,7 @@ export function AttachMenu({
     setQ("")
   }
   function choose(o: ContextOption) {
-    void pickRef(toRef(o), o.label || "(sin título)")
+    void pickRef({ kind: o.kind, id: o.id }, o.label || "(sin título)")
     close()
   }
 
