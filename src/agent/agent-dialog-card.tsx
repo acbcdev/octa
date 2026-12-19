@@ -1,5 +1,5 @@
 import { Sparkles } from "lucide-react"
-import { AgentSlot } from "@/agent/agent-sidebar"
+import { LazyAgentPanel } from "@/agent/agent-sidebar"
 import { useAgentUi } from "@/agent/agent-ui"
 import { cn } from "@/core/lib/utils"
 
@@ -33,7 +33,7 @@ export function AgentDialogCard() {
           : "h-[70%] md:h-[34rem] md:max-h-[calc(100%-2rem)] md:w-[24rem]",
       )}
     >
-      <AgentSlot dialog />
+      <LazyAgentPanel />
     </aside>
   )
 }

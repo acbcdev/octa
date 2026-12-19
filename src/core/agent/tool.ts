@@ -24,18 +24,6 @@ export type Op<E extends Writable = Writable> = {
   after: WriteInput[E]
 }
 
-// Identidad de la fila, no de la operación: un turno puede escribir la misma fila varias veces.
-export function opTargetKey(op: Op): string {
-  if (op.entity === "habit_log") {
-    const { habit_id, day } = op.after as WriteInput["habit_log"]
-    return JSON.stringify([op.entity, habit_id, day])
-  }
-  if (op.entity === "read_log") {
-    return JSON.stringify([op.entity, (op.after as WriteInput["read_log"]).note_id])
-  }
-  return JSON.stringify([op.entity, (op.after as { id?: string }).id ?? op.label])
-}
-
 // `read` nunca pide aprobación. `safe` = aditiva (crear, loguear); `unsafe` = pisa algo existente.
 // El nivel de aprobación (ticket 06) decide con esto; hoy todo escribe vía Propuesta.
 export type ToolRisk = "read" | "safe" | "unsafe"
