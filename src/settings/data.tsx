@@ -1,3 +1,5 @@
+import { CHATS_KEY } from "@/core/agent/chats"
+import { setStored } from "@/core/lib/hooks/use-stored"
 import { mapConcurrent } from "@/core/lib/map-concurrent"
 import { useState } from "react"
 import { AlertTriangle, Cloud, HardDrive } from "lucide-react"
@@ -85,7 +87,7 @@ function StorageModes() {
 }
 
 const CATS: [string, (k: string) => boolean][] = [
-  ["Chats del Agente", (k) => k === "agent.chats"],
+  ["Chats del Agente", (k) => k === CHATS_KEY],
   ["Proveedores y keys", (k) => k.startsWith("bita-agent")],
   ["Datos locales (notas)", (k) => k.startsWith("bita-local")],
   ["Pins, índice y timer", (k) => /^bita-(pinned|nb-index|timer)/.test(k)],
@@ -141,7 +143,7 @@ export function StoragePage() {
                 size="sm"
                 variant="destructive"
                 onClick={() => {
-                  localStorage.removeItem("agent.chats")
+                  setStored(CHATS_KEY, null)
                   setRows(usage())
                   setConfirm(false)
                 }}

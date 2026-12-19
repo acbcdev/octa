@@ -53,7 +53,7 @@ import { UserMessage } from "@/agent/user-message"
 import { MentionMenu, useMention } from "@/agent/mention-menu"
 import { ToolBlock } from "@/agent/tool-block"
 import { ReasoningBlock } from "@/agent/reasoning-block"
-import { thinkingMs } from "@/core/agent/turn"
+import { thinkingMs } from "@/core/agent/agent-chat"
 import { ProposalCard } from "@/agent/proposal-card"
 import { useAgentChat } from "@/agent/use-agent-chat"
 import { ApprovalPicker } from "@/agent/approval-picker"
@@ -80,8 +80,7 @@ function useOpenContext(): OpenContext {
 
 const RECENT = 5
 
-// Título del header = trigger del historial. Bloqueado con el Agente ocupado o una Propuesta
-// pendiente (cambiar de chat la perdería).
+// Título del header = trigger del historial. Bloqueado solo con el Agente ocupado.
 function ChatsMenu({
   title,
   chats,
@@ -454,7 +453,7 @@ function TurnFeedback({
         <ProposalCard
           proposal={proposal.value}
           status={proposal.status}
-          onApprove={(edited) => void approve(edited)}
+          onApprove={() => void approve()}
           onDiscard={discard}
         />
       )}
@@ -489,6 +488,8 @@ function TurnFeedback({
   )
 }
 
+let lastDialogNoteId: string | undefined
+
 function Chat({
   provider,
   modelId,
@@ -500,7 +501,7 @@ function Chat({
 }) {
   const { route, navigate, state } = useChatNavigation()
   const routeId = route?.params.id
-  const chat = useAgentChat(provider, modelId, routeId)
+  const chat = useAgentChat(routeId)
   const { messages, chatId, busy, meter, send, stop, undo, undoable, proposal, reset } = chat
   // El hilo ya está resuelto en render. El efecto solo refleja el ID definitivo en el historial.
   useEffect(() => {
@@ -508,7 +509,7 @@ function Chat({
   }, [routeId, chatId, navigate, state])
   const caps = provider.models.find((m) => m.id === modelId)?.caps
   const isMobile = useIsMobile()
-  // Mobile: el toast con Deshacer sobrevive al Drawer (el chat vive en AgentHost, no en el Drawer).
+  // Mobile: el toast con Deshacer sobrevive al Drawer (el hilo vive fuera de React en AgentChat).
   const applied = proposal?.status === "applied"
   useEffect(() => {
     if (!isMobile || !applied) return
@@ -546,14 +547,13 @@ function Chat({
   // Otro dialog de otra nota = chat limpio (no arrastra el hilo de la nota anterior). Reabrir la
   // misma nota conserva el hilo.
   const dialogNoteId = useAgentUi().dialogNote?.id
-  const lastDialogNote = useRef(dialogNoteId)
   useEffect(() => {
     if (!dialogNoteId) return
-    if (lastDialogNote.current && lastDialogNote.current !== dialogNoteId && !busy) {
+    if (lastDialogNoteId && lastDialogNoteId !== dialogNoteId && !busy) {
       ci.clearDraft()
       reset()
     }
-    lastDialogNote.current = dialogNoteId
+    lastDialogNoteId = dialogNoteId
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dialogNoteId])
   const slash = useSlash(draft, caret, skills, ci.fill, newChat)
@@ -758,13 +758,5 @@ function AgentSetup() {
 export default function AgentPanel() {
   const { settings, active } = useAgentSettings()
   if (!active) return <AgentSetup />
-  // key: cambiar de Proveedor/modelo arranca un hilo limpio.
-  return (
-    <Chat
-      key={`${active.provider.id}:${active.modelId}`}
-      provider={active.provider}
-      modelId={active.modelId}
-      settings={settings}
-    />
-  )
+  return <Chat provider={active.provider} modelId={active.modelId} settings={settings} />
 }

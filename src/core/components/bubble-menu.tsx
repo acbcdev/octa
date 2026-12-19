@@ -6,7 +6,7 @@ import { PluginKey } from "@tiptap/pm/state"
 import { useEditorState } from "@tiptap/react"
 import type { Editor } from "@tiptap/react"
 import { NodeRangeSelection } from "@tiptap/extension-node-range"
-import { dimKey } from "@/core/components/block-drag-decoration"
+import { isBlockDragging } from "@/core/components/blocks"
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -442,12 +442,8 @@ export function FormatBubbleMenu({ editor, runAi }: { editor: Editor; runAi: Run
       if (popoverOpen.current) return true
       if (!ed.isEditable || state.selection.empty || !view.hasFocus()) return false
       // Selección de bloques (node-range) o drag en curso: NUNCA bubble — es modal de
-      // TEXTO. view.dragging = drag nativo del asa; dimKey != null = hold-drag (touch/mouse).
-      if (
-        state.selection instanceof NodeRangeSelection ||
-        view.dragging ||
-        dimKey.getState(state) != null
-      )
+      // TEXTO. view.dragging = drag nativo del asa; isBlockDragging = hold-drag (touch/mouse).
+      if (state.selection instanceof NodeRangeSelection || view.dragging || isBlockDragging(state))
         return false
       // codeBlock no admite marks: bold/color/etc. no harían nada ahí.
       if (ed.isActive("codeBlock")) return false
