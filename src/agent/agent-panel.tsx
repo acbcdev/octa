@@ -35,7 +35,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { useSnapshot } from "@/core/lib/snapshot"
 import { chatTitle, relativeDay, type Chat } from "@/core/agent/chats"
 import type { OpenContext } from "@/core/agent/prompt"
-import type { AgentSettings, ProviderConfig } from "@/core/agent/provider"
+import { useAgentSettings, type AgentSettings, type ProviderConfig } from "@/core/agent/provider"
 import { contextRefKey, inspectUserMessage, takenKeys } from "@/core/agent/attachments"
 import { useAgentUi } from "@/agent/agent-ui"
 import { useChatInput } from "@/agent/use-chat-input"
@@ -58,7 +58,6 @@ import { useAgentChat } from "@/agent/use-agent-chat"
 import { ApprovalPicker } from "@/agent/approval-picker"
 import { ContextRing } from "@/agent/context-ring"
 import { ModelPicker } from "@/agent/model-picker"
-import { useAgentSettings } from "@/agent/use-provider"
 
 // Qué tiene abierto el usuario, según la ruta: la nota (con notebook o suelta) o el notebook.
 function useOpenContext(): OpenContext {

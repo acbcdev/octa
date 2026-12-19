@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai"
-import type { Caps } from "@/core/agent/capabilities"
+import type { Caps } from "@/core/agent/provider"
 import { asData } from "@/core/agent/prompt"
 import { docToMarkdown } from "@/core/lib/tiptap-markdown"
 import { habitState, notebookNotes } from "@/core/store/derive"

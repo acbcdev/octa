@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover"
 import { store } from "@/core/store"
 import type { OpenContext } from "@/core/agent/prompt"
 import { ContextList, useContextList, type ContextOption } from "@/agent/context-list"
-import type { Caps } from "@/core/agent/capabilities"
+import type { Caps } from "@/core/agent/provider"
 import {
   readFile,
   resolveRef,

@@ -2,9 +2,15 @@ import { useSyncExternalStore } from "react"
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { store } from "@/core/store"
 import { notifyExternalWrite } from "@/core/lib/snapshot"
-import { APPROVAL_KEY, parseApprovalLevel } from "@/core/agent/approval"
 import { AgentChat } from "@/core/agent/agent-chat"
-import { PROVIDER_KEY, createModel, parseAgentSettings, resolveActive } from "@/core/agent/provider"
+import {
+  APPROVAL_KEY,
+  PROVIDER_KEY,
+  createModel,
+  parseAgentSettings,
+  parseApprovalLevel,
+  resolveActive,
+} from "@/core/agent/provider"
 import { effectiveSkills, type EffectiveSkill } from "@/core/agent/skills"
 import { agentTools } from "@/agent/tools"
 import { useSkills } from "@/agent/use-skills"

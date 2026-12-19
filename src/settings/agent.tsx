@@ -10,21 +10,21 @@ import {
   SelectValue,
 } from "@/core/ui/select"
 import { cn } from "@/core/lib/utils"
-import { useStored } from "@/core/lib/hooks/use-stored"
 import {
-  APPROVAL_KEY,
   APPROVAL_LEVELS,
-  parseApprovalLevel,
-  saveApprovalLevel,
-  type ApprovalLevel,
-} from "@/core/agent/approval"
-import {
+  decodeModelKey,
+  encodeModelKey,
   saveAgentSettings,
+  saveApprovalLevel,
+  setActiveModel,
+  setSkillModel,
+  useAgentSettings,
+  useApprovalLevel,
   visibleModels,
   type ActiveModel,
   type AgentSettings,
+  type ApprovalLevel,
 } from "@/core/agent/provider"
-import { useAgentSettings } from "@/agent/use-provider"
 import { ProviderSettings } from "@/agent/provider-settings"
 import { SkillsSettings } from "@/agent/skills-settings"
 import { Block, Group, Page, Row } from "@/settings/ui"
@@ -42,15 +42,9 @@ export function ProvidersPage() {
   )
 }
 
-const LEVEL_INFO: Record<ApprovalLevel, { icon: typeof Hand; desc: string }> = {
-  ask: {
-    icon: Hand,
-    desc: "Cada cambio pasa por una Propuesta que aprobás vos.",
-  },
-  skip: {
-    icon: Zap,
-    desc: "Aplica todo sin preguntar. Solo si confiás en el modelo.",
-  },
+const LEVEL_ICONS: Record<ApprovalLevel, typeof Hand> = {
+  ask: Hand,
+  skip: Zap,
 }
 
 const CHAT = "chat"
@@ -74,8 +68,8 @@ function ModelSelect({
       value={value}
       onValueChange={(v) => {
         if (v === CHAT) return onChange(null)
-        const [providerId, modelId] = v.split("::")
-        onChange({ providerId, modelId })
+        const parsed = decodeModelKey(v)
+        if (parsed) onChange(parsed)
       }}
     >
       <SelectTrigger aria-label={label}>
@@ -89,7 +83,7 @@ function ModelSelect({
             {p.models
               .filter((m) => m.visible)
               .map((m) => (
-                <SelectItem key={m.id} value={`${p.id}::${m.id}`}>
+                <SelectItem key={m.id} value={encodeModelKey({ providerId: p.id, modelId: m.id })}>
                   {m.id}
                 </SelectItem>
               ))}
@@ -103,10 +97,12 @@ function ModelSelect({
 export function ModelPage({ go }: { go: (id: string) => void }) {
   const { settings, active } = useAgentSettings()
   const all = visibleModels(settings)
-  const level = parseApprovalLevel(useStored(APPROVAL_KEY))
-  const value = active ? `${active.provider.id}::${active.modelId}` : ""
+  const level = useApprovalLevel()
+  const value = active
+    ? encodeModelKey({ providerId: active.provider.id, modelId: active.modelId })
+    : ""
   const sm = settings.skillModel
-  const skillValue = sm ? `${sm.providerId}::${sm.modelId}` : CHAT
+  const skillValue = sm ? encodeModelKey(sm) : CHAT
   return (
     <Page
       title="Modelo y aprobaciones"
@@ -125,7 +121,7 @@ export function ModelPage({ go }: { go: (id: string) => void }) {
               label="Modelo activo"
               value={value}
               settings={settings}
-              onChange={(a) => saveAgentSettings({ ...settings, active: a })}
+              onChange={(a) => saveAgentSettings(setActiveModel(settings, a))}
             />
           </Row>
         )}
@@ -139,7 +135,7 @@ export function ModelPage({ go }: { go: (id: string) => void }) {
               value={skillValue}
               settings={settings}
               sameAsChat
-              onChange={(skillModel) => saveAgentSettings({ ...settings, skillModel })}
+              onChange={(skillModel) => saveAgentSettings(setSkillModel(settings, skillModel))}
             />
           </Row>
         )}
@@ -149,7 +145,7 @@ export function ModelPage({ go }: { go: (id: string) => void }) {
         desc="Los niveles menos estrictos aceptan riesgo de prompt injection: una nota maliciosa podría hacer que el Agente cambie cosas sin preguntarte."
       >
         {APPROVAL_LEVELS.map((l) => {
-          const { icon: Icon, desc } = LEVEL_INFO[l.id]
+          const Icon = LEVEL_ICONS[l.id]
           const on = level === l.id
           return (
             <Block key={l.id} className="py-0">
@@ -165,7 +161,7 @@ export function ModelPage({ go }: { go: (id: string) => void }) {
                   <span className={cn("text-sm font-medium", l.id === "skip" && "text-warning")}>
                     {l.name}
                   </span>
-                  <span className="text-sm text-muted-foreground">{desc}</span>
+                  <span className="text-sm text-muted-foreground">{l.desc}</span>
                 </span>
                 <span
                   aria-hidden
