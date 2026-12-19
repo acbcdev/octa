@@ -8,8 +8,8 @@ import { useIsMobile } from "@/core/lib/hooks/use-mobile"
 import { ChatMarkdown } from "@/agent/chat-markdown"
 import { keyedItems } from "@/core/lib/keyed-items"
 import { diffLines } from "@/core/agent/diff"
-import type { Proposal } from "@/core/agent/proposal"
-import { opTargetKey, type Op } from "@/core/agent/tool"
+import { opTargetKey, type Proposal } from "@/core/agent/agent-chat"
+import type { Op } from "@/core/agent/tool"
 import { docToMarkdown } from "@/core/lib/tiptap-markdown"
 import type { TiptapDoc } from "@/core/types/database"
 
@@ -106,13 +106,13 @@ export function ProposalCard({
 }: {
   proposal: Proposal
   status: Status
-  onApprove(proposal: Proposal): void
+  onApprove(): void
   onDiscard(): void
 }) {
   const [view, setView] = useState<"diff" | "nota">("diff")
   const isMobile = useIsMobile()
   const pending = status === "pending"
-  const approve = useCallback(() => onApprove(proposal), [proposal, onApprove])
+  const approve = useCallback(() => onApprove(), [onApprove])
   useKey(
     (e) => {
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {

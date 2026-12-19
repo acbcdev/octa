@@ -18,7 +18,7 @@ import {
 import { Sidebar, SidebarProvider } from "@/core/ui/sidebar"
 import { Tabs, TabsList, TabsTrigger } from "@/core/ui/tabs"
 import { useAgentUi } from "@/agent/agent-ui"
-import { AgentSlot, useSidebarWidth } from "@/agent/agent-sidebar"
+import { LazyAgentPanel, useSidebarWidth } from "@/agent/agent-sidebar"
 import { useLocalStorage, type Codec } from "@/core/lib/hooks/use-stored"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNotebooks, useDeleteNotebook } from "@/notebooks/notebooks.api"
@@ -260,7 +260,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
       {!focus && !isMobile && (
         <Sidebar side="right" collapsible="offcanvas">
           {resizeHandle}
-          {agent.open ? <AgentSlot /> : index}
+          {agent.open ? <LazyAgentPanel /> : index}
         </Sidebar>
       )}
 
@@ -354,7 +354,7 @@ function MobileNotebookIndex({
               <TabsTrigger value="agent">Agente</TabsTrigger>
             </TabsList>
           </Tabs>
-          {agent.open ? <AgentSlot /> : children}
+          {agent.open ? <LazyAgentPanel /> : children}
         </DrawerContent>
       </Drawer>
       {!focus &&

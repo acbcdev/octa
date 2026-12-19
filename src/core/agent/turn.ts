@@ -9,12 +9,8 @@ import {
   type ToolSet,
 } from "ai"
 import { dayKey } from "@/core/lib/day"
-import type { Store } from "@/core/store/types"
 import { buildSystemPrompt, type OpenContext } from "@/core/agent/prompt"
-import type { AgentTool, Op, ToolContext } from "@/core/agent/tool"
-import { createDrafts } from "@/core/agent/drafts"
-import { applyProposal, PENDING, type Proposal } from "@/core/agent/proposal"
-import type { ApprovalLevel } from "@/core/agent/approval"
+import type { AgentTool } from "@/core/agent/tool"
 import { contextParts, type ContextParts } from "@/core/agent/context"
 
 // Tope fijo de pasos (LLM ↔ tools) por turno.
@@ -80,65 +76,41 @@ const malformedCalls: StopCondition<ToolSet> = ({ steps }) => {
 
 export type TurnInput = {
   model: LanguageModel
-  store: Store
   tools: AgentTool[]
-  // Historial previo (ya incluye el mensaje nuevo del usuario al final).
   messages: ModelMessage[]
   open?: OpenContext
   abortSignal?: AbortSignal
-  // Default "ask": todo va a la Propuesta.
-  approval?: ApprovalLevel
-  // Una vez por turno (si algo se auto-aplicó): las Ops aplicadas y sus inversas, en orden de
-  // reaplicación (la pila de undo del caller). `inverse` vacío = solo creaciones.
-  onApplied?: (ops: Op[], inverse: Op[]) => void
-  // Qué tool corre ahora (null = el modelo está pensando): para que la UI diga qué pasa de verdad.
+  execTool: (tool: AgentTool, args: Record<string, unknown>, toolCallId: string) => Promise<string>
   onTool?: (risk: AgentTool["risk"] | null) => void
-  // Texto y razonamiento del paso en curso, acumulados (se reinician en cada paso).
   onStream?: (live: { text: string; reasoning: string }) => void
-  // Mensajes de los pasos ya completos (assistant + tool), para pintarlos antes de que cierre el turno.
   onProgress?: (done: ModelMessage[]) => void
   now?: Date
 }
 
 export type TurnResult = {
-  // Mensajes que produjo el turno (assistant + tool). El caller los appendea al historial.
   messages: ModelMessage[]
   text: string
   steps: number
-  // `output` ya incluye los tokens de reasoning; `reasoning` es su parte (0 si no hubo).
   usage: { input: number; output: number; reasoning: number }
-  // Ocupación de la ventana tras el turno: input + output del ÚLTIMO step (sin reasoning, que no
-  // vuelve al historial). `usage` suma todos los steps y re-cuenta el prompt en cada uno.
   context: number
-  // `context` repartido por categoría (estimado; suma = context).
   parts: ContextParts
-  // "limit": cortó el tope de pasos con tools pendientes. "aborted": el usuario apretó Detener.
-  // "malformed": el modelo agotó los reintentos de tool-call inválido (detalle en `malformed`).
   finish: "stop" | "limit" | "aborted" | "malformed"
   malformed?: string
-  // Las escrituras del turno, sin aplicar. null = el turno no propuso nada.
-  proposal: Proposal | null
 }
 
-// El núcleo: un turno = loop LLM ↔ tools hasta que el modelo responde sin pedir más tools.
-// No conoce módulos de dominio: recibe las tools ya armadas (architecture.test.ts lo exige).
+// Loop LLM ↔ tools hasta que el modelo responde sin pedir más tools.
 export async function runTurn(input: TurnInput): Promise<TurnResult> {
   const now = input.now ?? new Date()
-  const drafts = createDrafts(input.store)
-  const ctx: ToolContext = { view: drafts.view, now }
-  const applied: Op[] = []
-  let inverse: Op[] = []
-
   const tools = Object.fromEntries(
     input.tools.map((t) => [
       t.name,
       tool({
         description: t.description,
         inputSchema: jsonSchema(t.schema),
-        execute: async (args) => {
+        execute: async (args, { toolCallId }) => {
           input.onTool?.(t.risk)
           try {
-            return await exec(t, args)
+            return await input.execTool(t, args as Record<string, unknown>, toolCallId)
           } finally {
             input.onTool?.(null)
           }
@@ -147,22 +119,6 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     ]),
   )
 
-  async function exec(t: AgentTool, args: unknown) {
-    const a = args as Record<string, unknown>
-    if (t.risk === "read") return t.run(a, ctx)
-    // Escribir = proponer: la Op entra a los Borradores y las lecturas siguientes la ven.
-    const op = await t.plan(a, ctx)
-    if (input.approval === "skip") {
-      const inv = await applyProposal(input.store, { ops: [op] })
-      applied.push(op)
-      inverse = [...inv, ...inverse] // orden inverso al de aplicación, como applyProposal
-      return `Aplicado: ${op.label}`
-    }
-    drafts.add(op)
-    return PENDING + op.label
-  }
-
-  // Lo completado hasta ahora, para devolverlo parcial si el usuario detiene el turno.
   let done: ModelMessage[] = []
   let count = 0
   const usage = { input: 0, output: 0, reasoning: 0 }
@@ -177,7 +133,6 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   const history = stripReasoning(input.messages)
   const defs = input.tools.map(({ name, description, schema }) => ({ name, description, schema }))
   const parts = (out: ModelMessage[]) => contextParts(system, defs, [...history, ...out], context)
-  const propose = () => (drafts.ops().length ? { ops: drafts.ops() } : null)
 
   try {
     const result = streamText({
@@ -196,7 +151,6 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       },
     })
 
-    // streamText no lanza: los errores y el abort llegan como partes del stream.
     const live = { text: "", reasoning: "" }
     for await (const part of result.fullStream) {
       if (part.type === "error") throw part.error
@@ -205,8 +159,6 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
         live.text = ""
         live.reasoning = ""
       } else if (part.type === "finish-step") {
-        // Contabilidad acá y no en onStepFinish: ése llega después del cierre del stream, y al
-        // detener o fallar el turno se perdería.
         const u = part.usage
         const r = u.outputTokenDetails.reasoningTokens ?? 0
         count++
@@ -220,6 +172,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
         input.onStream?.({ ...live })
       }
     }
+
     const [steps, responseMessages, totalUsage, finishReason, text] = await Promise.all([
       result.steps,
       result.responseMessages,
@@ -246,7 +199,6 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       parts: parts(responseMessages),
       finish: stoppedMalformed ? "malformed" : finishReason === "tool-calls" ? "limit" : "stop",
       malformed: stoppedMalformed ? malformed : undefined,
-      proposal: propose(),
     }
   } catch (e) {
     if (!input.abortSignal?.aborted) throw e
@@ -258,10 +210,6 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       context,
       parts: parts(done),
       finish: "aborted",
-      proposal: propose(),
     }
-  } finally {
-    // También si el turno falla o se detiene a mitad: lo ya aplicado tiene que poder deshacerse.
-    if (applied.length) input.onApplied?.(applied, inverse)
   }
 }

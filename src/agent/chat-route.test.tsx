@@ -2,26 +2,34 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui"
-import { AgentHost, AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
+import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
+import { StreamedMock } from "@/agent/streamed-mock"
+import { resetAgentChatForTest } from "@/agent/use-agent-chat"
 import { saveAgentSettings } from "@/core/agent/provider"
 import { TooltipProvider } from "@/core/ui/tooltip"
 
 // Un turno que nunca termina: el Agente queda ocupado mientras se cambia de superficie.
 vi.mock("@/core/agent/provider", async (orig) => ({
   ...(await orig<object>()),
-  createModel: async () => ({}),
+  createModel: async () =>
+    new StreamedMock({
+      doGenerate: () => new Promise(() => {}),
+    }),
 }))
-vi.mock("@/core/agent/turn", () => ({ runTurn: () => new Promise(() => {}) }))
 
 // AgentPanel es lazy: su import en frío, con la suite entera compitiendo por CPU, se pasa del
 // timeout de 1s de findBy*. Precargarlo deja el primer render sincrónico.
 beforeAll(() => import("@/agent/agent-panel"))
 
+afterEach(() => {
+  resetAgentChatForTest()
+})
+
 function chat(id: string, text: string, updatedAt: number) {
   return { id, createdAt: updatedAt, updatedAt, messages: [{ role: "user", content: text }] }
 }
 
-// Misma composición que el Shell: un Host, el sidebar fuera de /chat y la ruta.
+// Misma composición que el Shell: el sidebar fuera de /chat y la ruta (sin portal DOM).
 function App() {
   const { pathname } = useLocation()
   return (
@@ -31,13 +39,13 @@ function App() {
         <Route path="/" element={<AgentSidebar />} />
         <Route path="/chat/:id" element={<ChatRoute />} />
       </Routes>
-      <AgentHost />
     </>
   )
 }
 
 function setup(path: string, chats: ReturnType<typeof chat>[]) {
   localStorage.clear()
+  resetAgentChatForTest()
   saveAgentSettings({
     providers: [
       { id: "p", kind: "anthropic", name: "A", apiKey: "k", models: [{ id: "m", visible: true }] },
@@ -109,7 +117,7 @@ test("un turno en curso sobrevive al pasar del sidebar a la ruta (mismo hilo, no
 
   fireEvent.click(screen.getByRole("button", { name: "Abrir en grande" }))
   expect(path()).toMatch(/^\/chat\//)
-  // Mismo panel: sigue ocupado y el mensaje enviado sigue en el hilo.
+  // Mismo hilo (fuera de React): sigue ocupado y el mensaje enviado sigue en el hilo.
   expect(await screen.findByRole("button", { name: "Contraer" })).toBeInTheDocument()
   expect(screen.getByRole("button", { name: "Detener" })).toBeInTheDocument()
   expect(screen.getByText("Pensando…")).toBeInTheDocument()

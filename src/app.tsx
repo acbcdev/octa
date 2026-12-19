@@ -41,7 +41,7 @@ import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost } from "@/habits/habit-timer"
 import { AgentUiContext, useDialogState, type AgentUi } from "@/agent/agent-ui"
 import type { Picked } from "@/agent/attachments"
-import { AgentHost, AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
+import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
 import { returnTo } from "@/login/return-to"
 
 // Code splitting por ruta: tiptap/lowlight (el grueso del bundle) solo baja al abrir un notebook/nota.
@@ -196,7 +196,6 @@ function Shell({ user }: { user: AuthUser }) {
               onAgent={notebookId ? undefined : () => setAgentOpen(true)}
             />
           )}
-          <AgentHost />
           <HabitTimerHost />
           {jumps.map(([n, c]) => (
             <NotebookHotkey key={n} n={n} id={c.id} />
