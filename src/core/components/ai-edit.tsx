@@ -81,7 +81,7 @@ const setState = (editor: Editor, s: AiState | null) =>
 // La burbuja de formato se oculta mientras hay una Habilidad en curso.
 export const aiActive = (state: EditorState) => !!key.getState(state)
 
-// `positions` = bloques seleccionados; se reemplaza del primero al último (lo del medio incluido).
+// `positions` = bloques seleccionados (contiguos o no); nunca incluye bloques no seleccionados del medio.
 export type RunAiEdit = (
   positions: number[],
   skill: number,
@@ -160,24 +160,47 @@ const afterTop = (state: EditorState, to: number) => {
   return $to.depth ? $to.after(1) : to
 }
 
-// Diff por bloque para el preview: bloques del rango vs. bloques del resultado, LCS por `eq`.
+type Span = { from: number; to: number }
+
+function blockSpans(doc: Node, blocks: number[]): Span[] | null {
+  const spans: Span[] = []
+  for (const pos of blocks) {
+    const node = doc.nodeAt(pos)
+    if (!node) return null
+    const to = pos + node.nodeSize
+    if (to > doc.content.size) return null
+    const last = spans.at(-1)
+    if (last && last.to === pos) last.to = to
+    else spans.push({ from: pos, to })
+  }
+  return spans
+}
+
+function spansMd(state: EditorState, spans: Span[]): string {
+  if (spans.length === 1) return sliceMd(state, spans[0].from, spans[0].to)
+  return spans.map(({ from, to }) => sliceMd(state, from, to).trim()).join("\n\n")
+}
+
+// Diff por bloque para el preview: bloques seleccionados vs. bloques del resultado, LCS por `eq`.
 // Las listas se comparan ítem a ítem (las del rango se recorren por dentro, las devueltas se parten).
 type BlockOp = { t: "eq" | "del"; node: Node; pos: number } | { t: "ins"; node: Node; list?: Node }
 const isList = (n: Node) => n.type.name.endsWith("List")
-function diffBlocks(doc: Node, from: number, to: number, parsed: Fragment): BlockOp[] {
+function diffBlocks(doc: Node, spans: Span[], parsed: Fragment): BlockOp[] {
   const a: Array<{ node: Node; pos: number }> = []
-  for (let pos = from; pos < to;) {
-    const $p = doc.resolve(pos)
-    // Fin de un contenedor (lista, o la lista de un ítem seleccionado): seguir tras él.
-    if ($p.depth && pos === $p.end()) {
-      pos = $p.after()
-      continue
-    }
-    const node = doc.nodeAt(pos)!
-    if (isList(node) && pos + node.nodeSize <= to) pos += 1
-    else {
-      a.push({ node, pos })
-      pos += node.nodeSize
+  for (const { from, to } of spans) {
+    for (let pos = from; pos < to;) {
+      const $p = doc.resolve(pos)
+      // Fin de un contenedor (lista, o la lista de un ítem seleccionado): seguir tras él.
+      if ($p.depth && pos === $p.end()) {
+        pos = $p.after()
+        continue
+      }
+      const node = doc.nodeAt(pos)!
+      if (isList(node) && pos + node.nodeSize <= to) pos += 1
+      else {
+        a.push({ node, pos })
+        pos += node.nodeSize
+      }
     }
   }
   const b: Array<{ node: Node; list?: Node }> = []
@@ -243,7 +266,15 @@ export function useAiEdit(editor: Editor) {
     // Un solo tr: el plugin se cierra con el mismo meta, un ⌘Z deshace todo.
     const { tr, schema } = editor.state
     // Validado contra el doc vivo: si el texto ya no es el que se envió, error y no se cierra.
-    if (s.to > editor.state.doc.content.size || sliceMd(editor.state, s.from, s.to) !== s.md)
+    const spans = s.inline ? null : blockSpans(editor.state.doc, s.blocks)
+    const currentMd = s.inline
+      ? s.to <= editor.state.doc.content.size
+        ? sliceMd(editor.state, s.from, s.to)
+        : null
+      : spans
+        ? spansMd(editor.state, spans)
+        : null
+    if (currentMd !== s.md)
       return setState(editor, {
         ...s,
         phase: "error",
@@ -255,7 +286,14 @@ export function useAiEdit(editor: Editor) {
       tr.insert(afterTop(editor.state, s.to), schema.nodes.blockquote.create(null, parsed))
     // Semántica de pegar: slice abierto, así un párrafo devuelto se funde en el bloque de una
     // selección en línea y una lista devuelta sobre un ítem entra en la misma lista.
-    else tr.replaceRange(s.from, s.to, Slice.maxOpen(parsed))
+    else if (s.inline || !spans || spans.length === 1)
+      tr.replaceRange(s.from, s.to, Slice.maxOpen(parsed))
+    else {
+      // Bloques no contiguos: se borran los tramos posteriores en orden inverso y se reemplaza
+      // el primer tramo, dejando intactos los bloques no seleccionados del medio.
+      for (let i = spans.length - 1; i >= 1; i--) tr.delete(spans[i].from, spans[i].to)
+      tr.replaceRange(spans[0].from, spans[0].to, Slice.maxOpen(parsed))
+    }
     editor.view.dispatch(tr.setMeta(key, { set: null }))
     editor.commands.focus()
   }
@@ -275,7 +313,8 @@ export function useAiEdit(editor: Editor) {
     if (!blocks.length) return
     const from = range?.from ?? blocks[0]
     const to = range?.to ?? end
-    const md = sliceMd(editor.state, from, to)
+    const spans = range ? null : blockSpans(doc, blocks)
+    const md = range ? sliceMd(editor.state, from, to) : spansMd(editor.state, spans!)
     const base = { from, to, blocks, md, inline: !!range, skill }
     abort.current?.abort()
     const ctl = (abort.current = new AbortController())
@@ -321,6 +360,8 @@ export function useAiEdit(editor: Editor) {
         decorations(state) {
           const s = key.getState(state)
           if (!s || s.to > state.doc.content.size) return null
+          const spans = s.inline ? null : blockSpans(state.doc, s.blocks)
+          if (!s.inline && !spans) return null
           const stop = { stopEvent: () => true, ignoreSelection: true }
           const preview = s.phase === "preview" && EDIT_SKILLS[s.skill].mode !== "explain"
           // La barra va siempre arriba del primer bloque.
@@ -381,7 +422,7 @@ export function useAiEdit(editor: Editor) {
           else {
             // Diff intercalado: cada bloque cambiado tachado y su reemplazo justo debajo.
             let at = s.from
-            diffBlocks(state.doc, s.from, s.to, parse(state.schema, result)).forEach((op, k) => {
+            diffBlocks(state.doc, spans!, parse(state.schema, result)).forEach((op, k) => {
               if (op.t !== "ins") {
                 at = op.pos + op.node.nodeSize
                 if (op.t === "del")

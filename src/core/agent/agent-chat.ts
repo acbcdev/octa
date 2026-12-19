@@ -82,9 +82,12 @@ function mergeRow<T extends { id: string }>(
     : rows.map((r) => (r.id === after.id ? { ...r, ...after } : r))
 }
 
+const targetKeyById = (op: Op) =>
+  JSON.stringify([op.entity, (op.after as { id?: string }).id ?? op.label])
+
 const ENTITIES: Record<Writable, EntityHelper> = {
   notebooks: {
-    targetKey: (op) => JSON.stringify([op.entity, (op.after as { id?: string }).id ?? op.label]),
+    targetKey: targetKeyById,
     applyToSnapshot: (snap, op) => {
       const a = op.after as Record<string, unknown>
       return {
@@ -118,7 +121,7 @@ const ENTITIES: Record<Writable, EntityHelper> = {
     },
   },
   notes: {
-    targetKey: (op) => JSON.stringify([op.entity, (op.after as { id?: string }).id ?? op.label]),
+    targetKey: targetKeyById,
     applyToSnapshot: (snap, op) => {
       const { content: _content, ...ref } = op.after as Record<string, unknown>
       return {
@@ -146,7 +149,7 @@ const ENTITIES: Record<Writable, EntityHelper> = {
     },
   },
   habits: {
-    targetKey: (op) => JSON.stringify([op.entity, (op.after as { id?: string }).id ?? op.label]),
+    targetKey: targetKeyById,
     applyToSnapshot: (snap, op) => {
       const a = op.after as Record<string, unknown>
       return {
@@ -273,6 +276,24 @@ async function applyOps(
   return { applied, inverse }
 }
 
+function mapToolTextOutputs(
+  messages: ModelMessage[],
+  transform: (toolCallId: string, value: string) => string | undefined,
+): ModelMessage[] {
+  return messages.map((m) => {
+    if (m.role !== "tool") return m
+    return {
+      ...m,
+      content: m.content.map((p) => {
+        if (p.type !== "tool-result" || p.output.type !== "text") return p
+        const next = transform(p.toolCallId, p.output.value)
+        if (next === undefined) return p
+        return { ...p, output: { ...p.output, value: next } }
+      }),
+    }
+  })
+}
+
 function settleByToolCallIds(
   messages: ModelMessage[],
   entries: ProposedOp[],
@@ -280,38 +301,16 @@ function settleByToolCallIds(
 ): ModelMessage[] {
   if (!entries.length) return messages
   const byId = new Map(entries.map((e) => [e.toolCallId, e.op.label]))
-  return messages.map((m) => {
-    if (m.role !== "tool") return m
-    return {
-      ...m,
-      content: m.content.map((p) => {
-        if (p.type !== "tool-result" || p.output.type !== "text") return p
-        const label = byId.get(p.toolCallId)
-        if (label === undefined) return p
-        return { ...p, output: { ...p.output, value: SETTLED[outcome] + label } }
-      }),
-    }
+  return mapToolTextOutputs(messages, (toolCallId) => {
+    const label = byId.get(toolCallId)
+    return label === undefined ? undefined : SETTLED[outcome] + label
   })
 }
 
 function settlePendingOnLoad(messages: ModelMessage[]): ModelMessage[] {
-  return messages.map((m) => {
-    if (m.role !== "tool") return m
-    return {
-      ...m,
-      content: m.content.map((p) => {
-        if (p.type !== "tool-result" || p.output.type !== "text") return p
-        if (!p.output.value.startsWith(PENDING)) return p
-        return {
-          ...p,
-          output: {
-            ...p.output,
-            value: SETTLED.discarded + p.output.value.slice(PENDING.length),
-          },
-        }
-      }),
-    }
-  })
+  return mapToolTextOutputs(messages, (_toolCallId, value) =>
+    value.startsWith(PENDING) ? SETTLED.discarded + value.slice(PENDING.length) : undefined,
+  )
 }
 
 function expectedRows(ops: Op[]) {

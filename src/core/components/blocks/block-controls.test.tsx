@@ -564,7 +564,7 @@ describe("menú del ⋮⋮", () => {
     test("diff intercalado: solo el bloque cambiado se tacha y su reemplazo va justo debajo", async () => {
       mock.reply = "Uno\n\nDos!\n\nTres"
       const { view } = await setup(five())
-      await selectBlocks(view, ["Uno", "Tres"])
+      await selectBlocks(view, ["Uno", "Dos", "Tres"])
       await openSel()
       fireEvent.click(await screen.findByRole("menuitem", { name: /Habilidades/ }))
       fireEvent.click(await screen.findByRole("menuitem", { name: /Revisa/ }))
@@ -575,16 +575,24 @@ describe("menú del ⋮⋮", () => {
       expect(old[0].nextElementSibling?.textContent).toBe("Dos!")
     })
 
-    test("N bloques NO contiguos: se reemplaza del primero al último, lo del medio viaja", async () => {
+    test("N bloques NO contiguos: envía solo los seleccionados, decora solo esos y al aceptar deja intactos los del medio", async () => {
       mock.reply = "Uno X\n\nCuatro X"
       const { view } = await setup(five())
       await selectBlocks(view, ["Cuatro", "Uno"]) // fuera de orden a propósito
       await openSel()
       fireEvent.click(await screen.findByRole("menuitem", { name: /Habilidades/ }))
       fireEvent.click(await screen.findByRole("menuitem", { name: /Mejora la redacción/ }))
+      await screen.findByRole("button", { name: /Aceptar/ })
+      expect(mock.sent).toContain("Uno")
+      expect(mock.sent).toContain("Cuatro")
+      expect(mock.sent).not.toContain("Dos")
+      expect(mock.sent).not.toContain("Tres")
+      const olds = [...view.dom.querySelectorAll("p.ai-edit-old")].map((el) => el.textContent)
+      expect(olds).toEqual(["Uno", "Cuatro"])
       await accept()
-      await waitFor(() => expect(texts(view)).toEqual(["Uno X", "Cuatro X"]))
-      expect(mock.sent).toContain("Tres")
+      await waitFor(() => expect(texts(view)).toEqual(["Uno X", "Cuatro X", "Dos", "Tres"]))
+      undo(view.state, view.dispatch)
+      expect(texts(view)).toEqual(["Uno", "Dos", "Tres", "Cuatro"])
     })
 
     test("selección mixta: el bloque de código también viaja como markdown y su cerco se respeta", async () => {

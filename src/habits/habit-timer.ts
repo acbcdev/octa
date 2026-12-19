@@ -146,10 +146,7 @@ function writePause(
   if (value !== null) setDay.mutate({ habit: h, day: t.startedDay, value })
 }
 
-// Host de auto-finish a nivel app (montado una sola vez en Shell, retorna null).
-// Corre únicamente el timeout exacto al `deadline` — cero setInterval de 1s, así nunca repinta
-// Shell cada segundo y sigue activo en cualquier ruta, en ?focus=1 y en mobile fuera de Hoy.
-export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
+function useRunningTimerState(effects?: TimerEffects) {
   const ctx = useContext(TimerEffectsContext)
   const fx = effects ?? ctx
   const { data: habits = [] } = useHabits()
@@ -158,10 +155,21 @@ export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
   const timer = useTimer()
 
   const running = habits.find((h) => h.id === timer?.habitId)
+  // El estado que importa es el del DÍA DE ATRIBUCIÓN: ahí cae la escritura y ahí corre el
+  // auto-finish — el período que contiene startedDay, no el de hoy.
   const startedState = useMemo(
     () => (running && timer ? deriveHabit(running, log, parseDay(timer.startedDay)) : null),
     [running, timer, log],
   )
+
+  return { fx, log, setDay, timer, running, startedState }
+}
+
+// Host de auto-finish a nivel app (montado una sola vez en Shell, retorna null).
+// Corre únicamente el timeout exacto al `deadline` — cero setInterval de 1s, así nunca repinta
+// Shell cada segundo y sigue activo en cualquier ruta, en ?focus=1 y en mobile fuera de Hoy.
+export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
+  const { fx, log, setDay, timer, running, startedState } = useRunningTimerState(effects)
   const deadline =
     running && startedState && timer
       ? timerDeadline(running, startedState.total, timer.startedAt)
@@ -214,12 +222,7 @@ export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
 
 // Hook de UI para vistas con reloj visible (HabitTiles, MiniTimer): tick de 1s + acción toggle(h).
 export function useHabitTimer(effects?: TimerEffects) {
-  const ctx = useContext(TimerEffectsContext)
-  const fx = effects ?? ctx
-  const { data: habits = [] } = useHabits()
-  const { data: log = [] } = useHabitLog()
-  const setDay = useSetDay()
-  const timer = useTimer()
+  const { fx, log, setDay, timer, running, startedState } = useRunningTimerState(effects)
   const [, tick] = useState(0)
 
   // El interval sólo repinta: el transcurrido sale siempre de Date.now() - startedAt, nunca de
@@ -230,13 +233,6 @@ export function useHabitTimer(effects?: TimerEffects) {
     return () => clearInterval(id)
   }, [timer])
 
-  const running = habits.find((h) => h.id === timer?.habitId)
-  // El estado que importa es el del DÍA DE ATRIBUCIÓN: ahí cae la escritura y ahí corre el
-  // auto-finish — el período que contiene startedDay, no el de hoy.
-  const startedState = useMemo(
-    () => (running && timer ? deriveHabit(running, log, parseDay(timer.startedDay)) : null),
-    [running, timer, log],
-  )
   const shown = startedState && timer ? shownSeconds(startedState.total, timer) : 0
   const clock = startedState && timer ? shownClock(startedState.total, timer) : null
 

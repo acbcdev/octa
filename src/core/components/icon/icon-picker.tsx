@@ -237,7 +237,10 @@ function Grid({ groups, selected, onPick, render, nav, cursor }: GridProps) {
               )}
               onClick={() => go(g.label)}
             >
-              <ItemIcon icon={`lucide:${g.icon}`} className="size-4" />
+              <ItemIcon
+                icon={formatIcon({ kind: "lucide", name: g.icon as PresetIcon })}
+                className="size-4"
+              />
             </Button>
           ))}
         </nav>
@@ -599,7 +602,12 @@ export function IconPicker({
             cursor={tab === "iconos" ? marked : null}
             selected={(n) => parsed.kind === "lucide" && parsed.name === n}
             onPick={(n) => set(formatIcon({ kind: "lucide", name: n as PresetIcon }))}
-            render={(n) => <ItemIcon icon={`lucide:${n}`} className="size-5 max-md:size-6" />}
+            render={(n) => (
+              <ItemIcon
+                icon={formatIcon({ kind: "lucide", name: n as PresetIcon })}
+                className="size-5 max-md:size-6"
+              />
+            )}
           />
 
           {/* El emoji se guarda crudo (no 'lucide:' ni URL): ItemIcon lo dibuja como texto,
