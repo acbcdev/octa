@@ -212,8 +212,21 @@ function widget(render: () => ReactNode) {
   }
 }
 
-// Registra el plugin y devuelve `run(pos, skill)`. Lo llama el Editor (monta en todo ancho) y
-// pasa `run` por prop al menú de bloque y a la burbuja.
+// Foco fuera del editor (p. ej. Ajustes abierto desde la barra): la tecla no es nuestra.
+// Sí lo es con foco en body, en el editor/barra o en un dialog que contiene al editor (Repaso).
+function isAiFocusInScope(editor: Editor): boolean {
+  const a = document.activeElement
+  return (
+    !a ||
+    a === document.body ||
+    editor.view.dom.contains(a) ||
+    !!a.closest("[role=dialog]")?.contains(editor.view.dom)
+  )
+}
+
+// Registra el plugin y devuelve `{ run, dismissIfActive }`. Lo llama el Editor (monta en todo ancho)
+// y pasa `run` por prop al menú de bloque y a la burbuja; `dismissIfActive` participa en la cadena
+// explícita de Escape de `editor.tsx`.
 export function useAiEdit(editor: Editor) {
   const abort = useRef<AbortController | null>(null)
   const { openSettings } = useAgentUi()
@@ -408,29 +421,25 @@ export function useAiEdit(editor: Editor) {
     }
   }, [editor, actions]) // actions = ref estable de useLatest: no re-registra el plugin
 
-  // `window` + capture corre ANTES que el keydown de Radix: Esc cancela la barra sin cerrar
-  // el dialog de Repaso.
+  // `window` + capture corre ANTES que el keydown de Radix: Enter acepta el preview.
+  // Escape vive en la cadena explícita de editor.tsx (vía dismissIfActive).
   useKey(
     (e) => {
       const s = key.getState(editor.state)
-      if (!s || (e.key !== "Escape" && !(e.key === "Enter" && s.phase === "preview"))) return
-      // Foco fuera del editor (p. ej. Ajustes abierto desde la barra): la tecla no es nuestra.
-      // Sí lo es con foco en body, en el editor/barra o en un dialog que contiene al editor (Repaso).
-      const a = document.activeElement
-      if (
-        a &&
-        a !== document.body &&
-        !editor.view.dom.contains(a) &&
-        !a.closest("[role=dialog]")?.contains(editor.view.dom)
-      )
-        return
+      if (!s || e.key !== "Enter" || s.phase !== "preview") return
+      if (!isAiFocusInScope(editor)) return
       e.stopPropagation()
       e.preventDefault()
-      if (e.key === "Escape") actions.current.discard()
-      else actions.current.accept()
+      actions.current.accept()
     },
     { capture: true },
   )
 
-  return run
+  const dismissIfActive = (): boolean => {
+    if (!cur() || !isAiFocusInScope(editor)) return false
+    actions.current.discard()
+    return true
+  }
+
+  return { run, dismissIfActive }
 }

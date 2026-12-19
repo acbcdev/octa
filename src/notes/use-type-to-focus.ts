@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import type { EditorHandle } from "@/core/components/editor"
+import { isOverlayOpen } from "@/core/lib/hooks/use-safe-hotkeys"
 
 // Type-to-focus (ADR 0017, regla v2 "las letras escriben, mod+ manda"): en una pantalla con
 // editor (Nota standalone, Notebook embebido), un keydown de letra a-z con el editor desenfocado
@@ -28,14 +29,8 @@ export function useTypeToFocus(editorRef: React.RefObject<EditorHandle | null>) 
       const active = document.activeElement
       if (active instanceof HTMLElement && active.closest("input, textarea, [contenteditable]"))
         return
-      // Dialog/confirm abierto: las letras son del diálogo, no de la pantalla de atrás
-      // (mismo fallback por data-state que usa useSafeHotkeys para el foco que todavía no entró).
-      if (
-        document.querySelector(
-          '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
-        )
-      )
-        return
+      // Dialog/confirm/overlay abierto: las letras son del overlay, no de la pantalla de atrás.
+      if (isOverlayOpen()) return
 
       editor.focusEnd()
       // El focus de Tiptap pone el foco DOM dentro de un rAF (delayedFocus): jsdom no corre

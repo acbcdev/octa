@@ -87,3 +87,16 @@ test("foco en un input (título, buscador): la letra no roba el foco", async () 
   expect(pm.textContent).toBe("")
   input.remove()
 })
+
+test("con un dialog abierto la letra no roba el foco al editor", async () => {
+  const { pm } = await renderHost()
+  const dialog = document.createElement("div")
+  dialog.setAttribute("role", "dialog")
+  dialog.setAttribute("data-state", "open")
+  document.body.appendChild(dialog)
+
+  fireEvent.keyDown(document.body, { key: "h" })
+
+  expect(document.activeElement).not.toBe(pm)
+  dialog.remove()
+})

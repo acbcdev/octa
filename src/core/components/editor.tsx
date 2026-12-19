@@ -367,24 +367,30 @@ export function Editor({
   // useEditor (arriba) lo lee desde sus handlers, que corren después del commit.
   const openLightboxRef = useLatest(openLightbox)
 
-  // Acción AI: acá y no en BlockControls, que en touch no monta. Antes del Esc de abajo: los dos
-  // escuchan en window+capture y el de la Habilidad tiene que correr primero.
-  const runAi = useAiEdit(editor)
+  // Acción AI: acá y no en BlockControls, que en touch no monta.
+  const { run: runAi, dismissIfActive: dismissAiIfActive } = useAiEdit(editor)
 
-  // Un solo Esc saca el foco del editor; dentro de un Dialog el siguiente lo cierra.
-  // Capture en window (mismo truco que field-pill.tsx): Radix escucha en capture de document,
-  // antes que ProseMirror, y solo respeta defaultPrevented. Con la marca puesta PM tampoco corre
-  // sus handleKeyDown (handleDOMEvents.keydown existe → runCustomHandler ve defaultPrevented),
-  // así que el cierre del menú slash también se hace acá.
+  // Cadena explícita de Esc en window+capture (corre antes que el capture de Radix en document,
+  // que solo respeta defaultPrevented; con la marca puesta PM tampoco corre sus handleKeyDown):
+  // 1. Lightbox abierto → bail (el Lightbox es dueño de Esc).
+  // 2. Barra de Acción AI activa (con foco en body, editor o dialog contenedor) → descartar AI.
+  // 3. Editor sin foco o popover abierto (paletas del bubble) → bail.
+  // 4. Menú slash activo → exitSuggestion (el foco se queda, el `/` queda como texto).
+  // 5. Selección de bloque activa → colapsar a texto (el foco se queda).
+  // 6. Sino → sacar el foco del editor (dentro de un Dialog el siguiente Esc lo cierra).
   useKey(
     (e) => {
-      if (!editor || e.key !== "Escape" || lbOpenRef.current || !editor.view.hasFocus()) return
-      // Popover abierto con el foco aún en el editor (paletas del bubble): el Esc es suyo.
+      if (!editor || e.key !== "Escape") return
+      if (lbOpenRef.current) return
+      if (dismissAiIfActive()) {
+        e.stopPropagation()
+        e.preventDefault()
+        return
+      }
+      if (!editor.view.hasFocus()) return
       if (document.querySelector('[data-slot="popover-content"]')) return
       e.preventDefault()
-      // Menú slash abierto: Esc cierra el popup y el foco se queda — el `/` queda como texto.
       if (isSlashMenuActive(editor.view)) exitSuggestion(editor.view, slashMenuPluginKey)
-      // Selección de bloque: el primer Esc la colapsa a texto y el foco se queda.
       else if (!collapseBlockSelection(editor.view)) editor.view.dom.blur()
     },
     { capture: true, enabled: !!editor },
