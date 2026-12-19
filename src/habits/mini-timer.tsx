@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { Maximize2, Pause, Play } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { cn } from "@/core/lib/utils"
 import { deriveHabit } from "@/habits/habits"
 import { useHabitLog, useHabits } from "@/habits/habits.api"
+import { habitTileState } from "@/habits/habit-tile-state"
 import { HabitZoom } from "@/habits/habit-zoom"
-import { formatClock } from "@/habits/habit-timer"
-import { useHabitTimer } from "@/habits/use-habit-timer"
+import { formatClock, useHabitTimer } from "@/habits/habit-timer"
 
 // Cronómetro a mano en el sidebar: una pill con play/pausa como acción primaria; tocar cualquier
 // otro lado abre el timer a pantalla completa (HabitZoom). Corriendo muestra ese hábito; sin
@@ -16,26 +16,28 @@ import { useHabitTimer } from "@/habits/use-habit-timer"
 export function MiniTimer() {
   const { data: habits = [] } = useHabits()
   const { data: log = [] } = useHabitLog()
-  const { runningId, shown, clock, toggle } = useHabitTimer(habits, log)
+  const { runningId, shown, clock, toggle } = useHabitTimer()
   const [zoom, setZoom] = useState(false)
   // Estable: HabitZoom lo tiene de dep y la pill repinta cada segundo con el timer.
   const closeZoom = useCallback(() => setZoom(false), [])
 
-  const h =
-    habits.find((x) => x.id === runningId) ??
-    habits.find((x) => {
-      if (x.metric !== "time") return false
-      const s = deriveHabit(x, log)
-      return s.total > 0 && !s.met
-    })
-  if (!h) return null
+  const h = useMemo(
+    () =>
+      habits.find((x) => x.id === runningId) ??
+      habits.find((x) => {
+        if (x.metric !== "time") return false
+        const s = deriveHabit(x, log)
+        return s.total > 0 && !s.met
+      }),
+    [habits, log, runningId],
+  )
+  const state = useMemo(() => (h ? deriveHabit(h, log) : null), [h, log])
+  if (!h || !state) return null
 
-  const state = deriveHabit(h, log)
   const running = h.id === runningId
   const total = running ? shown : state.total
-  const pct = Math.min(100, (total / Math.max(h.target, 1)) * 100)
-  const time = running && clock ? clock : formatClock(total)
-  const paused = !running && total > 0 && !state.met
+  const { block, run } = habitTileState(h, total, running, running ? clock : null)
+  const time = run.clock ?? formatClock(total)
 
   return (
     <>
@@ -44,7 +46,7 @@ export function MiniTimer() {
             overflow-hidden). -z-10 + isolate: sobre el fondo y bajo el contenido. */}
         <span
           aria-hidden
-          style={{ width: `${pct}%` }}
+          style={{ width: `${block}%` }}
           className={cn(
             "absolute inset-y-0 left-0 -z-10 rounded-pill bg-habit-block transition-[width] duration-1000 ease-linear",
             !running && "opacity-60",
@@ -84,8 +86,8 @@ export function MiniTimer() {
         <HabitZoom
           h={h}
           total={total}
-          r={{ running, clock: running ? clock : paused ? formatClock(total) : null, paused }}
-          block={pct}
+          r={run}
+          block={block}
           onQuick={() => toggle(h)}
           onClose={closeZoom}
         />
