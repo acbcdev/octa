@@ -11,7 +11,6 @@ import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight"
 import { TaskList } from "@tiptap/extension-task-list"
 import TaskItem from "@tiptap/extension-task-item"
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table"
-import { NodeRange } from "@tiptap/extension-node-range"
 import { Bold } from "@tiptap/extension-bold"
 import Blockquote from "@tiptap/extension-blockquote"
 import { TextStyleKit } from "@tiptap/extension-text-style"
@@ -33,19 +32,14 @@ import { ImageView } from "@/core/components/image-view"
 import { Outline } from "@/core/components/outline"
 import { SlashMenu, isSlashMenuActive, slashMenuPluginKey } from "@/core/components/slash-menu"
 import { exitSuggestion } from "@tiptap/suggestion"
-import { BlockMarquee } from "@/core/components/block-marquee"
 import { OCTA_MIME, copyWithMath, editLatex, pasteOcta } from "@/core/components/ecuacion"
 import { FormatBubbleMenu } from "@/core/components/bubble-menu"
 import { useAiEdit } from "@/core/components/ai-edit"
 import { TableHoverControls } from "@/core/components/table-controls"
-import { BlockControls } from "@/core/components/block-controls"
-import { BlockHoldDrag, BlockTouch } from "@/core/components/block-touch"
+import { BlockInteraction, BlockOverlays, collapseBlockSelection } from "@/core/components/blocks"
 import { useIsMobile } from "@/core/lib/hooks/use-mobile"
-import { BlockFlip } from "@/core/components/block-flip"
 import { LinkHover } from "@/core/components/link-hover"
 import { PlainUrlLinks } from "@/core/components/plain-url-links"
-import { CrossBlockSelect } from "@/core/components/cross-block-select"
-import { BlockSelectionKeys, collapseBlockSelection } from "@/core/components/block-selection-keys"
 import { EditorLightbox } from "@/core/components/editor-lightbox"
 import { collectImages, type LightboxImage } from "@/core/components/editor-lightbox-utils"
 
@@ -151,14 +145,9 @@ function editorExtensions(onMathClick: (pos: number) => void) {
     Callout,
     // Menú slash (historia 2): trigger `/`, popup cmdk en portal.
     SlashMenu,
-    // Bloques (historia 6): node-range para multi-bloque (click ⋮⋮ / Shift+click / drag).
-    // El handle vive en block-controls.tsx; unique-id se omite (el plugin no lee ids y
-    // grabaría `id` en el JSON persistido de cada nota).
-    NodeRange,
-    CrossBlockSelect,
-    BlockFlip,
+    // Bloques (historia 6): selección contigua/no contigua, cross-block, FLIP, teclado y drag.
+    BlockInteraction,
     PlainUrlLinks,
-    BlockSelectionKeys,
     // Formato visible (historia 4): color y highlight son marks oficiales con la paleta fija
     // de 8 (ver bubble-menu.tsx). TextStyleKit trae TextStyle + Color; el resto (fuentes,
     // line-height, background-color) no se usa — fuera.
@@ -444,18 +433,10 @@ export function Editor({
       <EditorContent editor={editor} className="tiptap-host" />
       {/* Tablas (historia 5): + y handles por hover. */}
       {editor && <TableHoverControls editor={editor} host={host} />}
-      {/* Bloques (historia 6): + ⋮⋮ por hover, menú y drag. En touch no hay hover: BlockTouch.
-          Mantener apretado un bloque lo arrastra en los dos. */}
-      {editor &&
-        (touchBlocks && isMobile ? (
-          <BlockTouch editor={editor} />
-        ) : (
-          <>
-            <BlockControls editor={editor} host={host} runAi={runAi} />
-            <BlockHoldDrag editor={editor} />
-          </>
-        ))}
-      {editor && <BlockMarquee editor={editor} host={host} />}
+      {/* Bloques (historia 6): gutter + hold-drag + Marquee en desktop; barra + asa + sheet en touch. */}
+      {editor && (
+        <BlockOverlays editor={editor} host={host} runAi={runAi} touch={touchBlocks && isMobile} />
+      )}
       <LinkHover host={host} />
       {/* Bubble de formato (historia 4): aparece con selección no vacía. */}
       {editor && <FormatBubbleMenu editor={editor} runAi={runAi} />}

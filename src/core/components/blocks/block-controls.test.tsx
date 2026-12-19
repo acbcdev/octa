@@ -4,7 +4,7 @@ import { undo } from "@tiptap/pm/history"
 import { StreamedMock } from "@/agent/streamed-mock"
 import type { EditorView } from "@tiptap/pm/view"
 import { Editor } from "@/core/components/editor"
-import { blockLabel } from "@/core/components/block-menu"
+import { blockLabel } from "@/core/components/blocks/block-menu"
 import type { TiptapDoc } from "@/core/types/database"
 import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui"
 

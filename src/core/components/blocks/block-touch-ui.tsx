@@ -9,15 +9,14 @@ import {
   TypeIcon,
 } from "lucide-react"
 import type { Editor } from "@tiptap/react"
-import { CONVERTS } from "@/core/components/block-menu"
+import { CONVERTS } from "@/core/components/blocks/block-menu"
+import { currentBlock, type BlockTarget } from "@/core/components/blocks/block-tree"
 import {
   blockPreview,
-  currentBlock,
-  duplicate,
+  duplicateBlocks,
   insertBelow,
-  removeBlock,
-} from "@/core/components/block-ops"
-import type { BlockTarget } from "@/core/components/block-drag"
+  removeBlocks,
+} from "@/core/components/blocks/block-ops"
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/core/ui/drawer"
 import { cn } from "@/core/lib/utils"
 
@@ -27,32 +26,26 @@ const BTN =
 const ROW =
   "flex h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-base transition-colors duration-150 ease-out active:bg-muted [&_svg]:size-5 [&_svg]:text-muted-foreground"
 
-// Lo que el teclado deja visible: visualViewport mide el área útil; el resto de abajo es el teclado.
 const measureInset = (vv: VisualViewport | null) =>
   vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0
 
 function useKeyboardInset() {
   const vv = window.visualViewport
-  const [inset, setInset] = useState(() => measureInset(vv)) // medida inicial: sin effect
+  const [inset, setInset] = useState(() => measureInset(vv))
   useEventListener(vv, "resize", () => setInset(measureInset(vv)))
   useEventListener(vv, "scroll", () => setInset(measureInset(vv)))
   return inset
 }
 
-// "+" en touch: además abre el Menú slash tipeando "/" (sin teclado a mano, ahorra tipearlo).
 const insertWithSlash = (e: Editor, t: BlockTarget) => {
   if (insertBelow(e, t)) e.commands.insertContent("/")
 }
 
-// El target se resuelve al tocar, no en el render: la barra no re-renderiza al tipear y un
-// target capturado antes queda viejo (isLive lo rechaza y la acción no hace nada).
 const onBlock = (e: Editor, fn: (t: BlockTarget) => unknown) => () => {
   const t = currentBlock(e)
   if (t) fn(t)
 }
 
-// Barra pegada arriba del teclado (como Notion). pointerdown preventDefault en toda la barra:
-// tocarla NO le saca el foco al editor, así que el teclado no baja.
 export function BlockBar({ editor }: { editor: Editor }) {
   const inset = useKeyboardInset()
   const [convert, setConvert] = useState(false)
@@ -98,14 +91,14 @@ export function BlockBar({ editor }: { editor: Editor }) {
           <button
             className={BTN}
             aria-label="Duplicar bloque"
-            onClick={on((t) => duplicate(editor, t))}
+            onClick={on((t) => duplicateBlocks(editor.view, [t]))}
           >
             <CopyIcon />
           </button>
           <button
             className={cn(BTN, "text-destructive")}
             aria-label="Borrar bloque"
-            onClick={on((t) => removeBlock(editor, t))}
+            onClick={on((t) => removeBlocks(editor.view, [t]))}
           >
             <Trash2Icon />
           </button>
@@ -122,8 +115,6 @@ export function BlockBar({ editor }: { editor: Editor }) {
   )
 }
 
-// Sheet con todas las acciones (tap en el asa, o long-press sin arrastrar). Corre la acción
-// DESPUÉS de cerrar: el drawer devuelve el foco al trigger y pisaría el focus() de la acción.
 export function BlockSheet({
   editor,
   open,
@@ -166,12 +157,12 @@ export function BlockSheet({
           <button className={ROW} onClick={run((t) => insertWithSlash(editor, t))}>
             <PlusIcon /> Insertar debajo
           </button>
-          <button className={ROW} onClick={run((t) => duplicate(editor, t))}>
+          <button className={ROW} onClick={run((t) => duplicateBlocks(editor.view, [t]))}>
             <CopyIcon /> Duplicar
           </button>
           <button
             className={cn(ROW, "text-destructive [&_svg]:text-destructive")}
-            onClick={run((t) => removeBlock(editor, t))}
+            onClick={run((t) => removeBlocks(editor.view, [t]))}
           >
             <Trash2Icon /> Borrar
           </button>
