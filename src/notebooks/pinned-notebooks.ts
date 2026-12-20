@@ -1,47 +1,36 @@
-import { useSyncExternalStore } from "react"
+import { setStored, useLocalStorage, type Codec } from "@/core/lib/hooks/use-stored"
 
 // Pin es preferencia de UI pura (qué notebooks aparecen fijados en el sidebar), no dato de negocio:
-// localStorage alcanza, sin tabla ni migración. useSyncExternalStore para que el sidebar y el
-// menú de acciones de Notebooks (dos árboles de componentes distintos) vean el mismo estado sin
-// prop drilling ni Context.
+// localStorage alcanza, sin tabla ni migración. Apoyado en el seam compartido `useLocalStorage`
+// para sincronizar tanto árboles distintos en la misma pestaña como entre pestañas (`storage`).
 // Versión en la clave: si la forma cambia, se cambia la clave y lo viejo se ignora sin crashear.
 const KEY = "bita-pinned-notebooks:v1"
-const LEGACY_KEYS = ["bita-pinned-notebooks", "bita-pinned-courses"] // la segunda: pre-renombre 0012
-const listeners = new Set<() => void>()
+const LEGACY_KEYS = ["bita-pinned-notebooks", "bita-pinned-courses"] // la segunda: pre-renombre 0012 (ADR 0014)
 
-function read(): string[] {
-  try {
-    const raw =
-      localStorage.getItem(KEY) ??
-      LEGACY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean) ??
-      null
-    const ids = JSON.parse(raw ?? "[]") as string[]
-    if (!Array.isArray(ids)) return []
-    if (raw && !localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(ids))
-    return ids
-  } catch {
-    return []
-  }
+const codec: Codec<string[]> = {
+  parse(raw) {
+    try {
+      const source = raw ?? LEGACY_KEYS.map((k) => localStorage.getItem(k)).find(Boolean) ?? null
+      if (!source) return []
+      const parsed: unknown = JSON.parse(source)
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []
+    } catch {
+      return []
+    }
+  },
+  serialize: (ids) => JSON.stringify(ids),
 }
 
-let cache = read()
-
 export function isNotebookPinned(id: string) {
-  return cache.includes(id)
+  return codec.parse(localStorage.getItem(KEY)).includes(id)
 }
 
 export function togglePinnedNotebook(id: string) {
-  cache = cache.includes(id) ? cache.filter((x) => x !== id) : [...cache, id]
-  localStorage.setItem(KEY, JSON.stringify(cache))
-  listeners.forEach((l) => l())
+  const ids = codec.parse(localStorage.getItem(KEY))
+  const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
+  setStored(KEY, codec.serialize(next))
 }
 
 export function usePinnedNotebookIds() {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb)
-      return () => listeners.delete(cb)
-    },
-    () => cache,
-  )
+  return useLocalStorage(KEY, codec)[0]
 }

@@ -1,11 +1,6 @@
-import {
-  cellColor,
-  deriveHabit,
-  dotColor,
-  habitHistory,
-  periodKey,
-  type HabitLogRow,
-} from "@/habits/habits"
+import { deriveHabit, habitHistory, periodKey } from "@/core/store/derive"
+import type { HabitLogRow } from "@/core/store/types"
+import { cellColor, dotColor } from "@/habits/habits"
 import { dayKey } from "@/core/lib/day"
 import type { Habit } from "@/core/types/database"
 

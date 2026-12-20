@@ -1,46 +1,20 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { TextSelection } from "@tiptap/pm/state"
 import { undo } from "@tiptap/pm/history"
-import { StreamedMock } from "@/agent/streamed-mock"
 import type { EditorView } from "@tiptap/pm/view"
+import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui"
+import {
+  createFakeEditSkillRunner,
+  NoProviderError,
+  type EditSkillRunner,
+} from "@/core/agent/edit-skill"
+import { EditSkillRunnerProvider, live } from "@/core/components/ai-edit"
 import { Editor } from "@/core/components/editor"
 import type { TiptapDoc } from "@/core/types/database"
 
-// Ticket 08 (editar-con-ia): Habilidades sobre texto seleccionado, desde la burbuja de formato.
-vi.mock("@/core/agent/provider", async (orig) => ({
-  ...(await orig<object>()),
-  createModel: async () =>
-    new StreamedMock({
-      doGenerate: async () => ({
-        content: [{ type: "text", text: "mundo corto" }],
-        finishReason: { unified: "stop", raw: "stop" },
-        usage: {
-          inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-          outputTokens: { total: 1, text: 1, reasoning: 0 },
-        },
-        warnings: [],
-      }),
-    }),
-}))
-
-beforeEach(() =>
-  localStorage.setItem(
-    "bita-agent-provider",
-    JSON.stringify({
-      providers: [
-        {
-          id: "p",
-          kind: "anthropic",
-          name: "A",
-          apiKey: "k",
-          models: [{ id: "m", visible: true }],
-        },
-      ],
-      active: { providerId: "p", modelId: "m" },
-    }),
-  ),
-)
-afterEach(() => localStorage.clear())
+// Ticket 08 (editar-con-ia) + Issue 05 (architecture-review-3):
+// Habilidades inline ejecutadas detrás del seam `EditSkillRunner` inyectable
+// (sin `vi.mock` de proveedor ni seeding manual de `localStorage`).
 
 const doc = {
   type: "doc",
@@ -57,13 +31,29 @@ const doc = {
   ],
 } as TiptapDoc
 
-async function setup(from: number, to: number) {
-  const { container } = render(<Editor content={doc} />)
+async function setup(
+  from: number,
+  to: number,
+  opts: {
+    runner?: EditSkillRunner
+    openSettings?: () => void
+    touchBlocks?: boolean
+  } = {},
+) {
+  const runner = opts.runner ?? createFakeEditSkillRunner("mundo corto")
+  const openSettings = opts.openSettings ?? vi.fn()
+  const { container } = render(
+    <AgentUiContext value={{ ...noopAgentUi, openSettings }}>
+      <EditSkillRunnerProvider runner={runner}>
+        <Editor content={doc} touchBlocks={opts.touchBlocks} />
+      </EditSkillRunnerProvider>
+    </AgentUiContext>,
+  )
   const pm = await waitFor(() => container.querySelector<HTMLElement>(".ProseMirror")!)
   pm.focus()
   const view = (pm as HTMLElement & { editor: { view: EditorView } }).editor.view
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to)))
-  return view
+  return { view, openSettings }
 }
 
 const press = (el: Element) => {
@@ -71,10 +61,21 @@ const press = (el: Element) => {
   fireEvent.click(el)
 }
 
-test("seleccionar → Habilidad → Aceptar reescribe solo el rango; ⌘Z lo restaura", async () => {
-  const view = await setup(6, 11) // "mundo"
+async function runBubbleSkill(label: string) {
   press(await screen.findByRole("button", { name: "Habilidades" }))
-  press(await screen.findByRole("button", { name: "Mejora la redacción" }))
+  press(await screen.findByRole("button", { name: label }))
+}
+
+test("seleccionar → Habilidad → Aceptar reescribe solo el rango; ⌘Z lo restaura", async () => {
+  let resolveReply!: (value: string) => void
+  const runner = createFakeEditSkillRunner(
+    () =>
+      new Promise<string>((resolve) => {
+        resolveReply = resolve
+      }),
+  )
+  const { view } = await setup(6, 11, { runner }) // "mundo"
+  await runBubbleSkill("Mejora la redacción")
 
   // Burbuja y popover se cierran; resalte en línea del rango, no bloque teñido.
   await screen.findByText(/Trabajando/)
@@ -82,6 +83,7 @@ test("seleccionar → Habilidad → Aceptar reescribe solo el rango; ⌘Z lo res
   expect(view.dom.querySelector(".ai-edit-sel")).not.toBeNull()
   expect(view.dom.querySelector(".ProseMirror-selectednoderange")).toBeNull()
 
+  resolveReply("mundo corto")
   fireEvent.click(await screen.findByRole("button", { name: /Aceptar/ }))
   await waitFor(() => expect(view.state.doc.child(0).textContent).toBe("hola mundo corto cruel"))
   expect(view.state.doc.child(1).textContent).toBe("otro")
@@ -91,23 +93,73 @@ test("seleccionar → Habilidad → Aceptar reescribe solo el rango; ⌘Z lo res
   expect(view.state.doc.child(0).child(1).marks[0].type.name).toBe("bold")
 })
 
+test("NoProviderError muestra botón Abrir Ajustes y abre Ajustes al hacer click", async () => {
+  const openSettings = vi.fn()
+  const runner = createFakeEditSkillRunner(new NoProviderError())
+  await setup(6, 11, { runner, openSettings })
+  await runBubbleSkill("Mejora la redacción")
+
+  await screen.findByText("Configurá un Proveedor para usar la IA")
+  fireEvent.click(screen.getByRole("button", { name: "Abrir Ajustes" }))
+  expect(openSettings).toHaveBeenCalledTimes(1)
+})
+
+test("error + Reintentar vuelve a ejecutar la Habilidad y aplica el resultado", async () => {
+  const runner = createFakeEditSkillRunner([new Error("Fallo de red"), "planeta"])
+  const { view } = await setup(6, 11, { runner })
+  await runBubbleSkill("Revisa")
+
+  await screen.findByText("Fallo de red")
+  fireEvent.click(screen.getByRole("button", { name: "Reintentar" }))
+
+  fireEvent.click(await screen.findByRole("button", { name: /Aceptar/ }))
+  await waitFor(() => expect(view.state.doc.child(0).textContent).toBe("hola planeta cruel"))
+  expect(runner.calls).toHaveLength(2)
+})
+
+test("timeout muestra error recuperable con botón Reintentar", async () => {
+  const runner = createFakeEditSkillRunner(
+    new Error("El modelo no respondió en 30 s. Probá con otro modelo en Ajustes."),
+  )
+  await setup(6, 11, { runner })
+  await runBubbleSkill("Mejora la redacción")
+
+  await screen.findByText(/El modelo no respondió en 30 s/)
+  expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument()
+})
+
+test("modo Explica muestra la explicación e inserta un blockquote debajo sin alterar el original", async () => {
+  const runner = createFakeEditSkillRunner("Se refiere al planeta Tierra.")
+  const { view } = await setup(6, 11, { runner })
+  await runBubbleSkill("Explica")
+
+  await screen.findByText("Se refiere al planeta Tierra.")
+  fireEvent.click(screen.getByRole("button", { name: /Insertar debajo/ }))
+  await waitFor(() => expect(view.state.doc.child(1).type.name).toBe("blockquote"))
+  expect(view.state.doc.child(0).textContent).toBe("hola mundo cruel")
+  expect(view.state.doc.child(1).textContent).toBe("Se refiere al planeta Tierra.")
+  expect(view.state.doc.child(2).textContent).toBe("otro")
+})
+
 test("selección que cruza bloques: Habilidades deshabilitado", async () => {
   await setup(3, 21)
   expect(await screen.findByRole("button", { name: "Habilidades" })).toBeDisabled()
 })
 
-test("reasoning en vivo: frases completas, sin markdown, una cada 1.2 s", async () => {
+test("reasoning en vivo: frases completas, sin markdown, una cada 1.2 s", () => {
   vi.useFakeTimers()
-  const { live } = await import("@/core/components/ai-edit")
-  const l = live()
-  l.push("**Analizar** el texto. Despu")
-  expect(l.shown).toBe("Analizar el texto.") // la frase a medias no se muestra
-  l.push("és reviso. Listo")
-  expect(l.shown).toBe("Analizar el texto.") // throttle: aún no pasó 1.2 s
-  vi.advanceTimersByTime(1200)
-  l.push(".")
-  expect(l.shown).toBe("Después reviso.")
-  vi.useRealTimers()
+  try {
+    const l = live()
+    l.push("**Analizar** el texto. Despu")
+    expect(l.shown).toBe("Analizar el texto.") // la frase a medias no se muestra
+    l.push("és reviso. Listo")
+    expect(l.shown).toBe("Analizar el texto.") // throttle: aún no pasó 1.2 s
+    vi.advanceTimersByTime(1200)
+    l.push(".")
+    expect(l.shown).toBe("Después reviso.")
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 // Pantalla Nota en mobile: bloques touch, sin BlockControls. La Acción AI la monta el Editor.
@@ -115,15 +167,9 @@ test("mobile (390px, bloques touch): Habilidad desde la burbuja muestra la barra
   const w = window.innerWidth
   window.innerWidth = 390
   try {
-    const { container } = render(<Editor content={doc} touchBlocks />)
-    const pm = await waitFor(() => container.querySelector<HTMLElement>(".ProseMirror")!)
+    const { view } = await setup(6, 11, { touchBlocks: true })
     expect(screen.queryByTestId("block-handle")).toBeNull() // sin gutter de hover
-    pm.focus()
-    const view = (pm as HTMLElement & { editor: { view: EditorView } }).editor.view
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6, 11)))
-    press(await screen.findByRole("button", { name: "Habilidades" }))
-    press(await screen.findByRole("button", { name: "Mejora la redacción" }))
-    await screen.findByText(/Trabajando/)
+    await runBubbleSkill("Mejora la redacción")
     fireEvent.click(await screen.findByRole("button", { name: /Aceptar/ }))
     await waitFor(() => expect(view.state.doc.child(0).textContent).toBe("hola mundo corto cruel"))
   } finally {

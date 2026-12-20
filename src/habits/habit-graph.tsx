@@ -1,17 +1,9 @@
 import { useState } from "react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select"
 import { cn } from "@/core/lib/utils"
-import {
-  cellColor,
-  periodKey,
-  displayAmount,
-  unit,
-  displayTarget,
-  habitHistory,
-  HISTORY_WEEKS,
-  meets,
-  type HabitLogRow,
-} from "@/habits/habits"
+import { HISTORY_WEEKS, habitHistory, meets, periodKey } from "@/core/store/derive"
+import type { HabitLogRow } from "@/core/store/types"
+import { cellColor, displayAmount, displayTarget, unit } from "@/habits/habits"
 import { HabitTip, type TipData } from "@/habits/habit-tip"
 import type { Habit, HabitPeriod } from "@/core/types/database"
 

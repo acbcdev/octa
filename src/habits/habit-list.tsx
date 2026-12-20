@@ -1,25 +1,17 @@
 import { useCallback, useState } from "react"
 import { Check, Circle, Flame, Target } from "lucide-react"
 import { cn } from "@/core/lib/utils"
-import { HabitDots } from "@/habits/habit-dots"
-import { HabitTileActions } from "@/habits/habit-tile-actions"
-import { habitTileState, quickLabel } from "@/habits/habit-tile-state"
+import { HabitDots, HabitTileActions } from "@/habits/habit-tile-actions"
+import { habitTileState } from "@/habits/habit-tile-state"
 import { HabitZoom } from "@/habits/habit-zoom"
-import {
-  displayAmount,
-  displayTarget,
-  goalText,
-  streakText,
-  type HabitState,
-} from "@/habits/habits"
+import { goalText, streakText } from "@/habits/habits"
 import { ItemIcon } from "@/core/components/icon"
+import type { HabitState } from "@/core/store/derive"
 import type { Habit } from "@/core/types/database"
-
-const TONE = { over: "text-destructive", done: "text-signal", off: "text-muted-foreground" }
 
 // Vista lista: el tile comprimido a una fila. Mismo idioma (ADR 0023) girado: hatch = lo que
 // falta, bloque horizontal = progreso; el número grande sigue mandando, a la derecha.
-// Mismas props y misma derivación que HabitTile — sólo cambia el layout.
+// Mismas props y mismo modelo de presentación que HabitTile — sólo cambia el layout.
 export function HabitListRow({
   e: { h, state },
   total,
@@ -35,8 +27,8 @@ export function HabitListRow({
   pending: boolean
   onQuick: () => void
 }) {
-  const { tone, block, run: r } = habitTileState(h, total, running, clock)
-  const { paused } = r
+  const model = habitTileState(h, total, running, clock)
+  const { block, run: r } = model
   const [zoom, setZoom] = useState(false)
   const closeZoom = useCallback(() => setZoom(false), [])
 
@@ -47,7 +39,7 @@ export function HabitListRow({
         style={{ width: `${block}%` }}
         className={cn(
           "absolute inset-y-0 left-0 bg-habit-block transition-[width] duration-300 ease-out",
-          paused && "opacity-60",
+          r.paused && "opacity-60",
         )}
       />
       {/* Fila entera = acción rápida, mouse-only (mismo stretched button que HabitTile). */}
@@ -87,23 +79,23 @@ export function HabitListRow({
       <span
         className={cn(
           "pointer-events-none relative flex items-baseline text-xl leading-none font-normal tracking-tighter tabular-nums dark:font-light",
-          TONE[tone as keyof typeof TONE],
+          model.toneClass,
         )}
       >
-        {r.running ? (
-          r.clock
-        ) : h.metric === "check" ? (
-          total > 0 ? (
+        {h.metric === "check" ? (
+          model.checked ? (
             <Check className="size-6" strokeWidth={2.25} />
           ) : (
             <Circle className="size-6" strokeWidth={1.5} strokeDasharray="3 3" />
           )
         ) : (
           <>
-            {displayAmount(h, total)}
-            <small className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">
-              /{displayTarget(h)}
-            </small>
+            {model.valueText}
+            {model.subText && (
+              <small className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">
+                {model.subText}
+              </small>
+            )}
           </>
         )}
       </span>
@@ -114,7 +106,7 @@ export function HabitListRow({
         total={total}
         running={running}
         pending={pending}
-        quickLabel={quickLabel(h, r)}
+        quickLabel={model.quickLabel}
         onQuick={onQuick}
         onZoom={() => setZoom(true)}
       />

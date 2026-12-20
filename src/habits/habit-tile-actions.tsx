@@ -1,9 +1,28 @@
 import { Maximize2, Pause, Play, Plus, RotateCcw } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { HabitPanel } from "@/habits/habit-panel"
+import { cellColor } from "@/habits/habits"
 import { cn } from "@/core/lib/utils"
-import type { Habit } from "@/core/types/database"
-import type { HabitState } from "@/habits/habits"
+import type { DayCell, HabitState } from "@/core/store/derive"
+import type { Habit, HabitPeriod } from "@/core/types/database"
+
+// Ancho ∝ período: cada celda es un período entero (ADR 0013), no un día.
+const DOT_WIDTH: Record<HabitPeriod, string> = { day: "w-2", week: "w-5", month: "w-7" }
+
+// Dots 7d — proporcionales y monocromos (ADR 0023): tinta a pct sobre --track, cero = --track.
+export function HabitDots({ h, dots }: { h: Habit; dots: DayCell[] }) {
+  return (
+    <span className="flex gap-1" aria-hidden>
+      {dots.map((cell, idx) => (
+        <i
+          key={idx}
+          style={{ backgroundColor: cellColor(h.kind, cell, idx === dots.length - 1) }}
+          className={`h-2 ${DOT_WIDTH[h.period]} rounded-dot`}
+        />
+      ))}
+    </span>
+  )
+}
 
 // El panel corrige en la escala del hábito: un día en los diarios, el total del período en
 // semana/mes (consolidado en una fila — nunca reparte en días, ADR 0009).

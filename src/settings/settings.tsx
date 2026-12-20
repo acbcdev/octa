@@ -28,7 +28,26 @@ const trigger =
 const group =
   "mt-4 px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground/70 uppercase max-md:hidden"
 
-function Item({ value, icon, children }: { value: string; icon: ReactNode; children: ReactNode }) {
+export type SettingsPage =
+  | "appearance"
+  | "habits"
+  | "providers"
+  | "model"
+  | "skills"
+  | "storage"
+  | "export"
+  | "shortcuts"
+  | "about"
+
+function Item({
+  value,
+  icon,
+  children,
+}: {
+  value: SettingsPage
+  icon: ReactNode
+  children: ReactNode
+}) {
   return (
     <T.Trigger value={value} className={trigger}>
       {icon}
@@ -38,8 +57,8 @@ function Item({ value, icon, children }: { value: string; icon: ReactNode; child
 }
 
 export function Settings({ onClose }: { onClose: () => void }) {
-  const [page, setPage] = useState("appearance")
-  const pages: Record<string, ReactNode> = {
+  const [page, setPage] = useState<SettingsPage>("appearance")
+  const pages: Record<SettingsPage, ReactNode> = {
     appearance: <AppearancePage />,
     habits: <HabitsPage />,
     providers: <ProvidersPage />,
@@ -62,7 +81,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
         </DrialogHeader>
         <T.Root
           value={page}
-          onValueChange={setPage}
+          onValueChange={(v) => {
+            if (v in pages) setPage(v as SettingsPage)
+          }}
           orientation="vertical"
           className="flex min-h-0 flex-1 gap-2 max-md:flex-col md:gap-0"
         >

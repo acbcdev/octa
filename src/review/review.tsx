@@ -4,8 +4,6 @@ import { toast } from "sonner"
 import { ReviewCardSkeleton, ReviewSkeleton } from "@/core/components/skeletons"
 import { Card } from "@/core/ui/card"
 import { useNotebooks } from "@/notebooks/notebooks.api"
-import { useNote } from "@/notes/notes.api"
-import { useReviewQueue } from "@/review/review.api"
 import { useReviewSession } from "@/review/review-session"
 import { NoteCard } from "@/review/note-card"
 import { useSnapshot } from "@/core/lib/snapshot"
@@ -29,37 +27,6 @@ import { HabitTiles } from "@/habits/habit-tiles"
 const NoteDialog = lazy(() =>
   import("@/review/note-dialog").then((m) => ({ default: m.NoteDialog })),
 )
-
-function useReviewCard(session: ReturnType<typeof useReviewSession>) {
-  const item = session.item
-  // El snapshot trae las notas sin `content`: el documento de la que se está mirando se pide
-  // aparte, y sólo de esa (más la siguiente, que prefetchea la sesión). El dialog sólo usa la nota
-  // real, nunca el placeholder.
-  const { data: full, isPlaceholderData } = useNote(item?.id, {
-    keepPrevious: true,
-  })
-  const openNote = isPlaceholderData ? undefined : full
-  // La card de nota: mientras la nueva no llega, la anterior ENTERA (título, extracto, notebook,
-  // posición, ←), sin skeleton (ADR 0025). Sin anterior (primera carga) → skeleton.
-  // `lastCard` se ajusta durante el render (patrón React "estado de renders previos"), sin effect.
-  const settled =
-    item && openNote
-      ? {
-          note: openNote,
-          position: session.position,
-          isFirst: session.index === 0,
-        }
-      : null
-  const [lastCard, setLastCard] = useState(settled)
-  const noteCard = item ? (settled ?? lastCard) : null
-  if (
-    noteCard?.note !== lastCard?.note ||
-    noteCard?.position !== lastCard?.position ||
-    noteCard?.isFirst !== lastCard?.isFirst
-  )
-    setLastCard(noteCard)
-  return { openNote, noteCard }
-}
 
 function useReviewSectionFocus(loading: boolean) {
   const cardRef = useRef<HTMLDivElement>(null)
@@ -86,7 +53,6 @@ function useReviewSectionFocus(loading: boolean) {
 }
 
 export function Review() {
-  const { isLoading } = useReviewQueue()
   const session = useReviewSession()
   const { data: notebooks = [] } = useNotebooks()
   const { data: stats = EMPTY_READ_STATS } = useSnapshot((s) => readStats(s))
@@ -94,14 +60,11 @@ export function Review() {
   const { data: goal } = useSnapshot((s) => readGoal(s))
   const navigate = useNavigate()
   const [dialogOpen, setDialogOpen] = useState(false)
-  const item = session.item
-  const { openNote, noteCard } = useReviewCard(session)
+  const { item, card: noteCard, openNote, marked, reads, isLoading } = session
   const cardNote = noteCard?.note
-  const marked = session.marked
   const notebook = notebooks.find((c) => c.id === (cardNote ?? item)?.notebook_id)
   const readToday = stats?.today ?? 0
   const streak = goal?.streak ?? 0
-  const reads = session.reads
   const readChip = goal && <ReadChip streak={streak} readToday={readToday} goal={goal.target} />
   // Dos hotkeys "enter" prendidos a la vez disparan los dos: los hotkeys de la pantalla se apagan
   // juntos cuando hay dialog abierto (ver comentario en cada uso).
@@ -230,7 +193,7 @@ export function Review() {
             onExpand={openExpanded}
             onDeleted={() => {
               setDialogOpen(false)
-              next()
+              session.removeCurrent()
             }}
           />
         </Suspense>

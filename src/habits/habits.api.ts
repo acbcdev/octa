@@ -1,9 +1,9 @@
 import { store } from "@/core/store"
-import { frozenTarget } from "@/core/store/derive"
+import { frozenTarget, parseDay, periodKey } from "@/core/store/derive"
 import { useSnapshot, useSnapshotMutation } from "@/core/lib/snapshot"
 import { toast } from "sonner"
 import type { Habit } from "@/core/types/database"
-import type { HabitInput, HabitLogRow } from "@/core/store/types"
+import type { HabitDayInput, HabitInput, HabitLogRow } from "@/core/store/types"
 
 // Hábitos vivos, en orden de creación. Ese orden es el de la tira y el del chord h>1..9: si algo
 // lo reordenara, h>2 sería otro hábito según el día.
@@ -20,57 +20,104 @@ export function useHabitLog() {
   return useSnapshot((snap) => snap.habitLog)
 }
 
-export type SetDayInput = { habit: Habit; day: string; value?: number; delta?: number }
+export type SetDayInput = {
+  habit: Habit
+  day: string
+  value?: number
+  delta?: number
+  // `"day"` (default): escribe solo la fila de `day` (tile, cronómetro, diarios).
+  // `"period"`: para `week`/`month`, opera sobre el TOTAL del período que contiene `day`
+  // consolidando en `day` (`repDay`) y poniendo en 0 el resto de filas del período cuando
+  // corresponde (ADR 0009), en una sola mutación atómica.
+  scope?: "day" | "period"
+}
 
-// El ÚNICO camino de escritura del log: se escribe la fila COMPLETA sobre (habit_id, day). El +1
-// del tile, el toggle de un check, el stepper del panel y la pausa del cronómetro pasan todos por
-// acá. `value = 0` deja la fila en cero: no se borra nada.
-// `value` es un SET absoluto (toggle de check, input tecleado del panel, pausa del cronómetro);
-// `delta` es un +/− relativo. La corrección vive acá y no en el caller: si dos taps llegan antes
-// de que React repinte, el segundo todavía ve la render vieja — pero el onMutate lee el cache
-// más fresco en el instante del mutate, así que dos taps suman 2 y no dos veces 1.
-// ponytail: el delta se calcula en el cliente. Con dos pestañas abiertas hay carrera; el día que
-// pase, el incremento se mueve a SQL (amount = amount + 1 en el upsert).
-const nextAmount = (prev: HabitLogRow | undefined, { value, delta }: SetDayInput) =>
-  value !== undefined ? value : Math.max(0, (prev?.amount ?? 0) + (delta ?? 0))
+const singleRow = (
+  log: HabitLogRow[],
+  habit: Habit,
+  day: string,
+  amount: number,
+  prev?: HabitLogRow,
+): HabitDayInput => ({
+  habit_id: habit.id,
+  day,
+  amount: Math.max(0, amount),
+  target: prev?.target ?? frozenTarget(log, habit.id, day, habit.target),
+})
 
+// Planificador puro de escrituras de `habit_log`. Devuelve el conjunto mínimo de filas a escribir
+// preservando el `target` congelado de cada fila existente (ADR 0009).
+export function planHabitLogWrite(log: HabitLogRow[], input: SetDayInput): HabitDayInput[] {
+  const { habit, day, value, delta, scope = "day" } = input
+  const prev = log.find((r) => r.habit_id === habit.id && r.day === day)
+
+  if (scope !== "period" || habit.period === "day") {
+    const amount = value !== undefined ? value : (prev?.amount ?? 0) + (delta ?? 0)
+    return [singleRow(log, habit, day, amount, prev)]
+  }
+
+  const key = periodKey(parseDay(day), habit.period)
+  const periodRows = log.filter(
+    (r) => r.habit_id === habit.id && periodKey(parseDay(r.day), habit.period) === key,
+  )
+  const others = periodRows.filter((r) => r.day !== day && r.amount !== 0)
+
+  const consolidate = (total: number): HabitDayInput[] => [
+    ...others.map((r) => ({ habit_id: habit.id, day: r.day, amount: 0, target: r.target })),
+    singleRow(log, habit, day, total, prev),
+  ]
+
+  if (value !== undefined) return consolidate(value)
+
+  const d = delta ?? 0
+  const repAmount = prev?.amount ?? 0
+  if (d >= 0 || repAmount + d >= 0) {
+    return [singleRow(log, habit, day, repAmount + d, prev)]
+  }
+
+  // Delta negativo que `repDay` solo no puede absorber: descuenta del total del período
+  // consolidando el remanente en `repDay` y poniendo en 0 el resto de filas del período.
+  const periodTotal = periodRows.reduce((sum, r) => sum + r.amount, 0)
+  return consolidate(periodTotal + d)
+}
+
+function applyHabitLogWrite(log: HabitLogRow[], writes: HabitLogRow[]): HabitLogRow[] {
+  const byKey = new Map(writes.map((r) => [`${r.habit_id}:${r.day}`, r]))
+  const next = log.map((r) => {
+    const k = `${r.habit_id}:${r.day}`
+    const updated = byKey.get(k)
+    if (!updated) return r
+    byKey.delete(k)
+    return updated
+  })
+  for (const r of byKey.values()) next.push(r)
+  return next
+}
+
+// Puente entre `sow` (onMutate, síncrono sobre cache fresco) y `mutationFn`: evita recalcular el
+// delta dos veces (mutate → sow → fn) cuando un solo `scope: "period"` escribe varias filas.
+const plannedWrites = new WeakMap<SetDayInput, HabitDayInput[][]>()
+
+// El ÚNICO camino de escritura del log: se escriben las filas planificadas sobre `(habit_id, day)`.
+// El +1 del tile, el toggle de un check, el panel (día y período) y la pausa del cronómetro pasan
+// todos por acá. `value = 0` deja la fila en cero: no se borra nada.
+// `sow` lee el cache más fresco en el instante del mutate, así dos taps rápidos suman 2 y un
+// fallo en cualquier fila de un período revierte todo el snapshot en un solo rollback (ADR 0008).
 export function useSetDay() {
   return useSnapshotMutation(
-    (input: SetDayInput, snap) => {
-      const { habit, day } = input
-      // El sow ya resolvió el delta contra el cache: la fila que persistimos es LA MISMA que
-      // dejó el optimismo. Recalcular acá contaría el delta dos veces (mutate → sow → fn). Si
-      // el cache estaba vacío, sow no escribió nada y se resuelve pelado.
-      // El target congelado lo resuelve `derive.frozenTarget`, una sola vez y del lado de acá:
-      // el adapter escribe lo que le dan (ADR 0009).
-      const log = snap?.habitLog ?? []
-      const prev = log.find((r) => r.habit_id === habit.id && r.day === day)
-      return store.save("habit_log", {
-        habit_id: habit.id,
-        day,
-        amount: prev?.amount ?? nextAmount(undefined, input),
-        target: prev?.target ?? frozenTarget(log, habit.id, day, habit.target),
-      })
+    async (input: SetDayInput, snap) => {
+      const queue = plannedWrites.get(input)
+      const rows = queue?.shift() ?? planHabitLogWrite(snap?.habitLog ?? [], input)
+      for (const r of rows) await store.save("habit_log", r)
     },
     {
-      // Optimismo en la UI (ui-principles 4): el número y el relleno se mueven sin esperar el
-      // round-trip. El +/− se aplica sobre ESTE cache (el más fresco en el instante del mutate,
-      // no la render); el rollback al faller lo hace `useSnapshotMutation`.
       sow: (snap, input) => {
         if (!snap) return snap
-        const prev = snap.habitLog.find((r) => r.habit_id === input.habit.id && r.day === input.day)
-        const next: HabitLogRow = {
-          habit_id: input.habit.id,
-          day: input.day,
-          amount: nextAmount(prev, input),
-          target: frozenTarget(snap.habitLog, input.habit.id, input.day, input.habit.target),
-        }
-        return {
-          ...snap,
-          habitLog: prev
-            ? snap.habitLog.map((r) => (r === prev ? next : r))
-            : [...snap.habitLog, next],
-        }
+        const rows = planHabitLogWrite(snap.habitLog, input)
+        const queue = plannedWrites.get(input) ?? []
+        queue.push(rows)
+        plannedWrites.set(input, queue)
+        return { ...snap, habitLog: applyHabitLogWrite(snap.habitLog, rows) }
       },
     },
   )

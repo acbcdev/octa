@@ -29,7 +29,7 @@ import {
 } from "@/core/ui/dropdown-menu"
 import { NODE } from "@/core/lib/tiptap-markdown"
 import { EDIT_SKILLS } from "@/core/agent/edit-skill"
-import { sliceMd } from "@/core/components/ai-edit"
+import { EDIT_SKILL_ICONS, sliceMd } from "@/core/components/ai-edit"
 import type { Picked } from "@/core/agent/attachments"
 import { parseAgentSettings, PROVIDER_KEY, resolveSkillModel } from "@/core/agent/provider"
 import { editEmptyMath } from "@/core/components/ecuacion"
@@ -223,20 +223,23 @@ export function blockMenu(
             </DropdownMenuItem>
           )}
           {hasProvider &&
-            EDIT_SKILLS.map(({ label: skill, Icon }, i) => (
-              <DropdownMenuItem
-                key={skill}
-                onSelect={() => {
-                  if (staleAny(blocks)) return
-                  runAi(
-                    blocks.map((b) => b.pos),
-                    i,
-                  )
-                }}
-              >
-                <Icon className={itemIcon} /> {skill}
-              </DropdownMenuItem>
-            ))}
+            EDIT_SKILLS.map((sk, i) => {
+              const Icon = EDIT_SKILL_ICONS[sk.id]
+              return (
+                <DropdownMenuItem
+                  key={sk.id}
+                  onSelect={() => {
+                    if (staleAny(blocks)) return
+                    runAi(
+                      blocks.map((b) => b.pos),
+                      i,
+                    )
+                  }}
+                >
+                  <Icon className={itemIcon} /> {sk.label}
+                </DropdownMenuItem>
+              )
+            })}
         </DropdownMenuSubContent>
       </DropdownMenuSub>
       <DropdownMenuItem

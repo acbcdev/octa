@@ -15,7 +15,7 @@ import { Kbd } from "@/core/ui/kbd"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/core/ui/select"
 import { ViewPill } from "@/core/components/view-pill"
 import { STATUS_DOT } from "@/notebooks/notebook-status"
-import type { Sort } from "@/notebooks/notebook-filters"
+import type { Sort } from "@/notebooks/use-notebook-list"
 import type { NotebookStatus } from "@/core/types/database"
 
 type Status = NotebookStatus | "todos"

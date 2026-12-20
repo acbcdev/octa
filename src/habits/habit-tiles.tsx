@@ -1,18 +1,28 @@
-import { useCallback, useMemo, useState } from "react"
-import { LayoutGrid, List, Pause, Plus, Settings2, Target } from "lucide-react"
+import { useCallback, useMemo, useState, type ReactNode } from "react"
+import {
+  Check,
+  Circle,
+  Flame,
+  LayoutGrid,
+  List,
+  Pause,
+  Plus,
+  Settings2,
+  Target,
+} from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { ViewPill } from "@/core/components/view-pill"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
-import { HabitTileActions } from "@/habits/habit-tile-actions"
-import { HabitTileInfo, HabitTileValue } from "@/habits/habit-tile-info"
-import { habitTileState, quickLabel } from "@/habits/habit-tile-state"
+import { HabitDots, HabitTileActions } from "@/habits/habit-tile-actions"
+import { habitTileState, type HabitTileModel } from "@/habits/habit-tile-state"
 import { ItemIcon, parseIcon, stripIconTint } from "@/core/components/icon"
 import { todayKey, useToday } from "@/core/lib/day"
 import { HabitsSkeleton } from "@/core/components/skeletons"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { cn } from "@/core/lib/utils"
 import { useSafeHotkeys } from "@/core/lib/hooks/use-safe-hotkeys"
-import { deriveHabit, parseDay, type HabitState } from "@/habits/habits"
+import { deriveHabit, parseDay, type DayCell, type HabitState } from "@/core/store/derive"
+import { displayAmount, goalText, streakText } from "@/habits/habits"
 import { useHabitLog, useHabits, useSetDay } from "@/habits/habits.api"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { useHabitTimer } from "@/habits/habit-timer"
@@ -20,7 +30,7 @@ import { HabitZoom } from "@/habits/habit-zoom"
 import { HabitFold } from "@/habits/habit-fold"
 import { HabitListRow } from "@/habits/habit-list"
 import { LINGER, useHabitLinger } from "@/habits/use-habit-linger"
-import type { Habit } from "@/core/types/database"
+import type { Habit, HabitMetric } from "@/core/types/database"
 
 // La tira de hábitos de la pantalla Hoy. Sin pantalla nueva (ui-principles): vive entre el card de
 // repaso y la lista de Notebooks, que es donde el usuario ya entra 2–3 veces por día.
@@ -201,7 +211,8 @@ function HabitTile({
   lingering: boolean
   leaving: boolean
 }) {
-  const { tone, block, run: r } = habitTileState(h, total, running, clock)
+  const model = habitTileState(h, total, running, clock)
+  const { block, run: r } = model
   const { paused } = r
   // Glifo: 'lucide:Name' sin el tinte; null = fallback; undefined = imagen/emoji → sin glifo.
   const parsedIcon = parseIcon(h.icon)
@@ -286,7 +297,7 @@ function HabitTile({
           )}
         </span>
 
-        <HabitTileInfo h={h} total={total} r={r} tone={tone} />
+        <HabitTileInfo h={h} total={total} model={model} />
 
         <HabitTileActions
           h={h}
@@ -294,28 +305,141 @@ function HabitTile({
           total={total}
           running={running}
           pending={pending}
-          quickLabel={quickLabel(h, r)}
+          quickLabel={model.quickLabel}
           onQuick={onQuick}
           onZoom={() => setZoom(true)}
         />
       </div>
 
       <div className="relative flex flex-col gap-3">
-        <HabitTileValue
-          h={h}
-          state={state}
-          total={total}
-          r={r}
-          tone={tone}
-          onHero={onQuick}
-          celebrate={lingering}
-        />
+        <HabitTileValue h={h} state={state} model={model} onHero={onQuick} celebrate={lingering} />
       </div>
 
       {zoom && (
         <HabitZoom h={h} total={total} r={r} block={block} onQuick={onQuick} onClose={closeZoom} />
       )}
     </div>
+  )
+}
+
+// Etiqueta corta junto al nombre: dice en qué estado está, el número grande dice cuánto.
+const STATUS_METRIC: Record<HabitMetric, (m: HabitTileModel) => ReactNode> = {
+  check: (m) => (m.checked ? <Check size={14} strokeWidth={3} /> : "hoy"),
+  count: (m) => `${m.valueText}${m.subText}`,
+  time: (m) => `${m.valueText}${m.subText}`,
+}
+
+function StatusLabel({ h, total, model }: { h: Habit; total: number; model: HabitTileModel }) {
+  const { tone, run: r } = model
+  // Corriendo el dato pasa a reloj con punto que pulsa; pausado = punto fijo.
+  if (r.running)
+    return (
+      <span className="inline-flex items-center gap-1.5 text-signal">
+        <i aria-hidden className="size-1.5 animate-pulse rounded-dot bg-current" />
+        {r.clock}
+      </span>
+    )
+  // Pasarse gana a "pausado": un `bad` time sobre el techo también cumple paused (!met).
+  if (tone === "over")
+    return <span className="text-destructive">+{displayAmount(h, total - h.target)}</span>
+  if (r.paused)
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <i aria-hidden className="size-1.5 rounded-dot bg-current" />
+        pausado
+      </span>
+    )
+  if (tone === "clean") return <span className="text-signal">limpio</span>
+  // Cumplido = check verde en count/time, junto a su fracción. En check el ✓ grande ya está en
+  // el hero: acá va texto para no repetirlo.
+  if (tone === "done")
+    return h.metric === "check" ? (
+      <span className="text-signal">hecho</span>
+    ) : (
+      <span className="inline-flex items-center gap-1 text-signal">
+        <Check role="img" aria-label="cumplido" size={14} strokeWidth={3} />
+        {STATUS_METRIC[h.metric](model)}
+      </span>
+    )
+  return <span>{STATUS_METRIC[h.metric](model)}</span>
+}
+
+function HabitTileInfo({ h, total, model }: { h: Habit; total: number; model: HabitTileModel }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="block truncate text-base font-medium">{h.name}</span>
+      <span
+        className={cn(
+          "flex h-3.5 items-center font-mono text-xs leading-none tabular-nums",
+          model.tone !== "over" && "text-muted-foreground",
+        )}
+      >
+        <StatusLabel h={h} total={total} model={model} />
+      </span>
+    </span>
+  )
+}
+
+function HabitTileValue({
+  h,
+  state,
+  model,
+  onHero,
+  celebrate,
+}: {
+  h: Habit
+  state: { streak: number; days: DayCell[] }
+  model: HabitTileModel
+  onHero: () => void
+  celebrate?: boolean
+}) {
+  return (
+    <>
+      {/* text-stat: 40px, peso por tema (--stat-weight).
+          El hero es zona de click en toda métrica (mouse-only, igual que la fila de arriba). */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden
+        onClick={onHero}
+        className={cn(
+          "flex w-fit cursor-pointer items-baseline text-stat tabular-nums",
+          model.toneClass,
+        )}
+      >
+        {h.metric === "check" ? (
+          model.checked ? (
+            <Check className={cn("size-9.5", celebrate && "habit-draw")} strokeWidth={2.25} />
+          ) : (
+            <Circle className="size-9.5" strokeWidth={1.5} strokeDasharray="3 3" />
+          )
+        ) : (
+          <>
+            {model.valueText}
+            {model.subText && (
+              <small className="ml-0.5 text-sm font-normal tracking-normal text-muted-foreground">
+                {model.subText}
+              </small>
+            )}
+          </>
+        )}
+      </button>
+      <span className="flex items-center justify-between gap-2 font-mono text-2xs leading-none text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{goalText(h)}</span>
+          {state.streak >= 2 && (
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Flame size={10} />
+              {streakText(h, state.streak)}
+            </span>
+          )}
+        </span>
+        {/* Placa: aísla los dots del hatch y del glifo (mismo tono que --track en dark). */}
+        <span className="-mx-1.5 -my-1 rounded-pill bg-card/60 px-1.5 py-1">
+          <HabitDots h={h} dots={state.days.slice(-7)} />
+        </span>
+      </span>
+    </>
   )
 }
 

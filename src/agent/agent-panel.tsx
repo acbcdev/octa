@@ -7,8 +7,6 @@ import {
   ChevronDown,
   Maximize2,
   Minimize2,
-  ArrowUp,
-  Square,
   Plus,
   Trash2,
   ChevronsRight,
@@ -28,7 +26,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu"
-import { Textarea } from "@/core/ui/textarea"
 import { Kbd } from "@/core/ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/core/ui/empty"
@@ -36,28 +33,19 @@ import { useSnapshot } from "@/core/lib/snapshot"
 import { chatTitle, relativeDay, type Chat } from "@/core/agent/chats"
 import type { OpenContext } from "@/core/agent/prompt"
 import { useAgentSettings, type AgentSettings, type ProviderConfig } from "@/core/agent/provider"
-import { contextRefKey, inspectUserMessage, takenKeys } from "@/core/agent/attachments"
-import { useAgentUi } from "@/agent/agent-ui"
-import { useChatInput } from "@/agent/use-chat-input"
-import { useChatNavigation } from "@/agent/use-chat-route"
-import { useDraftHistory } from "@/agent/use-draft-history"
-import { SlashMenu } from "@/agent/slash-menu"
-import { useSlash } from "@/agent/use-slash"
+import { inspectUserMessage } from "@/core/agent/attachments"
+import { useAgentUi, type SurfaceMode } from "@/agent/agent-ui"
+import { ChatComposer, type ChatComposerHandle } from "@/agent/chat-composer"
 import { useSkills } from "@/agent/use-skills"
-import { AttachMenu } from "@/agent/attach-menu"
 import { ChatMarkdown } from "@/agent/chat-markdown"
 import { ErrorLine } from "@/agent/error-line"
 import { describeError } from "@/agent/describe-error"
 import { UserMessage } from "@/agent/user-message"
-import { MentionMenu, useMention } from "@/agent/mention-menu"
 import { ToolBlock } from "@/agent/tool-block"
 import { ReasoningBlock } from "@/agent/reasoning-block"
 import { thinkingMs } from "@/core/agent/agent-chat"
 import { ProposalCard } from "@/agent/proposal-card"
 import { useAgentChat } from "@/agent/use-agent-chat"
-import { ApprovalPicker } from "@/agent/approval-picker"
-import { ContextRing } from "@/agent/context-ring"
-import { ModelPicker } from "@/agent/model-picker"
 
 // Qué tiene abierto el usuario, según la ruta: la nota (con notebook o suelta) o el notebook.
 function useOpenContext(): OpenContext {
@@ -304,37 +292,32 @@ function ChatHeader({
   )
 }
 
+const CLOSE_CONTROL: Record<SurfaceMode, { label: string; Icon: typeof X; key: string }> = {
+  dialog: { label: "Minimizar", Icon: ChevronDown, key: "Esc" },
+  route: { label: "Cerrar", Icon: X, key: "⌘." },
+  dock: { label: "Cerrar", Icon: ChevronsRight, key: "⌘." },
+  sidebar: { label: "Cerrar", Icon: ChevronsRight, key: "⌘." },
+}
+
+const EXPAND_CONTROL: Record<
+  SurfaceMode,
+  (expanded: boolean) => { label: string; Icon: typeof Maximize2 }
+> = {
+  dialog: (expanded) => ({
+    label: expanded ? "Reducir" : "Ampliar",
+    Icon: expanded ? Minimize2 : Maximize2,
+  }),
+  route: () => ({ label: "Contraer", Icon: Minimize2 }),
+  dock: () => ({ label: "Abrir en grande", Icon: Maximize2 }),
+  sidebar: () => ({ label: "Abrir en grande", Icon: Maximize2 }),
+}
+
 function useChatHeaderControls(chatId: string) {
-  const { route, back, showChat } = useChatNavigation()
-  const { setOpen, dialogHost, dialogUi, setDialogUi } = useAgentUi()
-  const isMobile = useIsMobile()
-  const docked = !!useMatch("/notebook/:id/*") && !isMobile && !route
-  // En el dialog se amplía la card sin salir de la nota.
-  if (dialogHost)
-    return {
-      docked,
-      expand: {
-        label: dialogUi.wide ? "Reducir" : "Ampliar",
-        Icon: dialogUi.wide ? Minimize2 : Maximize2,
-        run: () => setDialogUi({ wide: !dialogUi.wide }),
-      },
-      close: {
-        label: "Minimizar",
-        Icon: ChevronDown,
-        key: "Esc",
-        run: () => setDialogUi({ min: true }),
-      },
-    }
-  if (route)
-    return {
-      docked,
-      expand: { label: "Contraer", Icon: Minimize2, run: () => back({ reopen: true }) },
-      close: { label: "Cerrar", Icon: X, key: "⌘.", run: () => back({ reopen: false }) },
-    }
+  const { surface, expanded, close, toggleExpand } = useAgentUi()
   return {
-    docked,
-    expand: { label: "Abrir en grande", Icon: Maximize2, run: () => showChat(chatId) },
-    close: { label: "Cerrar", Icon: ChevronsRight, key: "⌘.", run: () => setOpen(false) },
+    docked: surface === "dock",
+    expand: { ...EXPAND_CONTROL[surface](expanded), run: () => toggleExpand(chatId) },
+    close: { ...CLOSE_CONTROL[surface], run: close },
   }
 }
 
@@ -466,8 +449,6 @@ function TurnFeedback({
   )
 }
 
-let lastDialogNoteId: string | undefined
-
 function Chat({
   provider,
   modelId,
@@ -477,14 +458,14 @@ function Chat({
   modelId: string
   settings: AgentSettings
 }) {
-  const { route, navigate, state } = useChatNavigation()
-  const routeId = route?.params.id
-  const chat = useAgentChat(routeId)
+  const { surface, routeChatId, syncChatRoute, pendingDialogReset, consumeDialogReset } =
+    useAgentUi()
+  const chat = useAgentChat(routeChatId)
   const { messages, chatId, busy, meter, send, stop, undo, undoable, proposal, reset } = chat
   // El hilo ya está resuelto en render. El efecto solo refleja el ID definitivo en el historial.
   useEffect(() => {
-    if (routeId && routeId !== chatId) navigate(`/chat/${chatId}`, { replace: true, state })
-  }, [routeId, chatId, navigate, state])
+    syncChatRoute(chatId)
+  }, [chatId, syncChatRoute])
   const caps = provider.models.find((m) => m.id === modelId)?.caps
   const isMobile = useIsMobile()
   // Mobile: el toast con Deshacer sobrevive al Drawer (el hilo vive fuera de React en AgentChat).
@@ -500,64 +481,33 @@ function Chat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applied])
   const open = useOpenContext()
-  const openId = open?.id
-  const input = useRef<HTMLTextAreaElement>(null)
-  const ci = useChatInput(openId, input)
-  const { draft, caret, picked, chipOff } = ci
-  // El contexto abierto que ve el turno: el chip quitado lo saca. Send, Reintentar y Continuar igual.
-  const turnOpen = chipOff ? null : open
-  // Lo que ya es chip (adjunto o contexto abierto) no se ofrece de nuevo en `@` ni en `+`.
-  const taken = [...takenKeys(picked), ...(turnOpen ? [contextRefKey(turnOpen)] : [])]
-  const mention = useMention(
-    draft,
-    caret,
-    ci.cut,
-    (o) => void ci.pickRef({ kind: o.kind, id: o.id }, o.label || "(sin título)"),
-    open,
-    taken,
-  )
+  const composer = useRef<ChatComposerHandle>(null)
   const skills = useSkills()
   function newChat() {
-    ci.clearDraft()
+    composer.current?.clearDraft()
     if (busy || messages.length === 0) return
     reset()
   }
   // Otro dialog de otra nota = chat limpio (no arrastra el hilo de la nota anterior). Reabrir la
   // misma nota conserva el hilo.
-  const dialogNoteId = useAgentUi().dialogNote?.id
   useEffect(() => {
-    if (!dialogNoteId) return
-    if (lastDialogNoteId && lastDialogNoteId !== dialogNoteId && !busy) {
-      ci.clearDraft()
+    if (!pendingDialogReset) return
+    consumeDialogReset()
+    if (!busy) {
+      composer.current?.clearDraft()
       reset()
     }
-    lastDialogNoteId = dialogNoteId
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dialogNoteId])
-  const slash = useSlash(draft, caret, skills, ci.fill, newChat)
+  }, [pendingDialogReset])
   const turn = useRef<HTMLDivElement>(null)
   // Último turno = último mensaje del usuario + lo que vino después (estilo ChatGPT).
   const lastUser = messages.findLastIndex((m) => m.role === "user")
-  const column = route ? "mx-auto w-full max-w-3xl" : ""
+  const column = surface === "route" ? "mx-auto w-full max-w-3xl" : ""
   // Al enviar (o abrir un chat) el turno sube arriba; la respuesta crece hacia abajo sin arrastrar
   // el scroll, como ChatGPT.
   useEffect(() => {
     turn.current?.scrollIntoView({ block: "start" })
   }, [lastUser, chatId])
-
-  const history = useDraftHistory(messages, ci.fill)
-
-  function submit() {
-    const text = draft.trim()
-    if (!text || busy) return
-    history.reset()
-    ci.sent()
-    void send(
-      text,
-      turnOpen,
-      picked.map((p) => p.attachment),
-    )
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -576,7 +526,7 @@ function Chat({
                   <Button
                     key={s.name}
                     variant="ghost"
-                    onClick={() => ci.fill(`/${s.name} `)}
+                    onClick={() => composer.current?.fill(`/${s.name} `)}
                     className="h-auto justify-start gap-3 rounded-lg px-2 py-2 text-left text-sm font-normal"
                   >
                     <span className="truncate">{s.description || s.name}</span>
@@ -599,117 +549,31 @@ function Chat({
             )}
           >
             <Thread key={chatId} messages={messages} busy={busy} from={Math.max(lastUser, 0)} />
-            <TurnFeedback chat={chat} context={turnOpen} />
+            <TurnFeedback chat={chat} context={open} />
           </div>
         </div>
       </div>
-      <div className="relative shrink-0 p-3">
-        <div className={column}>
-          {mention.open && <MentionMenu mention={mention} />}
-          {slash.open && <SlashMenu slash={slash} />}
-          {/* Una sola tarjeta: chips, texto y barra de acciones (modelo, aprobación, enviar). */}
-          <div className="flex flex-col gap-1 rounded-xl bg-card p-3 ring-1 ring-border transition-shadow duration-150 focus-within:ring-2 focus-within:ring-ring/50">
-            {/* Chips solo si hay (contexto abierto o adjuntos): sin chips no hay fila vacía arriba. */}
-            {(turnOpen || picked.length > 0) && (
-              <div className="flex min-w-0 flex-wrap gap-1">
-                {turnOpen && (
-                  <span className="flex w-fit max-w-full items-center gap-1 rounded-pill bg-muted py-0.5 pr-1 pl-3 text-xs">
-                    <span className="truncate">{turnOpen.title || "(sin título)"}</span>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Quitar contexto"
-                      onClick={ci.dropChip}
-                    >
-                      <X />
-                    </Button>
-                  </span>
-                )}
-                {picked.map((p) => (
-                  <span
-                    key={p.id}
-                    className="flex w-fit max-w-full items-center gap-1 rounded-pill bg-muted py-0.5 pr-1 pl-3 text-xs"
-                  >
-                    <span className="truncate">{p.label}</span>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Quitar adjunto"
-                      onClick={() => ci.unpick(p.id)}
-                    >
-                      <X />
-                    </Button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <Textarea
-              aria-label="Mensaje al Agente"
-              ref={input}
-              rows={1}
-              value={draft}
-              placeholder="Preguntale al Agente, @ contexto, / skills"
-              onChange={(e) => {
-                history.reset()
-                ci.type(e.target.value, e.target.selectionStart)
-              }}
-              onSelect={(e) => ci.setCaret(e.currentTarget.selectionStart)}
-              onKeyDown={(e) => {
-                if (mention.onKeyDown(e) || slash.onKeyDown(e)) return
-                if ((e.key === "ArrowUp" || e.key === "ArrowDown") && history.recall(e)) return
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
-                  submit()
-                }
-              }}
-              className="max-h-40 min-h-10 resize-none rounded-none border-0 bg-transparent px-2 py-2 shadow-none focus-visible:ring-0 dark:bg-transparent"
-            />
-            <div className="flex items-center gap-0.5 [&_button]:max-md:h-11">
-              <div className="shrink-0 [&_button]:max-md:size-11">
-                <AttachMenu caps={caps} open={open} taken={taken} onPick={ci.pick} />
-              </div>
-              {/* min-w-0 + truncate: en el sidebar angosto los pickers se recortan, nunca empujan Enviar. */}
-              <div className="flex min-w-0 flex-1 items-center [&_button]:min-w-0 [&_button]:shrink [&>*]:min-w-0">
-                <ModelPicker settings={settings} active={{ provider, modelId }} />
-                <ApprovalPicker />
-              </div>
-              <ContextRing provider={provider} modelId={modelId} meter={meter} />
-              {busy ? (
-                <Button
-                  size="icon-sm"
-                  aria-label="Detener"
-                  onClick={stop}
-                  className="shrink-0 rounded-pill max-md:size-11"
-                >
-                  <Square />
-                </Button>
-              ) : (
-                <Button
-                  size="icon-sm"
-                  aria-label="Enviar"
-                  disabled={!draft.trim()}
-                  onClick={submit}
-                  className="shrink-0 rounded-pill max-md:size-11"
-                >
-                  <ArrowUp />
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <ChatComposer
+        ref={composer}
+        open={open}
+        skills={skills}
+        caps={caps}
+        messages={messages}
+        busy={busy}
+        settings={settings}
+        active={{ provider, modelId }}
+        meter={meter}
+        className={column}
+        onSend={(text, context, attachments) => void send(text, context, attachments)}
+        onStop={stop}
+        onNewChat={newChat}
+      />
     </div>
   )
 }
 
 function AgentSetup() {
-  const { openSettings, dialogHost, setDialogUi, setOpen } = useAgentUi()
-  const { route, back } = useChatNavigation()
-  const close = () => {
-    if (dialogHost) setDialogUi({ min: true })
-    else if (route) back({ reopen: false })
-    else setOpen(false)
-  }
+  const { surface, openSettings, close } = useAgentUi()
 
   return (
     <Empty className="min-h-0 justify-center-safe overflow-y-auto">
@@ -724,7 +588,7 @@ function AgentSetup() {
       <EmptyContent>
         <Button onClick={openSettings}>Configurar Proveedor</Button>
         <Button variant="ghost" onClick={close}>
-          {dialogHost ? "Minimizar" : "Cerrar"}
+          {surface === "dialog" ? "Minimizar" : "Cerrar"}
         </Button>
       </EmptyContent>
     </Empty>

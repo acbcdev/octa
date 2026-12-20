@@ -1,32 +1,72 @@
-import { useEffect, useRef, useSyncExternalStore } from "react"
-import { useLatest } from "@/core/lib/hooks/use-latest"
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react"
 import type { ReactNode } from "react"
-import { useKey } from "@/core/lib/hooks/use-key"
 import { createRoot } from "react-dom/client"
-import { DOMSerializer, Slice } from "@tiptap/pm/model"
-import type { Fragment, Node } from "@tiptap/pm/model"
+import { DOMSerializer } from "@tiptap/pm/model"
+import type { Node } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import type { EditorState } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import type { Editor } from "@tiptap/react"
-import { AlertCircleIcon, CheckIcon, Loader2Icon, Undo2Icon } from "lucide-react"
+import {
+  AlertCircleIcon,
+  CheckIcon,
+  CircleCheckIcon,
+  CircleHelpIcon,
+  ListTreeIcon,
+  Loader2Icon,
+  Undo2Icon,
+  WandSparklesIcon,
+  type LucideIcon,
+} from "lucide-react"
+import { useLatest } from "@/core/lib/hooks/use-latest"
+import { useKey } from "@/core/lib/hooks/use-key"
 import { cn, lastSentence } from "@/core/lib/utils"
 import { Button } from "@/core/ui/button"
 import { Kbd } from "@/core/ui/kbd"
 import { useAgentUi } from "@/agent/agent-ui"
-import { EDIT_SKILLS, NoProviderError, runEditSkill } from "@/core/agent/edit-skill"
-import { docToMarkdown, markdownToDoc } from "@/core/lib/tiptap-markdown"
+import {
+  defaultEditSkillRunner,
+  EDIT_SKILLS,
+  NoProviderError,
+  type EditSkillId,
+  type EditSkillRunner,
+} from "@/core/agent/edit-skill"
+import {
+  afterTop,
+  applyAiEdit,
+  blockSpans,
+  diffBlocks,
+  isList,
+  parseMarkdownFragment,
+  prepareAiEditTarget,
+  type AiEditTarget,
+} from "@/core/components/ai-edit-engine"
+
+export { sliceMd } from "@/core/components/ai-edit-engine"
+
+// Mapa de íconos UI por habilidad (vive en la capa UI, fuera de core/agent).
+export const EDIT_SKILL_ICONS: Record<EditSkillId, LucideIcon> = {
+  improve: WandSparklesIcon,
+  review: CircleCheckIcon,
+  explain: CircleHelpIcon,
+  format: ListTreeIcon,
+}
+
+const EditSkillRunnerContext = createContext<EditSkillRunner>(defaultEditSkillRunner)
+
+export function EditSkillRunnerProvider({
+  runner,
+  children,
+}: {
+  runner: EditSkillRunner
+  children: ReactNode
+}) {
+  return <EditSkillRunnerContext value={runner}>{children}</EditSkillRunnerContext>
+}
 
 // Habilidades inline (Acción AI): plugin de ProseMirror con estado por meta. El preview es
 // decoración, NUNCA una transacción del doc (el autosave de 800 ms lo persistiría).
-type AiState = {
-  // Rango que se reemplaza entero con el markdown devuelto, en coords del doc.
-  from: number
-  to: number
-  blocks: number[] // bloques seleccionados (orden de doc), para teñir y Reintentar
-  skill: number
-  md: string // lo que se envió a la IA, para validar al aceptar
-  inline?: boolean // selección dentro del bloque (burbuja): resalte en línea, no bloque teñido
+type AiState = AiEditTarget & {
   phase: "loading" | "preview" | "error"
   result?: string
   error?: string
@@ -149,82 +189,6 @@ function Bar({ s, accept, discard, retry, settings }: { s: AiState } & Actions) 
   )
 }
 
-const parse = (schema: Editor["schema"], md: string) =>
-  schema.nodeFromJSON(markdownToDoc(md)).content
-// El slice de un rango trae sus envoltorios (un ítem sale como `- ítem`): el modelo ve lo mismo que el chat.
-export const sliceMd = (state: EditorState, from: number, to: number) =>
-  docToMarkdown({ type: "doc", content: state.doc.slice(from, to, true).content.toJSON() })
-// Fin del bloque de nivel superior que contiene `to`: ahí va el preview y la cita de Explica.
-const afterTop = (state: EditorState, to: number) => {
-  const $to = state.doc.resolve(to)
-  return $to.depth ? $to.after(1) : to
-}
-
-type Span = { from: number; to: number }
-
-function blockSpans(doc: Node, blocks: number[]): Span[] | null {
-  const spans: Span[] = []
-  for (const pos of blocks) {
-    const node = doc.nodeAt(pos)
-    if (!node) return null
-    const to = pos + node.nodeSize
-    if (to > doc.content.size) return null
-    const last = spans.at(-1)
-    if (last && last.to === pos) last.to = to
-    else spans.push({ from: pos, to })
-  }
-  return spans
-}
-
-function spansMd(state: EditorState, spans: Span[]): string {
-  if (spans.length === 1) return sliceMd(state, spans[0].from, spans[0].to)
-  return spans.map(({ from, to }) => sliceMd(state, from, to).trim()).join("\n\n")
-}
-
-// Diff por bloque para el preview: bloques seleccionados vs. bloques del resultado, LCS por `eq`.
-// Las listas se comparan ítem a ítem (las del rango se recorren por dentro, las devueltas se parten).
-type BlockOp = { t: "eq" | "del"; node: Node; pos: number } | { t: "ins"; node: Node; list?: Node }
-const isList = (n: Node) => n.type.name.endsWith("List")
-function diffBlocks(doc: Node, spans: Span[], parsed: Fragment): BlockOp[] {
-  const a: Array<{ node: Node; pos: number }> = []
-  for (const { from, to } of spans) {
-    for (let pos = from; pos < to;) {
-      const $p = doc.resolve(pos)
-      // Fin de un contenedor (lista, o la lista de un ítem seleccionado): seguir tras él.
-      if ($p.depth && pos === $p.end()) {
-        pos = $p.after()
-        continue
-      }
-      const node = doc.nodeAt(pos)!
-      if (isList(node) && pos + node.nodeSize <= to) pos += 1
-      else {
-        a.push({ node, pos })
-        pos += node.nodeSize
-      }
-    }
-  }
-  const b: Array<{ node: Node; list?: Node }> = []
-  parsed.forEach((n) =>
-    isList(n) ? n.forEach((it) => b.push({ node: it, list: n })) : b.push({ node: n }),
-  )
-  const L = Array.from({ length: a.length + 1 }, () => Array<number>(b.length + 1).fill(0))
-  for (let i = a.length - 1; i >= 0; i--)
-    for (let j = b.length - 1; j >= 0; j--)
-      L[i][j] = a[i].node.eq(b[j].node) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1])
-  const ops: BlockOp[] = []
-  let i = 0
-  let j = 0
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i].node.eq(b[j].node)) {
-      ops.push({ t: "eq", ...a[i++] })
-      j++
-    } else if (i < a.length && (j === b.length || L[i + 1][j] >= L[i][j + 1]))
-      ops.push({ t: "del", ...a[i++] }) // el viejo primero: queda arriba de su reemplazo
-    else ops.push({ t: "ins", ...b[j++] })
-  }
-  return ops
-}
-
 function widget(render: () => ReactNode) {
   return () => {
     const el = document.createElement("div")
@@ -250,9 +214,11 @@ function isAiFocusInScope(editor: Editor): boolean {
 // Registra el plugin y devuelve `{ run, dismissIfActive }`. Lo llama el Editor (monta en todo ancho)
 // y pasa `run` por prop al menú de bloque y a la burbuja; `dismissIfActive` participa en la cadena
 // explícita de Escape de `editor.tsx`.
-export function useAiEdit(editor: Editor) {
+export function useAiEdit(editor: Editor, runnerOverride?: EditSkillRunner) {
   const abort = useRef<AbortController | null>(null)
   const { openSettings } = useAgentUi()
+  const contextRunner = useContext(EditSkillRunnerContext)
+  const runner = runnerOverride ?? contextRunner
   const cur = () => key.getState(editor.state) ?? null
 
   const discard = () => {
@@ -263,64 +229,28 @@ export function useAiEdit(editor: Editor) {
   const accept = () => {
     const s = cur()
     if (!s?.result) return
-    // Un solo tr: el plugin se cierra con el mismo meta, un ⌘Z deshace todo.
-    const { tr, schema } = editor.state
-    // Validado contra el doc vivo: si el texto ya no es el que se envió, error y no se cierra.
-    const spans = s.inline ? null : blockSpans(editor.state.doc, s.blocks)
-    const currentMd = s.inline
-      ? s.to <= editor.state.doc.content.size
-        ? sliceMd(editor.state, s.from, s.to)
-        : null
-      : spans
-        ? spansMd(editor.state, spans)
-        : null
-    if (currentMd !== s.md)
+    const applied = applyAiEdit(editor.state, s, s.result)
+    if (!applied.ok)
       return setState(editor, {
         ...s,
         phase: "error",
-        error: "El texto cambió mientras la IA trabajaba",
+        error: applied.error,
         noProvider: false,
       })
-    const parsed = parse(schema, s.result)
-    if (EDIT_SKILLS[s.skill].mode === "explain")
-      tr.insert(afterTop(editor.state, s.to), schema.nodes.blockquote.create(null, parsed))
-    // Semántica de pegar: slice abierto, así un párrafo devuelto se funde en el bloque de una
-    // selección en línea y una lista devuelta sobre un ítem entra en la misma lista.
-    else if (s.inline || !spans || spans.length === 1)
-      tr.replaceRange(s.from, s.to, Slice.maxOpen(parsed))
-    else {
-      // Bloques no contiguos: se borran los tramos posteriores en orden inverso y se reemplaza
-      // el primer tramo, dejando intactos los bloques no seleccionados del medio.
-      for (let i = spans.length - 1; i >= 1; i--) tr.delete(spans[i].from, spans[i].to)
-      tr.replaceRange(spans[0].from, spans[0].to, Slice.maxOpen(parsed))
-    }
-    editor.view.dispatch(tr.setMeta(key, { set: null }))
+    // Un solo tr: el plugin se cierra con el mismo meta, un ⌘Z deshace todo.
+    editor.view.dispatch(applied.tr.setMeta(key, { set: null }))
     editor.commands.focus()
   }
 
   // Sin `range` reemplaza los bloques enteros; con `range` (burbuja) solo esa selección.
   const run: RunAiEdit = (positions, skill, range) => {
-    const { doc } = editor.state
-    // Contenedor e hijo a la vez: queda el más externo (el hijo ya viaja dentro del contenedor).
-    let end = -1
-    const blocks = positions
-      .toSorted((a, b) => a - b)
-      .filter((pos) => {
-        if (pos < end || !doc.nodeAt(pos)) return false
-        end = pos + doc.nodeAt(pos)!.nodeSize
-        return true
-      })
-    if (!blocks.length) return
-    const from = range?.from ?? blocks[0]
-    const to = range?.to ?? end
-    const spans = range ? null : blockSpans(doc, blocks)
-    const md = range ? sliceMd(editor.state, from, to) : spansMd(editor.state, spans!)
-    const base = { from, to, blocks, md, inline: !!range, skill }
+    const base = prepareAiEditTarget(editor.state, positions, skill, range)
+    if (!base) return
     abort.current?.abort()
     const ctl = (abort.current = new AbortController())
     const thinking = live()
     setState(editor, { ...base, phase: "loading", thinking })
-    runEditSkill(skill, md, ctl.signal, thinking.push).then(
+    runner({ skill, markdown: base.md, abortSignal: ctl.signal, onReasoning: thinking.push }).then(
       (result) => !ctl.signal.aborted && setState(editor, { ...base, phase: "preview", result }),
       (e: Error) =>
         !ctl.signal.aborted &&
@@ -396,7 +326,7 @@ export function useAiEdit(editor: Editor) {
               }),
             )
             if (result) {
-              const parsed = parse(state.schema, result)
+              const parsed = parseMarkdownFragment(state.schema, result)
               const one = parsed.childCount === 1 && parsed.firstChild!.isTextblock
               // Un párrafo devuelto va en línea tras el tachado; si trae estructura, debajo del bloque.
               decos.push(
@@ -422,35 +352,37 @@ export function useAiEdit(editor: Editor) {
           else {
             // Diff intercalado: cada bloque cambiado tachado y su reemplazo justo debajo.
             let at = s.from
-            diffBlocks(state.doc, spans!, parse(state.schema, result)).forEach((op, k) => {
-              if (op.t !== "ins") {
-                at = op.pos + op.node.nodeSize
-                if (op.t === "del")
-                  decos.push(Decoration.node(op.pos, at, { class: "ai-edit-old" }))
-                return
-              }
-              const inList = isList(state.doc.resolve(at).parent)
-              const isItem = !!op.list
-              decos.push(
-                Decoration.widget(
-                  at,
-                  () => {
-                    // Un ítem fuera de una lista lleva su lista; un bloque dentro de una lista, un <li>.
-                    if (isItem === inList) return mark(node(op.node), "ai-edit-new")
-                    if (isItem)
-                      return mark(
-                        node(op.list!.type.create(op.list!.attrs, op.node)),
-                        "ai-edit-new",
-                      )
-                    const li = document.createElement("li")
-                    li.append(node(op.node))
-                    return mark(li, "ai-edit-new")
-                  },
-                  // side creciente: varios insertos en la misma posición salen en orden.
-                  { ...stop, side: k + 1, key: `ins-${k}-${result}` },
-                ),
-              )
-            })
+            diffBlocks(state.doc, spans!, parseMarkdownFragment(state.schema, result)).forEach(
+              (op, k) => {
+                if (op.t !== "ins") {
+                  at = op.pos + op.node.nodeSize
+                  if (op.t === "del")
+                    decos.push(Decoration.node(op.pos, at, { class: "ai-edit-old" }))
+                  return
+                }
+                const inList = isList(state.doc.resolve(at).parent)
+                const isItem = !!op.list
+                decos.push(
+                  Decoration.widget(
+                    at,
+                    () => {
+                      // Un ítem fuera de una lista lleva su lista; un bloque dentro de una lista, un <li>.
+                      if (isItem === inList) return mark(node(op.node), "ai-edit-new")
+                      if (isItem)
+                        return mark(
+                          node(op.list!.type.create(op.list!.attrs, op.node)),
+                          "ai-edit-new",
+                        )
+                      const li = document.createElement("li")
+                      li.append(node(op.node))
+                      return mark(li, "ai-edit-new")
+                    },
+                    // side creciente: varios insertos en la misma posición salen en orden.
+                    { ...stop, side: k + 1, key: `ins-${k}-${result}` },
+                  ),
+                )
+              },
+            )
           }
           return DecorationSet.create(state.doc, decos)
         },

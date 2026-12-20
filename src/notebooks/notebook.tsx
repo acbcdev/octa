@@ -223,7 +223,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
           open={indexOpen}
           onToggleOpen={() => setIndexOpen((o) => !o)}
           agent={agent.open}
-          onToggleAgent={() => agent.setOpen(!agent.open)}
+          onToggleAgent={agent.toggle}
         />
       )}
       <div id="note-pane" className="min-w-0 flex-1 md:overflow-y-auto">
@@ -333,7 +333,7 @@ function MobileNotebookIndex({
         onOpenChange={(o) => {
           if (o) return
           setIndexOpen(false)
-          agent.setOpen(false)
+          agent.close()
         }}
       >
         <DrawerContent className={DRAWER_TALL}>
@@ -370,7 +370,7 @@ function MobileNotebookIndex({
             </button>
             <button
               onClick={() => {
-                agent.setOpen(false)
+                agent.close()
                 setIndexOpen(true)
               }}
               aria-label="Ver todas las notas"

@@ -28,6 +28,7 @@ import {
 import { ProviderSettings } from "@/agent/provider-settings"
 import { SkillsSettings } from "@/agent/skills-settings"
 import { Block, Group, Page, Row } from "@/settings/ui"
+import type { SettingsPage } from "@/settings/settings"
 
 export function ProvidersPage() {
   const { settings } = useAgentSettings()
@@ -94,7 +95,7 @@ function ModelSelect({
   )
 }
 
-export function ModelPage({ go }: { go: (id: string) => void }) {
+export function ModelPage({ go }: { go: (page: SettingsPage) => void }) {
   const { settings, active } = useAgentSettings()
   const all = visibleModels(settings)
   const level = useApprovalLevel()
@@ -111,7 +112,7 @@ export function ModelPage({ go }: { go: (id: string) => void }) {
       <Group title="Modelo por defecto">
         {all.length === 0 ? (
           <Row label="Sin modelos" desc="Agregá un Proveedor para elegir modelo.">
-            <Button size="sm" variant="outline" onClick={() => go("proveedores")}>
+            <Button size="sm" variant="outline" onClick={() => go("providers")}>
               Ir a Proveedores
             </Button>
           </Row>

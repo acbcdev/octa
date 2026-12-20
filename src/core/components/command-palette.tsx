@@ -1,4 +1,25 @@
-import { useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
+import { useMatch, useNavigate } from "react-router-dom"
+import {
+  Bot,
+  Command as CommandIcon,
+  LogOut,
+  Maximize2,
+  Moon,
+  PanelLeft,
+  Plus,
+  Settings as SettingsIcon,
+  StickyNote,
+  Sun,
+  Target,
+} from "lucide-react"
+import { useAgentUi } from "@/agent/agent-ui"
+import { ItemIcon } from "@/core/components/icon"
+import { notebookJumps, sidebarNotebookGroups } from "@/core/components/sidebar-groups"
+import { useSidebarCollapsed } from "@/core/lib/hooks/use-sidebar-collapsed"
+import { useTheme } from "@/core/lib/hooks/use-theme"
+import { mod } from "@/core/lib/utils"
+import { store } from "@/core/store"
 import {
   Command,
   CommandDialog,
@@ -10,14 +31,211 @@ import {
   CommandShortcut,
 } from "@/core/ui/command"
 import { Kbd, KbdGroup } from "@/core/ui/kbd"
-import { filterActions, type Action } from "./command-palette-utils"
+import { useNotebooks } from "@/notebooks/notebooks.api"
+import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
+import { useAllNoteRefs, useCreateNote } from "@/notes/notes.api"
 
-export type { Action }
+export type PaletteOverlay = "cheat" | "settings" | "habits-list" | "habits-new"
+
+type Action = {
+  group: string
+  label: string
+  hint?: string // contexto en gris tras el label (ej. el notebook de una nota); también se filtra
+  icon?: ReactNode
+  kbd?: string
+  run: () => void
+}
+
+const MAX = 50 // tope de resultados al buscar
+const PREVIEW = 5 // items por grupo cuando no hay query
+
+// Filtro propio: cmdk monta y puntúa TODOS los items, y en cada tecla reordena el DOM item por
+// item — con ~1.500 notas la palette tarda en abrir y va a tirones. Acá matcheamos por substring
+// (todas las palabras del query) y cortamos, así nunca hay más de ~50 nodos en el DOM.
+// ponytail: sin scoring ni ranking; si "los 50 primeros" deja fuera lo que buscás, ahí sí FTS.
+function filterActions(actions: Action[], q: string): Action[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+
+  // Sin query: solo los últimos de cada grupo. Notas y notebooks vienen ordenados por `position`
+  // ascendente y `position` se appendea al crear, así que el final = lo más nuevo.
+  // Los grupos fijos (Navegar, Vista…) tienen ≤ PREVIEW items, así que salen enteros.
+  if (!words.length) {
+    const byGroup = new Map<string, Action[]>()
+    for (const a of actions) byGroup.set(a.group, [...(byGroup.get(a.group) ?? []), a])
+    return [...byGroup.values()].flatMap((items) => items.slice(-PREVIEW))
+  }
+
+  const hits: Action[] = []
+  for (const a of actions) {
+    const hay = `${a.group} ${a.label} ${a.hint ?? ""}`.toLowerCase()
+    if (words.every((w) => hay.includes(w)) && hits.push(a) === MAX) break
+  }
+  return hits
+}
+
+function usePaletteActions({
+  onOverlay,
+  onEnterFocus,
+}: {
+  onOverlay: (overlay: PaletteOverlay) => void
+  onEnterFocus: () => void
+}): Action[] {
+  const navigate = useNavigate()
+  // "Nueva nota" en la palette solo dentro de un notebook: ⌘N es del browser (ADR 0024).
+  const notebookId = useMatch("/notebook/:id/*")?.params.id
+  // Focus mode sólo existe con una nota abierta: en el home escondía el chrome sin salida.
+  const inNote = useMatch("/notebook/:id/:noteId")
+  const inStandaloneNote = useMatch("/note/:id")
+  const noteOpen = !!(inNote || inStandaloneNote)
+
+  const { data: notebooks = [] } = useNotebooks()
+  const pinnedIds = usePinnedNotebookIds()
+  const { data: notes = [] } = useAllNoteRefs()
+  const createNote = useCreateNote()
+  const [collapsed, setCollapsed] = useSidebarCollapsed()
+  const [dark, toggleTheme] = useTheme()
+  const { open: agentOpen, toggle: toggleAgent } = useAgentUi()
+
+  return useMemo(() => {
+    const { pinned, active, recent } = sidebarNotebookGroups(notebooks, pinnedIds)
+    const jumps = notebookJumps([...pinned, ...active, ...recent])
+    const notebookName = new Map(notebooks.map((c) => [c.id, c.name]))
+    const jumpKey = new Map(jumps.map(([n, c]) => [c.id, `G ${n}`]))
+
+    return [
+      {
+        group: "Acciones",
+        label: "Nuevo notebook",
+        kbd: "N",
+        icon: <Plus />,
+        run: () => navigate("/?new=1"),
+      },
+      {
+        group: "Acciones",
+        label: "Nuevo hábito",
+        icon: <Target />,
+        run: () => onOverlay("habits-new"),
+      },
+      {
+        group: "Acciones",
+        label: "Hábitos",
+        hint: "gestionar",
+        icon: <Target />,
+        run: () => onOverlay("habits-list"),
+      },
+      ...(notebookId
+        ? [
+            {
+              group: "Acciones",
+              label: "Nueva nota",
+              icon: <Plus />,
+              run: () => {
+                // mutateAsync: la paleta se desmonta al cerrar, pero la navegación corre igual.
+                void createNote.mutateAsync(notebookId).then(
+                  (note) => navigate(`/notebook/${notebookId}/${note.id}`),
+                  () => {},
+                )
+              },
+            },
+          ]
+        : []),
+      ...notebooks.map((c) => ({
+        group: "Notebooks",
+        label: c.name,
+        kbd: jumpKey.get(c.id),
+        icon: <ItemIcon icon={c.icon} />,
+        run: () => navigate(`/notebook/${c.id}`),
+      })),
+      ...notes.map((n) => ({
+        group: "Notas",
+        label: n.title || "(sin título)",
+        hint: n.notebook_id ? notebookName.get(n.notebook_id) : undefined,
+        icon: <StickyNote />,
+        run: () => navigate(n.notebook_id ? `/notebook/${n.notebook_id}/${n.id}` : `/note/${n.id}`),
+      })),
+      {
+        group: "Vista",
+        label: collapsed ? "Expandir sidebar" : "Colapsar sidebar",
+        icon: <PanelLeft />,
+        run: () => setCollapsed((c) => !c),
+      },
+      {
+        group: "Vista",
+        label: dark ? "Tema claro" : "Tema oscuro",
+        icon: dark ? <Sun /> : <Moon />,
+        run: toggleTheme,
+      },
+      ...(noteOpen
+        ? [
+            {
+              group: "Vista",
+              label: "Focus mode",
+              kbd: mod("Shift+F"),
+              icon: <Maximize2 />,
+              run: onEnterFocus,
+            },
+          ]
+        : []),
+      {
+        group: "Vista",
+        label: agentOpen ? "Cerrar Agente" : "Abrir Agente",
+        kbd: mod("."),
+        icon: <Bot />,
+        run: toggleAgent,
+      },
+      {
+        group: "Vista",
+        label: "Atajos de teclado",
+        kbd: mod("/"),
+        icon: <CommandIcon />,
+        run: () => onOverlay("cheat"),
+      },
+      {
+        group: "Vista",
+        label: "Ajustes",
+        kbd: mod(","),
+        icon: <SettingsIcon />,
+        run: () => onOverlay("settings"),
+      },
+      {
+        group: "Cuenta",
+        label: store.mode === "local" ? "Salir del modo local" : "Cerrar sesión",
+        icon: <LogOut />,
+        run: () => store.auth.signOut(),
+      },
+    ]
+  }, [
+    notebooks,
+    pinnedIds,
+    notes,
+    notebookId,
+    noteOpen,
+    collapsed,
+    dark,
+    agentOpen,
+    navigate,
+    createNote,
+    setCollapsed,
+    toggleTheme,
+    toggleAgent,
+    onOverlay,
+    onEnterFocus,
+  ])
+}
 
 // ⌘K: navegar, acciones y salto directo a cualquier notebook o nota. Es la búsqueda del MVP —
 // filtra sobre lo que ya está en caché de TanStack Query, sin FTS ni scoring (CONTEXT: datos chicos).
-export function CommandPalette({ onClose, actions }: { onClose: () => void; actions: Action[] }) {
+export function CommandPalette({
+  onClose,
+  onOverlay,
+  onEnterFocus,
+}: {
+  onClose: () => void
+  onOverlay: (overlay: PaletteOverlay) => void
+  onEnterFocus: () => void
+}) {
   const [q, setQ] = useState("")
+  const actions = usePaletteActions({ onOverlay, onEnterFocus })
   const hits = filterActions(actions, q)
 
   // Un grupo por `group`, en el orden en que aparecen en `actions`.

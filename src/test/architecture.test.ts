@@ -46,6 +46,14 @@ describe("ADR 0011 — la DB solo se toca por el seam Store", () => {
     expect(offenders, `el núcleo conoce módulos de dominio:\n${offenders.join("\n")}`).toEqual([])
   })
 
+  it("el núcleo del Agente (core/agent) no importa íconos ni componentes UI", () => {
+    const UI = /from\s+["'](lucide-react|@\/core\/(ui|components)\/)/
+    const offenders = files
+      .filter((f) => f.rel.startsWith("core/agent/") && UI.test(f.text))
+      .map((f) => f.rel)
+    expect(offenders, `el núcleo importa UI o íconos:\n${offenders.join("\n")}`).toEqual([])
+  })
+
   it("solo core/lib/supabase.ts llama createClient()", () => {
     const offenders = files
       .filter((f) => f.rel !== CLIENT_FACTORY && /createClient\s*[(<]/.test(f.text))

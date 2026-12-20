@@ -4,19 +4,9 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Minus, Plus } fr
 import { Button } from "@/core/ui/button"
 import { Dropover, DropoverContent, DropoverTrigger } from "@/core/ui/dropover"
 import { dayKey } from "@/core/lib/day"
-import {
-  SERIES,
-  cellColor,
-  dayAt,
-  displayAmount,
-  displayTarget,
-  fromDisplay,
-  parseDay,
-  periodKey,
-  periodStartAt,
-  type HabitState,
-} from "@/habits/habits"
-import { useHabitLog, useSetDay } from "@/habits/habits.api"
+import { SERIES, dayAt, periodStartAt, type HabitState } from "@/core/store/derive"
+import { cellColor, displayAmount, displayTarget, fromDisplay } from "@/habits/habits"
+import { useSetDay } from "@/habits/habits.api"
 import type { Habit, HabitMetric, HabitPeriod } from "@/core/types/database"
 
 // Dos gestos distintos, dos superficies distintas:
@@ -82,7 +72,7 @@ const PERIOD_NOUN: Record<HabitPeriod, string> = {
 
 // La serie de períodos, a lo GitHub. Sin clicks: es un resumen, no un control. Color por pct de
 // la celda — la misma mezcla monocroma del dot (ADR 0023), cero = --track.
-export function HabitHistory({ habit, state }: { habit: Habit; state: HabitState }) {
+function HabitHistory({ habit, state }: { habit: Habit; state: HabitState }) {
   return (
     <div
       role="img"
@@ -107,7 +97,6 @@ export function HabitHistory({ habit, state }: { habit: Habit; state: HabitState
 
 export function HabitPanel({ habit, state }: { habit: Habit; state: HabitState }) {
   const setDay = useSetDay()
-  const { data: log = [] } = useHabitLog()
   const [openId, setOpenId] = useOpenHabit()
   const open = openId === habit.id
   // Qué período se está corrigiendo: el último de la serie es el en curso. Sin grilla, se navega
@@ -152,35 +141,25 @@ export function HabitPanel({ habit, state }: { habit: Habit; state: HabitState }
   // ponytail: un upsert por tap del `+`. Es lo que ya hace el tile; si el spam molesta, debounce
   // acá — no volver al borrador.
   // La fila que representa al período: hoy si es el período en curso (misma fila que mueve el
-  // botón + del tile), si no el día de arranque (lunes / día 1).
+  // botón + del tile), si no el día de arranque (lunes / día 1). Toda la lógica de consolidación
+  // y decremento por período vive en `useSetDay` (`scope: "period"`).
   const repDay = i === TODAY ? dayKey(new Date()) : dayKey(periodStart)
 
-  const write = (value: number) => {
-    if (isDay)
-      return setDay.mutate({
-        habit,
-        day: dayKey(day),
-        value: toStorage(value),
-      })
-    // Período: el SET es sobre el TOTAL, no sobre una fila. Consolida en UNA fila — la
-    // representativa — y cero las demás filas del período. Nunca reparte en días: eso es
-    // lo que ADR 0009 mató.
-    const key = periodKey(periodStart, habit.period)
-    const rows = log.filter(
-      (r) => r.habit_id === habit.id && periodKey(parseDay(r.day), habit.period) === key,
-    )
-    for (const r of rows) {
-      if (r.day !== repDay && r.amount !== 0) setDay.mutate({ habit, day: r.day, value: 0 })
-    }
-    setDay.mutate({ habit, day: repDay, value: toStorage(Math.max(0, value)) })
-  }
-  // +/− relativos al cache (mismo onMutate que el tile): taps rápidos del stepper no se pisan
-  // aunque la render esté vieja. En los tres períodos es delta sobre la fila representativa —
-  // que en semana/mes suma exactamente n al total del período.
+  const write = (value: number) =>
+    setDay.mutate({
+      habit,
+      day: repDay,
+      value: toStorage(Math.max(0, value)),
+      scope: "period",
+    })
+
   const nudge = (n: number) =>
-    isDay
-      ? setDay.mutate({ habit, day: dayKey(day), delta: toStorage(n) })
-      : setDay.mutate({ habit, day: repDay, delta: toStorage(n) })
+    setDay.mutate({
+      habit,
+      day: repDay,
+      delta: toStorage(n),
+      scope: "period",
+    })
 
   return (
     <Dropover

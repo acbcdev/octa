@@ -1,19 +1,10 @@
 import { useState } from "react"
 import { ChevronLeft, ChevronRight, Moon, Play, Sun } from "lucide-react"
+import { RADII, useRadius } from "@/core/lib/hooks/use-radius"
 import { Button } from "@/core/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { cn } from "@/core/lib/utils"
 import { getSound, playDoneSound, setSound, SOUNDS, type SoundId } from "@/habits/sound"
-
-// Escalas en index.css ([data-radius]). Smooth = default = la Forma D original. La escala se
-// repite acá para dibujar la esquina real de cada opción (24px × escala).
-const RADII = [
-  ["sharp", "Sharp", 0],
-  ["slight", "Slight", 0.3],
-  ["medium", "Medium", 0.6],
-  ["smooth", "Smooth", 1],
-  ["curved", "Curved", 1.5],
-] as const
 
 // Claro | Oscuro muestra el estado actual (el botón anterior mostraba el opuesto).
 export function ThemeSegment({ dark, onToggle }: { dark: boolean; onToggle: () => void }) {
@@ -38,13 +29,7 @@ export function ThemeSegment({ dark, onToggle }: { dark: boolean; onToggle: () =
 }
 
 export function RadiusPicker() {
-  const [radius, setRadius] = useState(() => document.documentElement.dataset.radius ?? "smooth")
-
-  function pick(next: string) {
-    document.documentElement.dataset.radius = next
-    localStorage.setItem("bita-radius", next)
-    setRadius(next)
-  }
+  const [radius, setRadius] = useRadius()
 
   return (
     <section>
@@ -54,7 +39,7 @@ export function RadiusPicker() {
             key={id}
             type="button"
             aria-pressed={radius === id}
-            onClick={() => pick(id)}
+            onClick={() => setRadius(id)}
             className={cn(
               "flex flex-col gap-2 rounded-lg p-2 text-left ring-1 ring-foreground/10 transition-shadow",
               radius === id && "ring-2 ring-foreground",

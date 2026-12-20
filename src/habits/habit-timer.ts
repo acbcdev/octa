@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from "sonner"
 import { dayKey } from "@/core/lib/day"
 import { setStored, useStored } from "@/core/lib/hooks/use-stored"
-import { deriveHabit, parseDay } from "@/habits/habits"
+import { deriveHabit, parseDay } from "@/core/store/derive"
 import { useHabitLog, useHabits, useSetDay } from "@/habits/habits.api"
 import { playDoneSound, unlockSound } from "@/habits/sound"
 import type { HabitLogRow } from "@/core/store/types"

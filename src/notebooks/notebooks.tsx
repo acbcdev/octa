@@ -1,32 +1,24 @@
-import { useEffect, useRef, useState } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useRef, useState } from "react"
+import { useSearchParams } from "react-router-dom"
+import { ConfirmDelete } from "@/core/components/confirm-delete"
+import { NotebookCardsSkeleton } from "@/core/components/skeletons"
+import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { forceLoading } from "@/core/lib/sample"
 import { NotebookCard } from "@/notebooks/notebook-card"
-import { NotebookDeleteConfirm } from "@/notebooks/notebook-delete-confirm"
-import { NotebookEmpty } from "@/notebooks/notebook-empty"
 import { NotebookEditCard } from "@/notebooks/notebook-edit-card"
-import { useNotebookFilters } from "@/notebooks/notebook-filters"
-import { useNotebookHotkeys } from "@/notebooks/notebook-hotkeys"
+import { NotebookEmpty } from "@/notebooks/notebook-empty"
 import { NotebookPagination } from "@/notebooks/notebook-pagination"
 import { NotebookTable } from "@/notebooks/notebook-table"
 import { NotebookToolbar } from "@/notebooks/notebook-toolbar"
-import { NotebookCardsSkeleton } from "@/core/components/skeletons"
-import { forceLoading, useSaveSample } from "@/core/lib/sample"
-import { useIsMobile } from "@/core/lib/hooks/use-mobile"
-import { useSafeHotkeys } from "@/core/lib/hooks/use-safe-hotkeys"
-import {
-  PAGE_SIZE,
-  PAGE_SIZE_MOBILE,
-  useNotebooksPage,
-  useDeleteNotebook,
-} from "@/notebooks/notebooks.api"
+import { useDeleteNotebook } from "@/notebooks/notebooks.api"
+import { useNotebookList } from "@/notebooks/use-notebook-list"
 import type { Notebook, NotebookRow } from "@/core/types/database"
 
 // Pantalla Notebooks (screen 2) como database view del diseño: buscar, filtrar por estado, ordenar,
-// y alternar tabla / tarjetas. Búsqueda, filtro, orden y paginado los resuelve la función pura
-// `derive.notebooksPage` sobre el snapshot — el cliente sólo guarda el estado de los controles.
+// y alternar tabla / tarjetas. Búsqueda, filtro, orden, paginado, clamping y atajos viven en
+// `useNotebookList`.
 // hotkeys: embebida en Repaso las teclas de la lista se prenden sólo cuando Review se las cede.
 export function Notebooks({ embed, hotkeys = !embed }: { embed?: boolean; hotkeys?: boolean }) {
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const del = useDeleteNotebook()
   const isMobile = useIsMobile()
@@ -37,42 +29,21 @@ export function Notebooks({ embed, hotkeys = !embed }: { embed?: boolean; hotkey
   // sólo cambia la URL (no remonta) y el form tiene que abrirse igual.
   const form = editing ?? (params.get("new") ? "new" : null)
   const [confirmingDelete, setConfirmingDelete] = useState<NotebookRow | null>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
 
-  const filters = useNotebookFilters(searchRef)
-
-  const { rows, total, pages, filtering, isLoading } = useNotebookResults(filters, isMobile)
-
-  // Borrar el último notebook de la última página la deja vacía: retroceder en vez de mostrar nada.
-  useEffect(() => {
-    if (filters.page > pages) filters.goToPage(pages)
-  }, [filters, pages])
-
-  useSafeHotkeys("n", () => setEditing("new"), { preventDefault: true })
-  // "slash", no "/": la lib matchea por e.code (ver comentario de mod+slash en app.tsx).
-  useSafeHotkeys("slash", () => searchRef.current?.focus(), {
-    preventDefault: true,
-    enabled: hotkeys,
-  })
-
-  const cursor = useNotebookHotkeys({
-    // Con el editor inline abierto las teclas son suyas (E/Delete sobre otra fila, no).
-    enabled: hotkeys && !form,
-    rows,
-    selected: filters.selected,
-    page: filters.page,
-    pages,
-    goToPage: filters.goToPage,
-    setSelected: filters.setSelected,
-    setEditing,
-    setConfirmingDelete,
+  const list = useNotebookList({
+    hotkeys,
+    isMobile,
+    formOpen: form !== null,
+    onNew: () => setEditing("new"),
+    onEdit: setEditing,
+    onDelete: setConfirmingDelete,
   })
 
   // Mobile: cambiar de página deja el scroll al fondo (la paginación está abajo) → volver arriba de la
   // lista, con el header metido bajo la barra (scroll-mt-5).
   const headRef = useRef<HTMLDivElement>(null)
   function goToPage(p: number) {
-    filters.goToPage(p)
+    list.goToPage(p)
     if (isMobile) headRef.current?.scrollIntoView({ block: "start" })
   }
 
@@ -95,77 +66,58 @@ export function Notebooks({ embed, hotkeys = !embed }: { embed?: boolean; hotkey
           <h1 className="text-2xl font-semibold tracking-tight">Notebooks</h1>
         )}
         <span className="mono-dim">
-          {total} {total === 1 ? "notebook" : "notebooks"}
+          {list.total} {list.total === 1 ? "notebook" : "notebooks"}
         </span>
       </div>
 
       <NotebookToolbar
-        q={filters.q}
-        onQ={filters.setQ}
-        searchRef={searchRef}
-        onSearchKey={filters.onSearchKey}
-        status={filters.status}
-        onStatus={filters.changeStatus}
-        sort={filters.sort}
-        onSort={filters.changeSort}
-        reverse={filters.reverse}
-        onReverse={filters.toggleReverse}
+        q={list.q}
+        onQ={list.setQ}
+        searchRef={list.searchRef}
+        onSearchKey={list.onSearchKey}
+        status={list.status}
+        onStatus={list.changeStatus}
+        sort={list.sort}
+        onSort={list.changeSort}
+        reverse={list.reverse}
+        onReverse={list.toggleReverse}
         view={view}
         onView={setView}
         onNew={() => setEditing("new")}
       />
 
-      {isLoading || forceLoading() ? (
+      {list.isLoading || forceLoading() ? (
         <NotebookCardsSkeleton />
       ) : (
         <NotebookResults
           table={view === "tabla" && !isMobile}
-          rows={rows}
-          selected={hotkeys && cursor ? filters.selected : -1}
-          filtering={filtering}
+          rows={list.rows}
+          selected={list.selected}
+          filtering={list.filtering}
           form={form}
           onClose={close}
-          onOpen={(nb) => navigate(`/notebook/${nb.id}`)}
+          onOpen={list.open}
           onEdit={setEditing}
           onDelete={(id) => del.mutate(id)}
         />
       )}
 
-      {pages > 1 && <NotebookPagination page={filters.page} pages={pages} goToPage={goToPage} />}
+      {list.pages > 1 && (
+        <NotebookPagination page={list.page} pages={list.pages} goToPage={goToPage} />
+      )}
 
       {/* Borrar por teclado (Delete/Backspace sobre la fila seleccionada) — separado del
           ConfirmDelete de RowActions, que ya cubre el flujo de mouse. */}
-      <NotebookDeleteConfirm
-        target={confirmingDelete}
-        onConfirm={(id) => del.mutate(id)}
-        onClose={() => setConfirmingDelete(null)}
+      <ConfirmDelete
+        open={confirmingDelete !== null}
+        onOpenChange={(open) => !open && setConfirmingDelete(null)}
+        what={confirmingDelete?.name ?? ""}
+        onConfirm={() => {
+          if (confirmingDelete) del.mutate(confirmingDelete.id)
+        }}
       />
     </div>
   )
-}
-
-function useNotebookResults(filters: ReturnType<typeof useNotebookFilters>, isMobile: boolean) {
-  const pageSize = isMobile ? PAGE_SIZE_MOBILE : PAGE_SIZE
-  const { data, isLoading } = useNotebooksPage(
-    {
-      q: filters.debouncedQ,
-      status: filters.status,
-      sort: filters.sort,
-      reverse: filters.reverse,
-      page: filters.page,
-    },
-    pageSize,
-  )
-  const rows = data?.rows ?? []
-  const total = data?.total ?? 0
-  const pages = Math.max(Math.ceil(total / pageSize), 1)
-  // Distingue "todavía no creaste ningún notebook" de "los filtros no matchean nada": con paginado
-  // en server no hay una lista completa en cliente contra la cual comparar.
-  const filtering = !!filters.debouncedQ || filters.status !== "todos"
-  // Filas de la última carga sin filtrar, para dimensionar el skeleton (sample.ts).
-  useSaveSample(!!data && !filtering, { notebooks: Math.min(data?.total ?? 0, pageSize) })
-
-  return { rows, total, pages, filtering, isLoading }
 }
 
 function NotebookResults({

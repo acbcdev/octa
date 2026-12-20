@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { TooltipProvider } from "@/core/ui/tooltip"
@@ -10,18 +10,12 @@ const { state } = vi.hoisted(() => ({
   state: {
     notebooks: [
       { id: "c1", name: "Notebook móvil", status: "active", created_at: "2026-01-01" },
-    ] as unknown[],
+    ] as { id: string; name: string; status: string; created_at: string }[],
   },
 }))
 
 // El Store falso usa la derivación REAL (`derive.notebooksPage`) en vez de una reimplementación de
-// la RPC escrita a mano acá. Antes este archivo tenía su propia versión en JS de la migración 0006
-// — dos definiciones de "una página de notebooks" que podían divergir en silencio. Ahora hay una, y
-// además tiene su propio test (core/store/derive.test.ts).
-// El Store falso ya no tiene un método por query: devuelve el snapshot y la pantalla deriva. La
-// derivación que corre acá es la REAL (`derive.notebooksPage`) — antes este archivo tenía su propia
-// reimplementación en JS de la migración 0006, o sea dos definiciones de "página de notebooks" que
-// podían divergir en silencio.
+// la RPC escrita a mano acá.
 vi.mock("@/core/store", () => ({
   store: {
     snapshot: async () => ({
@@ -31,20 +25,37 @@ vi.mock("@/core/store", () => ({
       habits: [],
       habitLog: [],
     }),
+    softDelete: async (_table: string, id: string) => {
+      state.notebooks = state.notebooks.filter((n) => n.id !== id)
+    },
   },
 }))
 
-function renderNotebooks() {
+function renderNotebooks(props?: { hotkeys?: boolean }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
         <TooltipProvider>
-          <Notebooks />
+          <Notebooks {...props} />
         </TooltipProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return {
+    ...view,
+    rerenderWith(nextProps?: { hotkeys?: boolean }) {
+      view.rerender(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <TooltipProvider>
+              <Notebooks {...nextProps} />
+            </TooltipProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+    },
+  }
 }
 
 // Con Routes: para poder observar a dónde navega Enter (mismo patrón que notebook.test.tsx).
@@ -214,4 +225,110 @@ test("sin resultados muestra el vacío de filtros", async () => {
 
   fireEvent.change(screen.getByPlaceholderText("Buscar notebook…"), { target: { value: "zzz" } })
   await screen.findByText("Sin notebooks que coincidan.")
+})
+
+test('"n" abre el formulario inline de nuevo notebook', async () => {
+  renderNotebooks()
+  await screen.findByText("Notebook móvil")
+
+  fireEvent.keyDown(document, { code: "KeyN" })
+  expect(await screen.findByLabelText("Nombre")).toHaveValue("")
+})
+
+test("Escape en el buscador limpia el texto y desenfoca el input", async () => {
+  renderNotebooks()
+  await screen.findByText("Notebook móvil")
+
+  const search = screen.getByPlaceholderText("Buscar notebook…")
+  search.focus()
+  fireEvent.change(search, { target: { value: "zzz" } })
+  await screen.findByText("Sin notebooks que coincidan.")
+
+  fireEvent.keyDown(search, { key: "Escape" })
+  expect(search).toHaveValue("")
+  expect(search).not.toHaveFocus()
+  await screen.findByText("Notebook móvil")
+})
+
+test("tipear y volver al mismo texto antes del debounce no resetea página ni cursor", async () => {
+  state.notebooks = many(30)
+  const { container } = renderNotebooks()
+  await screen.findByText("Notebook 0")
+
+  fireEvent.click(screen.getByRole("button", { name: "2" }))
+  await screen.findByText("Notebook 12")
+  fireEvent.keyDown(document, { code: "KeyK" }) // muestra cursor en 0 (Notebook 12)
+  fireEvent.keyDown(document, { code: "KeyK" }) // mueve a 1 (Notebook 13)
+  expect(container.querySelector('[data-active="true"]')?.textContent).toContain("Notebook 13")
+
+  const search = screen.getByPlaceholderText("Buscar notebook…")
+  fireEvent.change(search, { target: { value: "x" } })
+  fireEvent.change(search, { target: { value: "" } })
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 350))
+  })
+
+  // Sigue en página 2 con Notebook 13 seleccionado.
+  expect(screen.getByText("Notebook 12")).toBeInTheDocument()
+  expect(container.querySelector('[data-active="true"]')?.textContent).toContain("Notebook 13")
+})
+
+test("borrar el último notebook de la página 2 retrocede automáticamente a la página 1", async () => {
+  state.notebooks = many(13) // 12 en página 1 + 1 en página 2 (Notebook 12)
+  renderNotebooks()
+  await screen.findByText("Notebook 0")
+
+  fireEvent.click(screen.getByRole("button", { name: "2" }))
+  await screen.findByText("Notebook 12")
+
+  fireEvent.keyDown(document, { code: "KeyK" })
+  fireEvent.keyDown(document, { code: "Delete" })
+  await screen.findByText("¿Borrar “Notebook 12”?")
+  fireEvent.click(screen.getByRole("button", { name: "Borrar" }))
+
+  // Página 2 quedó vacía → clamp a página 1.
+  await screen.findByText("Notebook 0")
+  expect(screen.getByText("12 notebooks")).toBeInTheDocument()
+})
+
+test("borrar la última fila seleccionada de la página mantiene el cursor dentro de rango", async () => {
+  state.notebooks = [
+    { id: "c1", name: "Notebook uno", status: "active", created_at: "2026-01-01" },
+    { id: "c2", name: "Notebook dos", status: "active", created_at: "2026-01-02" },
+  ]
+  const { container } = renderNotebooks()
+  await screen.findByText("Notebook dos")
+
+  // Orden: Notebook dos (0), Notebook uno (1). Seleccionamos el último (1).
+  fireEvent.keyDown(document, { code: "KeyK" })
+  fireEvent.keyDown(document, { code: "KeyK" })
+  expect(container.querySelector('[data-active="true"]')?.textContent).toContain("Notebook uno")
+
+  fireEvent.keyDown(document, { code: "Delete" })
+  await screen.findByText("¿Borrar “Notebook uno”?")
+  fireEvent.click(screen.getByRole("button", { name: "Borrar" }))
+
+  await screen.findByText("1 notebook")
+  // El cursor no desaparece ni apunta fuera de rango: queda sobre la nueva última fila.
+  expect(container.querySelector('[data-active="true"]')?.textContent).toContain("Notebook dos")
+})
+
+test("J/K saltan de página al pasarse del borde y perder hotkeys oculta el cursor", async () => {
+  state.notebooks = many(14) // 12 en pág 1, 2 en pág 2
+  const { container, rerenderWith } = renderNotebooks({ hotkeys: true })
+  await screen.findByText("Notebook 0")
+
+  // Mostrar cursor y llegar al final de pág 1 (índice 11) + un K más salta a pág 2.
+  fireEvent.keyDown(document, { code: "KeyK" })
+  for (let i = 0; i < 12; i++) fireEvent.keyDown(document, { code: "KeyK" })
+  await screen.findByText("Notebook 12")
+  expect(container.querySelector('[data-active="true"]')?.textContent).toContain("Notebook 12")
+
+  // J en índice 0 de pág 2 vuelve a pág 1.
+  fireEvent.keyDown(document, { code: "KeyJ" })
+  await screen.findByText("Notebook 0")
+
+  // Perder hotkeys oculta el cursor inmediatamente.
+  rerenderWith({ hotkeys: false })
+  expect(container.querySelector('[data-active="true"]')).toBeNull()
 })

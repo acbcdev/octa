@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { deriveHabit } from "@/core/store/derive"
 import { useHabitLog } from "@/habits/habits.api"
-import { deriveHabit } from "@/habits/habits"
 import { HabitPanel } from "@/habits/habit-panel"
 import { habit, renderApp } from "@/test/harness"
 import type { Habit } from "@/core/types/database"
@@ -65,7 +65,7 @@ function dayKey(d: Date) {
 // repartido en días (ADR 0009). La celda se etiqueta con el rango lun–dom.
 test("semana: corregir la semana pasada escribe el total en la fila del lunes", async () => {
   const h = habit({ name: "Gym", metric: "count", target: 3, period: "week" })
-  renderApp(<PanelHost h={h} />)
+  const { store } = renderApp(<PanelHost h={h} />)
 
   fireEvent.click(screen.getByLabelText("Corregir Gym"))
   fireEvent.click(await screen.findByLabelText("Período anterior"))
@@ -78,15 +78,18 @@ test("semana: corregir la semana pasada escribe el total en la fila del lunes", 
 
   const lastMonday = dayKey(new Date(monday().setDate(monday().getDate() - 7)))
   await waitFor(() => expect(screen.getByLabelText(/Cantidad de/)).toHaveValue(2))
-  const raw = localStorage.getItem("bita-local:habit_log")
-  expect(raw).toContain(`"day":"${lastMonday}"`)
-  expect(JSON.parse(raw!)[0].amount).toBe(2)
+  await waitFor(async () => {
+    const snap = await store.snapshot()
+    expect(snap.habitLog).toEqual([
+      expect.objectContaining({ habit_id: h.id, day: lastMonday, amount: 2 }),
+    ])
+  })
 })
 
 // El mes se etiqueta con nombre y año, y consolida en la fila del día 1.
 test("mes: corregir un mes pasado escribe el total en la fila del día 1", async () => {
   const h = habit({ name: "Gym", metric: "count", target: 2, period: "month" })
-  renderApp(<PanelHost h={h} />)
+  const { store } = renderApp(<PanelHost h={h} />)
 
   fireEvent.click(screen.getByLabelText("Corregir Gym"))
   fireEvent.click(await screen.findByLabelText("Período anterior"))
@@ -98,8 +101,10 @@ test("mes: corregir un mes pasado escribe el total en la fila del día 1", async
 
   const now = new Date()
   const lastMonth = dayKey(new Date(now.getFullYear(), now.getMonth() - 1, 1))
-  await waitFor(() => {
-    const raw = localStorage.getItem("bita-local:habit_log")
-    expect(JSON.parse(raw!)[0]).toMatchObject({ day: lastMonth, amount: 2 })
+  await waitFor(async () => {
+    const snap = await store.snapshot()
+    expect(snap.habitLog).toEqual([
+      expect.objectContaining({ habit_id: h.id, day: lastMonth, amount: 2 }),
+    ])
   })
 })
