@@ -1,0 +1,23 @@
+{
+  "imports": {
+    "@/agent/tools": "../../../src/agent/tools.ts",
+    "@/core/agent/prompt": "../../../src/core/agent/prompt.ts",
+    "@/core/agent/tool": "../../../src/core/agent/tool.ts",
+    "@/core/lib/day-key": "../../../src/core/lib/day-key.ts",
+    "@/core/lib/tiptap-markdown": "../../../src/core/lib/tiptap-markdown.ts",
+    "@/core/store/derive": "../../../src/core/store/derive.ts",
+    "@/core/store/types": "../../../src/core/store/types.ts",
+    "@/core/types/database": "../../../src/core/types/database.ts",
+    "@/habits/habits.tools": "../../../src/habits/habits.tools.ts",
+    "@/notebooks/notebooks.tools": "../../../src/notebooks/notebooks.tools.ts",
+    "@/notes/notes.tools": "../../../src/notes/notes.tools.ts",
+    "@modelcontextprotocol/sdk/server/index.js": "npm:@modelcontextprotocol/sdk@1.32.2/server/index.js",
+    "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js": "npm:@modelcontextprotocol/sdk@1.32.2/server/webStandardStreamableHttp.js",
+    "@modelcontextprotocol/sdk/types.js": "npm:@modelcontextprotocol/sdk@1.32.2/types.js",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.110.8"
+  },
+  "compilerOptions": {
+    "strict": true,
+    "lib": ["deno.window", "dom"]
+  }
+}

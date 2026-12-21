@@ -1,0 +1,138 @@
+import { agentTools } from "@/agent/tools"
+import type { AgentTool } from "@/core/agent/tool"
+import { habitsTools } from "@/habits/habits.tools"
+import { notebooksTools } from "@/notebooks/notebooks.tools"
+import { notesTools } from "@/notes/notes.tools"
+
+type JsonProp = { type?: string; enum?: readonly string[] }
+type JsonObjectSchema = {
+  properties: Record<string, JsonProp>
+  required?: readonly string[]
+}
+
+const DOMAIN_TOOLS: AgentTool[] = [...notebooksTools, ...notesTools, ...habitsTools]
+const ENTITIES = ["notebook", "note", "habit"] as const
+
+// Strings that must be non-empty after trim whenever provided.
+// `query` in `find_notes` is intentionally NOT in this set: ticket 01 and `notes.tools.ts`
+// define omitted or empty/whitespace `query` as list mode; non-string `query` is still rejected.
+const NON_EMPTY_STRINGS = new Set(["title", "name", "id", "notebook_id", "habit_id"])
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function isRealIsoDay(value: string): boolean {
+  if (!ISO_DAY_RE.test(value)) return false
+  const [year, month, day] = value.split("-").map(Number)
+  const d = new Date(Date.UTC(year, month - 1, day))
+  return d.getUTCFullYear() === year && d.getUTCMonth() + 1 === month && d.getUTCDate() === day
+}
+
+function schemaFor(toolName: string, args: Record<string, unknown>): {
+  schema: JsonObjectSchema
+  checkKeys: string[]
+  label: string
+} {
+  if (toolName === "create" || toolName === "update") {
+    const entity = args.entity
+    if (typeof entity !== "string" || !(ENTITIES as readonly string[]).includes(entity)) {
+      throw new Error(`entity inválida: ${JSON.stringify(entity)}. Válidas: ${ENTITIES.join(", ")}`)
+    }
+    const domainTool = DOMAIN_TOOLS.find((t) => t.name === `${toolName}_${entity}`)
+    if (!domainTool) {
+      throw new Error(`No existe schema para ${toolName}_${entity}`)
+    }
+    const schema = domainTool.schema as unknown as JsonObjectSchema
+    const checkKeys = Object.keys(args).filter((k) => k !== "entity")
+    return { schema, checkKeys, label: entity }
+  }
+
+  const tool = agentTools.find((t) => t.name === toolName)
+  if (!tool) throw new Error(`Tool desconocida: ${toolName}`)
+  const schema = tool.schema as unknown as JsonObjectSchema
+  return { schema, checkKeys: Object.keys(args), label: toolName }
+}
+
+function validateField(key: string, value: unknown, prop: JsonProp | undefined): void {
+  if (value === undefined) return
+
+  if (prop?.enum) {
+    if (typeof value !== "string" || !prop.enum.includes(value)) {
+      throw new Error(`Valor inválido para ${key}. Válidos: ${prop.enum.join(", ")}`)
+    }
+    return
+  }
+
+  if (key === "day") {
+    if (typeof value !== "string" || !isRealIsoDay(value)) {
+      throw new Error(`day inválido: se esperaba YYYY-MM-DD con fecha calendario real`)
+    }
+    return
+  }
+
+  if (key === "amount" || key === "target") {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      throw new Error(`${key} inválido: se esperaba número finito >= 0`)
+    }
+    return
+  }
+
+  if (key === "limit") {
+    if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value) || value < 1) {
+      throw new Error(`limit inválido: se esperaba entero finito >= 1`)
+    }
+    return
+  }
+
+  if (key === "offset") {
+    if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+      throw new Error(`offset inválido: se esperaba entero finito >= 0`)
+    }
+    return
+  }
+
+  if (NON_EMPTY_STRINGS.has(key)) {
+    if (typeof value !== "string" || value.trim().length === 0) {
+      throw new Error(`${key} inválido: se esperaba string no vacío`)
+    }
+    return
+  }
+
+  if (prop?.type === "string" && typeof value !== "string") {
+    throw new Error(`${key} inválido: se esperaba string`)
+  }
+
+  if (prop?.type === "number" && (typeof value !== "number" || !Number.isFinite(value))) {
+    throw new Error(`${key} inválido: se esperaba número finito`)
+  }
+}
+
+export function validateToolArgs(toolName: string, rawArgs: unknown): Record<string, unknown> {
+  const input = rawArgs === undefined ? {} : rawArgs
+  if (!isPlainObject(input)) {
+    throw new Error("Los argumentos deben ser un objeto JSON")
+  }
+
+  const { schema, checkKeys, label } = schemaFor(toolName, input)
+
+  const unknown = checkKeys.filter((k) => !Object.hasOwn(schema.properties, k))
+  if (unknown.length > 0) {
+    const valid = Object.keys(schema.properties)
+    throw new Error(
+      `${label} no acepta: ${unknown.join(", ")}. Válidos: ${valid.length ? valid.join(", ") : "(ninguno)"}`,
+    )
+  }
+
+  const missing = (schema.required ?? []).filter((k) => input[k] === undefined)
+  if (missing.length > 0) {
+    throw new Error(`${label} requiere: ${missing.join(", ")}`)
+  }
+
+  for (const key of checkKeys) {
+    validateField(key, input[key], schema.properties[key])
+  }
+
+  return input
+}
