@@ -6,6 +6,7 @@ export {
 export { BlockOverlays } from "@/core/components/blocks/block-overlays"
 export {
   BLOCK_TYPES,
+  applyCallout,
   blockLabel,
   type BlockType,
   type BlockTypeId,

@@ -1,5 +1,7 @@
 import type { Node } from "@tiptap/pm/model"
-import type { ChainedCommands, Editor } from "@tiptap/react"
+import { liftListItem } from "@tiptap/pm/schema-list"
+import { EditorState, Selection, type Transaction } from "@tiptap/pm/state"
+import type { ChainedCommands, Editor, Range } from "@tiptap/react"
 import {
   CodeIcon,
   Heading1Icon,
@@ -16,7 +18,7 @@ import {
 import { CALLOUT_META } from "@/core/components/callout"
 import { openDesplegable } from "@/core/components/desplegable"
 import { isLive, isTable, type BlockTarget } from "@/core/components/blocks/block-tree"
-import { NODE } from "@/core/lib/tiptap-markdown"
+import { NODE, type CalloutKind } from "@/core/lib/tiptap-markdown"
 
 export type BlockTypeId =
   | "paragraph"
@@ -40,7 +42,7 @@ export type BlockType = {
   attrs?: Record<string, unknown>
   isActive: (editor: Editor) => boolean
   can: (editor: Editor, target?: BlockTarget) => boolean
-  apply: (editor: Editor, target?: BlockTarget) => boolean
+  apply: (editor: Editor, target?: BlockTarget, options?: { deleteRange?: Range }) => boolean
 }
 
 // Rango de texto estrictamente dentro de `target`. Devuelve null para nodos hoja/atómicos o
@@ -71,6 +73,26 @@ function isInside(doc: Node, pos: number, nodeName: string): boolean {
   return false
 }
 
+// prosemirror-schema-list's liftOutOfList checks `tr.mapping.map(range.end)`, assuming a fresh
+// `state.tr`. Inside a Tiptap chain after `deleteRange`, `tr` already has steps so `mapping.map`
+// double-maps `range.end` and returns false. Running `liftListItem` against a fresh state from the
+// current `tr.doc`/`tr.selection` and replaying its steps onto `tr` preserves a single transaction.
+function liftListItemInChain(chain: ChainedCommands, itemTypeName: string) {
+  return chain.command(({ state, tr }) => {
+    const itemType = state.schema.nodes[itemTypeName]
+    if (!itemType) return false
+    const temp = EditorState.create({ doc: tr.doc, selection: tr.selection, schema: state.schema })
+    let lifted: Transaction | undefined
+    const ok = liftListItem(itemType)(temp, (nextTr) => {
+      lifted = nextTr
+    })
+    if (!ok || !lifted) return false
+    for (const step of lifted.steps) tr.step(step)
+    tr.setSelection(Selection.fromJSON(tr.doc, lifted.selection.toJSON()))
+    return true
+  })
+}
+
 function unwrapWrappers(
   chain: ChainedCommands,
   doc: Node,
@@ -82,8 +104,8 @@ function unwrapWrappers(
   if (keep !== NODE.callout && isInside(doc, pos, NODE.callout)) chain.lift(NODE.callout)
   if (keep !== "blockquote" && isInside(doc, pos, "blockquote")) chain.lift("blockquote")
   if (options?.includeLists) {
-    if (isInside(doc, pos, "listItem")) chain.liftListItem("listItem")
-    if (isInside(doc, pos, "taskItem")) chain.liftListItem("taskItem")
+    if (isInside(doc, pos, "listItem")) liftListItemInChain(chain, "listItem")
+    if (isInside(doc, pos, "taskItem")) liftListItemInChain(chain, "taskItem")
   }
   return chain
 }
@@ -98,7 +120,7 @@ function execute(
   target: BlockTarget | undefined,
   dryRun: boolean,
   op: Op,
-  after?: (editor: Editor) => void,
+  options?: { deleteRange?: Range; after?: (editor: Editor) => void },
 ): boolean {
   let range: { from: number; to: number } | undefined
   if (target) {
@@ -108,13 +130,40 @@ function execute(
     range = resolved
   }
   const doc = editor.state.doc
-  const pos = range ? range.from : editor.state.selection.$from.pos
+  const deleteRange = options?.deleteRange
+  const pos = range ? range.from : deleteRange ? deleteRange.from : editor.state.selection.$from.pos
   const chain = dryRun ? editor.can().chain() : editor.chain()
   if (range) chain.setTextSelection(range)
   if (!dryRun) chain.focus()
+  if (deleteRange) chain.deleteRange(deleteRange)
   const ok = op(chain, { editor, doc, pos, dryRun }).run()
-  if (ok && !dryRun) after?.(editor)
+  if (ok && !dryRun) options?.after?.(editor)
   return ok
+}
+
+function calloutOp(kind: CalloutKind, mode: "toggle" | "set"): Op {
+  return (chain, { doc, pos }) => {
+    if (isInside(doc, pos, NODE.callout)) {
+      return mode === "toggle"
+        ? chain.lift(NODE.callout)
+        : chain.updateAttributes(NODE.callout, { kind })
+    }
+    return unwrapWrappers(chain, doc, pos, { keep: NODE.callout, includeLists: true }).wrapIn(
+      NODE.callout,
+      { kind },
+    )
+  }
+}
+
+export function applyCallout(
+  editor: Editor,
+  kind: CalloutKind,
+  options?: { target?: BlockTarget; deleteRange?: Range },
+): boolean {
+  if (!editor.schema.nodes[NODE.callout]) return false
+  return execute(editor, options?.target, false, calloutOp(kind, "set"), {
+    deleteRange: options?.deleteRange,
+  })
 }
 
 function makeBlockType(
@@ -128,8 +177,9 @@ function makeBlockType(
     ...meta,
     can: (editor, target) =>
       !!editor.schema.nodes[meta.nodeType] && execute(editor, target, true, op),
-    apply: (editor, target) =>
-      !!editor.schema.nodes[meta.nodeType] && execute(editor, target, false, op, after),
+    apply: (editor, target, options) =>
+      !!editor.schema.nodes[meta.nodeType] &&
+      execute(editor, target, false, op, { deleteRange: options?.deleteRange, after }),
   }
 }
 
@@ -254,12 +304,7 @@ export const BLOCK_TYPES: readonly BlockType[] = [
     icon: CALLOUT_META.note.icon,
     nodeType: NODE.callout,
     isActive: (ed) => ed.isActive(NODE.callout),
-    op: (chain, { doc, pos }) =>
-      isInside(doc, pos, NODE.callout)
-        ? chain.lift(NODE.callout)
-        : unwrapWrappers(chain, doc, pos, { keep: NODE.callout }).wrapIn(NODE.callout, {
-            kind: "note",
-          }),
+    op: calloutOp("note", "toggle"),
   }),
 ]
 

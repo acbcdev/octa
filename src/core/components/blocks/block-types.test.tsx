@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { closeHistory } from "@tiptap/pm/history"
 import { TextSelection } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import { Editor as TiptapEditor } from "@tiptap/react"
@@ -436,6 +437,66 @@ describe("Paridad de etiquetas y conversiones entre superficies del Editor", () 
       expect(root.attrs.kind).toBe("warning")
       // El hijo directo sigue siendo paragraph, no otro callout anidado.
       expect(root.child(0).type.name).toBe("paragraph")
+    })
+  })
+
+  test("Menú slash ejecuta deleteRange + conversión en una sola transacción (un solo undo revierte todo)", async () => {
+    for (const { query, expectedType } of [
+      { query: "h1", expectedType: "heading" },
+      { query: "aviso", expectedType: NODE.callout },
+      { query: "desplegable", expectedType: NODE.details },
+    ]) {
+      const { editor, view } = await mountEditor([para("Hola ")])
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6)))
+      await openSlashMenu(view, query)
+      // Cierra el grupo de historial del tipeo (simula pausa > newGroupDelay al elegir del menú).
+      view.dispatch(closeHistory(view.state.tr))
+
+      let docChanges = 0
+      const onTx = ({ transaction }: { transaction: { docChanged: boolean } }) => {
+        if (transaction.docChanged) docChanges++
+      }
+      editor.on("transaction", onTx)
+      fireEvent.keyDown(view.dom, { key: "Enter" })
+      await waitFor(() => expect(editor.state.doc.child(0).type.name).toBe(expectedType))
+      editor.off("transaction", onTx)
+
+      expect(docChanges).toBe(1)
+
+      // Un solo undo revierte tanto la conversión como el borrado de `/query`.
+      expect(editor.commands.undo()).toBe(true)
+      expect(editor.state.doc.child(0).type.name).toBe("paragraph")
+      expect(editor.state.doc.child(0).textContent).toBe(`Hola /${query}`)
+    }
+  })
+
+  test("Menú slash Callout dentro de cita o lista desenvuelve limpiamente en vez de anidar", async () => {
+    // Dentro de blockquote
+    const bq = await mountEditor([{ type: "blockquote", content: [para("Cita ")] }])
+    bq.view.dispatch(bq.view.state.tr.setSelection(TextSelection.create(bq.view.state.doc, 7)))
+    await openSlashMenu(bq.view, "aviso")
+    fireEvent.keyDown(bq.view.dom, { key: "Enter" })
+    await waitFor(() => {
+      const root = bq.editor.state.doc.child(0)
+      expect(root.type.name).toBe(NODE.callout)
+      expect(root.attrs.kind).toBe("warning")
+      expect(root.child(0).type.name).toBe("paragraph")
+      expect(root.child(0).textContent).toBe("Cita ")
+    })
+
+    // Dentro de bulletList
+    const ul = await mountEditor([
+      { type: "bulletList", content: [{ type: "listItem", content: [para("Ítem ")] }] },
+    ])
+    ul.view.dispatch(ul.view.state.tr.setSelection(TextSelection.create(ul.view.state.doc, 8)))
+    await openSlashMenu(ul.view, "nota")
+    fireEvent.keyDown(ul.view.dom, { key: "Enter" })
+    await waitFor(() => {
+      const root = ul.editor.state.doc.child(0)
+      expect(root.type.name).toBe(NODE.callout)
+      expect(root.attrs.kind).toBe("note")
+      expect(root.child(0).type.name).toBe("paragraph")
+      expect(root.child(0).textContent).toBe("Ítem ")
     })
   })
 

@@ -6,10 +6,10 @@ import type { EditorView } from "@tiptap/pm/view"
 import { ReactRenderer, Extension } from "@tiptap/react"
 import type { Range, Editor } from "@tiptap/react"
 import { uploadNoteImageWithToast } from "@/core/components/images"
-import { BLOCK_TYPES } from "@/core/components/blocks"
+import { BLOCK_TYPES, applyCallout } from "@/core/components/blocks"
 import { CALLOUT_META } from "@/core/components/callout"
 import { editEmptyMath } from "@/core/components/ecuacion"
-import { CALLOUT_KINDS, NODE } from "@/core/lib/tiptap-markdown"
+import { CALLOUT_KINDS } from "@/core/lib/tiptap-markdown"
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/core/ui/command"
 import { Image as ImageIcon, MinusIcon, SigmaIcon, TableIcon, type LucideIcon } from "lucide-react"
 
@@ -37,8 +37,7 @@ const SLASH_ITEMS: SlashItem[] = [
     keywords: b.keywords,
     icon: b.icon,
     action: ({ editor, range }: SlashActionArgs) => {
-      editor.chain().focus().deleteRange(range).run()
-      b.apply(editor)
+      b.apply(editor, undefined, { deleteRange: range })
     },
   })),
   // Callout (editor-blocks/03): un ítem por tipo; envuelve el bloque del cursor (si ya está en
@@ -49,12 +48,7 @@ const SLASH_ITEMS: SlashItem[] = [
     keywords: `${CALLOUT_META[kind].label} ${CALLOUT_META[kind].keywords}`,
     icon: CALLOUT_META[kind].icon,
     action: ({ editor, range }: SlashActionArgs) => {
-      editor.chain().focus().deleteRange(range).run()
-      if (editor.isActive(NODE.callout)) {
-        editor.chain().focus().updateAttributes(NODE.callout, { kind }).run()
-      } else {
-        editor.chain().focus().wrapIn(NODE.callout, { kind }).run()
-      }
+      applyCallout(editor, kind, { deleteRange: range })
     },
   })),
   // Ecuación (editor-blocks/02): bloque. Inline se escribe con $$x$$ (input rule).
