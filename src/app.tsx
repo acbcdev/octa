@@ -35,6 +35,9 @@ const Notebook = lazy(() => import("@/notebooks/notebook").then((m) => ({ defaul
 const Note = lazy(() => import("@/notes/note").then((m) => ({ default: m.Note })))
 // Login también: quien ya tiene sesión nunca lo baja.
 const Login = lazy(() => import("@/login/login").then((m) => ({ default: m.Login })))
+const OAuthConsent = lazy(() =>
+  import("@/oauth/consent").then((m) => ({ default: m.OAuthConsent })),
+)
 const Settings = lazy(() => import("@/settings/settings").then((m) => ({ default: m.Settings })))
 
 type Overlay = "palette" | PaletteOverlay | null
@@ -69,6 +72,13 @@ export function App() {
   }
   if (onLogin) {
     return <Navigate to={returnTo(search)} replace />
+  }
+  if (pathname === "/oauth/consent") {
+    return (
+      <Suspense fallback={null}>
+        <OAuthConsent />
+      </Suspense>
+    )
   }
   return <Shell user={user} />
 }

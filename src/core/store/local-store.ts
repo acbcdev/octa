@@ -186,6 +186,8 @@ function maybeMigrateTimeToSeconds() {
   localStorage.setItem("bita-migrated-0011", "1")
 }
 
+const OAUTH_LOCAL_ERROR = "OAuth solo funciona con una cuenta Supabase."
+
 export function localStore(): Store {
   maybeMigrateNotebookRename()
   maybeMigrateTimeToSeconds()
@@ -210,6 +212,24 @@ export function localStore(): Store {
         if (!hasSupabaseEnv) return false
         setStorageMode("supabase")
         return true
+      },
+    },
+
+    oauth: {
+      async getAuthorizationDetails() {
+        throw new Error(OAUTH_LOCAL_ERROR)
+      },
+      async approveAuthorization() {
+        throw new Error(OAUTH_LOCAL_ERROR)
+      },
+      async denyAuthorization() {
+        throw new Error(OAUTH_LOCAL_ERROR)
+      },
+      async listGrants() {
+        return []
+      },
+      async revokeGrant() {
+        throw new Error(OAUTH_LOCAL_ERROR)
       },
     },
 

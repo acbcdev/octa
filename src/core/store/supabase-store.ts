@@ -1,6 +1,25 @@
 import { getSupabase } from "@/core/lib/supabase"
 import type { Note } from "@/core/types/database"
-import type { Snapshot, Store, WriteInput, WriteResult, Writable } from "@/core/store/types"
+import type {
+  OAuthClient,
+  Snapshot,
+  Store,
+  WriteInput,
+  WriteResult,
+  Writable,
+} from "@/core/store/types"
+
+const mapOAuthClient = (c: {
+  id: string
+  name: string
+  uri: string
+  logo_uri: string
+}): OAuthClient => ({
+  id: c.id,
+  name: c.name,
+  uri: c.uri,
+  logoUri: c.logo_uri,
+})
 
 // Adapter contra Supabase — el default (CONTEXT.md, "Stack cerrado").
 //
@@ -38,6 +57,50 @@ export function supabaseStore(): Store {
       async signOut() {
         await getSupabase().auth.signOut()
         return true
+      },
+    },
+
+    oauth: {
+      async getAuthorizationDetails(authorizationId) {
+        const { data, error } =
+          await getSupabase().auth.oauth.getAuthorizationDetails(authorizationId)
+        if (error) throw error
+        if ("redirect_url" in data) return { redirectUrl: data.redirect_url }
+        return {
+          authorizationId: data.authorization_id,
+          redirectUri: data.redirect_uri,
+          client: mapOAuthClient(data.client),
+          userEmail: data.user.email,
+          scopes: data.scope.split(/\s+/).filter(Boolean),
+        }
+      },
+      async approveAuthorization(authorizationId) {
+        const { data, error } = await getSupabase().auth.oauth.approveAuthorization(
+          authorizationId,
+          { skipBrowserRedirect: true },
+        )
+        if (error) throw error
+        return { redirectUrl: data.redirect_url }
+      },
+      async denyAuthorization(authorizationId) {
+        const { data, error } = await getSupabase().auth.oauth.denyAuthorization(authorizationId, {
+          skipBrowserRedirect: true,
+        })
+        if (error) throw error
+        return { redirectUrl: data.redirect_url }
+      },
+      async listGrants() {
+        const { data, error } = await getSupabase().auth.oauth.listGrants()
+        if (error) throw error
+        return data.map((g) => ({
+          client: mapOAuthClient(g.client),
+          scopes: g.scopes,
+          grantedAt: g.granted_at,
+        }))
+      },
+      async revokeGrant(clientId) {
+        const { error } = await getSupabase().auth.oauth.revokeGrant({ clientId })
+        if (error) throw error
       },
     },
 

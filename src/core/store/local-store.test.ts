@@ -162,3 +162,11 @@ test("un localStorage corrupto no rompe la app: se lee como vacío", async () =>
   localStorage.setItem("bita-local:notebooks", "{ esto no es JSON")
   expect((await store.snapshot()).notebooks).toEqual([])
 })
+
+test("oauth en modo local explica que solo funciona con Supabase y listGrants devuelve []", async () => {
+  await expect(store.oauth.getAuthorizationDetails("abc")).rejects.toThrow(/Supabase/)
+  await expect(store.oauth.approveAuthorization("abc")).rejects.toThrow(/Supabase/)
+  await expect(store.oauth.denyAuthorization("abc")).rejects.toThrow(/Supabase/)
+  await expect(store.oauth.revokeGrant("c1")).rejects.toThrow(/Supabase/)
+  await expect(store.oauth.listGrants()).resolves.toEqual([])
+})
