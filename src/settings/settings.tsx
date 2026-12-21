@@ -8,6 +8,7 @@ import {
   Keyboard,
   KeyRound,
   Palette,
+  Plug,
   Sparkles,
   Timer,
 } from "lucide-react"
@@ -16,6 +17,7 @@ import { DRAWER_TALL } from "@/core/ui/drawer"
 import { AppearancePage } from "@/settings/appearance"
 import { HabitsPage } from "@/settings/habits"
 import { ModelPage, ProvidersPage, SkillsPage } from "@/settings/agent"
+import { McpConnectionsPage } from "@/settings/mcp-connections"
 import { ExportPage, StoragePage } from "@/settings/data"
 import { AboutPage, ShortcutsPage } from "@/settings/system"
 
@@ -34,6 +36,7 @@ export type SettingsPage =
   | "providers"
   | "model"
   | "skills"
+  | "mcp"
   | "storage"
   | "export"
   | "shortcuts"
@@ -64,6 +67,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
     providers: <ProvidersPage />,
     model: <ModelPage go={setPage} />,
     skills: <SkillsPage />,
+    mcp: <McpConnectionsPage />,
     storage: <StoragePage />,
     export: <ExportPage />,
     shortcuts: <ShortcutsPage />,
@@ -103,6 +107,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
             </Item>
             <Item value="skills" icon={<Bot />}>
               Skills
+            </Item>
+            <Item value="mcp" icon={<Plug />}>
+              Conexiones MCP
             </Item>
             <p className={group}>Datos</p>
             <Item value="storage" icon={<Database />}>
