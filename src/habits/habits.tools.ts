@@ -1,7 +1,7 @@
 import { asData } from "@/core/agent/prompt"
 import type { AgentTool } from "@/core/agent/tool"
 import { frozenTarget, habitState } from "@/core/store/derive"
-import { dayKey } from "@/core/lib/day"
+import { dayKey } from "@/core/lib/day-key"
 import type { HabitInput } from "@/core/store/types"
 
 const fields = {

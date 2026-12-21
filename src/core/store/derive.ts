@@ -1,4 +1,4 @@
-import { dayKey } from "@/core/lib/day"
+import { dayKey } from "@/core/lib/day-key"
 import type {
   Notebook,
   NotebookRow,
