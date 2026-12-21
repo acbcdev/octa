@@ -1,9 +1,7 @@
-import { useCallback, useState } from "react"
 import { Check, Circle, Flame, Target } from "lucide-react"
 import { cn } from "@/core/lib/utils"
 import { HabitDots, HabitTileActions } from "@/habits/habit-tile-actions"
 import { habitTileState } from "@/habits/habit-tile-state"
-import { HabitZoom } from "@/habits/habit-zoom"
 import { goalText, streakText } from "@/habits/habits"
 import { ItemIcon } from "@/core/components/icon"
 import type { HabitState } from "@/core/store/derive"
@@ -29,8 +27,6 @@ export function HabitListRow({
 }) {
   const model = habitTileState(h, total, running, clock)
   const { block, run: r } = model
-  const [zoom, setZoom] = useState(false)
-  const closeZoom = useCallback(() => setZoom(false), [])
 
   return (
     <div className="group hatch relative flex h-[72px] items-center gap-3 overflow-hidden rounded-xl bg-card pr-3 pl-3.5 shadow-card">
@@ -100,20 +96,7 @@ export function HabitListRow({
         )}
       </span>
 
-      <HabitTileActions
-        h={h}
-        state={state}
-        total={total}
-        running={running}
-        pending={pending}
-        quickLabel={model.quickLabel}
-        onQuick={onQuick}
-        onZoom={() => setZoom(true)}
-      />
-
-      {zoom && (
-        <HabitZoom h={h} total={total} r={r} block={block} onQuick={onQuick} onClose={closeZoom} />
-      )}
+      <HabitTileActions h={h} state={state} model={model} pending={pending} onQuick={onQuick} />
     </div>
   )
 }

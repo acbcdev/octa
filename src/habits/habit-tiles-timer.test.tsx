@@ -5,11 +5,12 @@
 // - Puerto TimerEffects: onStart(habit, deadline) sincrónico al play, onCancel en pausa/cambio/clear
 //   externo, onFinish al cruzar meta.
 // - Sincronización cross-tab vía storage event y MiniTimer sobre habitTileState.
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { HabitTiles } from "@/habits/habit-tiles"
 import { MiniTimer } from "@/habits/mini-timer"
 import { HabitTimerHost, TimerEffectsContext, type TimerEffects } from "@/habits/habit-timer"
+import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
 import { dayKey } from "@/core/lib/day"
 import { setStored } from "@/core/lib/hooks/use-stored"
 import { store as appStore } from "@/core/store"
@@ -67,6 +68,16 @@ function TimerSeed({ over }: { over: TimerOver }) {
   return null
 }
 
+function TestZoomShell({ children }: { children: ReactNode }) {
+  const [zoomId, setZoomId] = useState<string | null>(null)
+  return (
+    <HabitOverlayContext.Provider value={{ openZoom: setZoomId, openHabits: () => {} }}>
+      {children}
+      {zoomId && <HabitZoomHost habitId={zoomId} onClose={() => setZoomId(null)} />}
+    </HabitOverlayContext.Provider>
+  )
+}
+
 function mountTimerApp(
   ui: ReactNode,
   seed: Partial<Snapshot>,
@@ -77,7 +88,7 @@ function mountTimerApp(
     <TimerEffectsContext.Provider value={effects}>
       {timerOver !== undefined && <TimerSeed over={timerOver} />}
       <HabitTimerHost />
-      {ui}
+      <TestZoomShell>{ui}</TestZoomShell>
     </TimerEffectsContext.Provider>,
     seed,
   )

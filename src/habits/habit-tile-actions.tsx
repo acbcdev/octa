@@ -2,7 +2,9 @@ import { Maximize2, Pause, Play, Plus, RotateCcw } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { HabitPanel } from "@/habits/habit-panel"
 import { cellColor } from "@/habits/habits"
+import { useHabitOverlay } from "@/habits/habit-zoom"
 import { cn } from "@/core/lib/utils"
+import type { HabitTileModel } from "@/habits/habit-tile-state"
 import type { DayCell, HabitState } from "@/core/store/derive"
 import type { Habit, HabitPeriod } from "@/core/types/database"
 
@@ -29,22 +31,23 @@ export function HabitDots({ h, dots }: { h: Habit; dots: DayCell[] }) {
 export function HabitTileActions({
   h,
   state,
-  total,
-  running,
+  model,
   pending,
-  quickLabel,
   onQuick,
-  onZoom,
 }: {
   h: Habit
   state: HabitState
-  total: number
-  running: boolean
+  model: HabitTileModel
   pending: boolean
-  quickLabel: string
   onQuick: () => void
-  onZoom: () => void
 }) {
+  const { openZoom } = useHabitOverlay()
+  const {
+    run: { running },
+    quickLabel,
+    checked,
+  } = model
+
   return (
     <span className="relative flex shrink-0 items-center gap-1.5">
       {/* Ampliar vive acá y no en el hero: el hero hace lo mismo en todo estado (acción rápida).
@@ -54,7 +57,7 @@ export function HabitTileActions({
           type="button"
           variant="ghost"
           size="icon-xs"
-          onClick={onZoom}
+          onClick={() => openZoom(h.id)}
           aria-label={`Ampliar ${h.name}`}
           className="relative opacity-100 transition-opacity focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
         >
@@ -67,7 +70,7 @@ export function HabitTileActions({
         size="icon-lg"
         onClick={onQuick}
         aria-label={quickLabel}
-        aria-pressed={h.metric === "check" ? total > 0 : undefined}
+        aria-pressed={h.metric === "check" ? checked : undefined}
         // ghost traía dark:hover:bg-muted/50 y hover:text-foreground: el hover le pisaba el
         // color entero. Con default sólo queda hover:bg para pisar — el color nunca cambia.
         // Monocromo (ADR 0023): activo = primario sólido, reposo = chip neutro.
@@ -89,7 +92,7 @@ export function HabitTileActions({
           )
         ) : h.metric === "count" ? (
           <Plus className="size-3.5" strokeWidth={2.2} />
-        ) : total > 0 ? (
+        ) : checked ? (
           // El hero ya marca cumplido: el botón dice lo que hace, deshacer (como el sidebar).
           <RotateCcw className="size-3.5" strokeWidth={2.2} />
         ) : (
