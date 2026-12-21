@@ -131,7 +131,7 @@ test("Borradores: las lecturas ven el overlay, Store no cambia hasta approve(), 
           "call-2",
         )
       }
-      if (n === 2) return call("list_notes", { notebook_id: nbId }, "call-3")
+      if (n === 2) return call("find_notes", { notebook_id: nbId }, "call-3")
       return say("Listo.")
     },
   })
@@ -509,7 +509,7 @@ test("/skill args llega como instrucción del turno; /foo va como texto; adjunto
   ])
 })
 
-test("tools de dominio: search_notes, log_habit_day congela target, errores de schema y diffLines", async () => {
+test("tools de dominio: find_notes, log_habit_day congela target, errores de schema y diffLines", async () => {
   await store.save("notebooks", { name: "Mate" })
   const [nb] = (await store.snapshot()).notebooks
   for (const [i, body] of ["nada", "el autovalor importa mucho acá", "otro autovalor"].entries()) {
@@ -526,8 +526,8 @@ test("tools de dominio: search_notes, log_habit_day congela target, errores de s
 
   const model = new StreamedMock({
     doGenerate: [
-      call("search_notes", { query: "AUTOVALOR", limit: 1 }, "s1"),
-      call("search_notes", { query: "autovalor", offset: 1 }, "s2"),
+      call("find_notes", { query: "AUTOVALOR", limit: 1 }, "s1"),
+      call("find_notes", { query: "autovalor", offset: 1 }, "s2"),
       call("create", { entity: "note", title: "x", status: "active" }, "e1"),
       call("log_habit_day", { habit_id: habit.id, day: "2026-01-02", amount: 4 }, "l1"),
       say("Listo."),

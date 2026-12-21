@@ -53,21 +53,51 @@ function snippet(text: string, q: string) {
 // `update_note` más adelante. El modelo ve Markdown, nunca el TiptapDoc.
 export const notesTools: AgentTool[] = [
   {
-    name: "list_notes",
+    name: "find_notes",
     description:
-      "Lista notas (solo títulos, sin cuerpo), en el orden del notebook. Con notebook_id lista las de ese notebook; sin él, todas. Paginable con limit/offset.",
+      "Lista o busca notas. Sin query (o vacío), lista solo títulos en el orden del notebook sin leer cuerpos. Con query, busca en TÍTULO y CUERPO (sin distinguir mayúsculas) y devuelve un fragmento para coincidencias en cuerpo. Filtrable por notebook_id y paginable con limit/offset.",
     schema: {
       type: "object",
-      properties: { notebook_id: { type: "string" }, ...pagingProps },
+      properties: {
+        query: {
+          type: "string",
+          description:
+            "Texto a buscar en título o cuerpo (sin distinguir mayúsculas). Omitilo o dejalo vacío para listar sin leer cuerpos.",
+        },
+        notebook_id: { type: "string" },
+        ...pagingProps,
+      },
       additionalProperties: false,
     },
     risk: "read",
     async run(args, { view }) {
       const snap = await view.snapshot()
       const id = args.notebook_id as string | undefined
-      return page("Notas", id ? notebookNotes(snap, id) : noteRefs(snap), args, (n) =>
-        ref(n, view.pending()),
+      const pool = id ? notebookNotes(snap, id) : noteRefs(snap)
+      const raw = typeof args.query === "string" ? args.query.trim() : ""
+      if (!raw) {
+        return page("Notas", pool, args, (n) => ref(n, view.pending()))
+      }
+      const q = raw.toLowerCase()
+      const byTitle = (n: NoteRef) => n.title.toLowerCase().includes(q)
+      const rest = pool.filter((n) => !byTitle(n))
+      const scanned = rest.slice(0, BODY_SCAN)
+      const bodies = await Promise.all(
+        scanned.map(async (n) => docToMarkdown((await view.note(n.id)).content)),
       )
+      const hitIds = new Set(pool.filter(byTitle).map((n) => n.id))
+      const frag = new Map<string, string>()
+      scanned.forEach((n, i) => {
+        if (!bodies[i].toLowerCase().includes(q)) return
+        hitIds.add(n.id)
+        frag.set(n.id, snippet(bodies[i], q))
+      })
+      const hits = pool.filter((n) => hitIds.has(n.id))
+      const cut =
+        rest.length > BODY_SCAN
+          ? `\n(cuerpo escaneado en ${BODY_SCAN} de ${rest.length} notas: pasá notebook_id para acotar)`
+          : ""
+      return page("Coincidencias", hits, args, (n) => ref(n, view.pending(), frag.get(n.id))) + cut
     },
   },
   {
@@ -92,43 +122,6 @@ export const notesTools: AgentTool[] = [
         },
         docToMarkdown(note.content),
       )
-    },
-  },
-  {
-    name: "search_notes",
-    description:
-      "Busca notas cuyo TÍTULO o CUERPO contenga el texto (sin distinguir mayúsculas). Las coincidencias en cuerpo traen un fragmento. Filtrá con notebook_id para buscar más rápido; paginable con limit/offset.",
-    schema: {
-      type: "object",
-      properties: { query: { type: "string" }, notebook_id: { type: "string" }, ...pagingProps },
-      required: ["query"],
-      additionalProperties: false,
-    },
-    risk: "read",
-    async run(args, { view }) {
-      const q = (args.query as string).toLowerCase()
-      const id = args.notebook_id as string | undefined
-      const snap = await view.snapshot()
-      const pool = id ? notebookNotes(snap, id) : noteRefs(snap)
-      const byTitle = (n: NoteRef) => n.title.toLowerCase().includes(q)
-      const rest = pool.filter((n) => !byTitle(n))
-      const scanned = rest.slice(0, BODY_SCAN)
-      const bodies = await Promise.all(
-        scanned.map(async (n) => docToMarkdown((await view.note(n.id)).content)),
-      )
-      const hitIds = new Set(pool.filter(byTitle).map((n) => n.id))
-      const frag = new Map<string, string>()
-      scanned.forEach((n, i) => {
-        if (!bodies[i].toLowerCase().includes(q)) return
-        hitIds.add(n.id)
-        frag.set(n.id, snippet(bodies[i], q))
-      })
-      const hits = pool.filter((n) => hitIds.has(n.id))
-      const cut =
-        rest.length > BODY_SCAN
-          ? `\n(cuerpo escaneado en ${BODY_SCAN} de ${rest.length} notas: pasá notebook_id para acotar)`
-          : ""
-      return page("Coincidencias", hits, args, (n) => ref(n, view.pending(), frag.get(n.id))) + cut
     },
   },
   {
