@@ -1,12 +1,9 @@
-import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from "react"
+import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react"
 import type { Ref } from "react"
-import { useEventListener } from "@/core/lib/hooks/use-event-listener"
 import { useKey } from "@/core/lib/hooks/use-key"
-import { useLatest } from "@/core/lib/hooks/use-latest"
 import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react"
 import type { Content } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import Image from "@tiptap/extension-image"
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight"
 import { TaskList } from "@tiptap/extension-task-list"
 import TaskItem from "@tiptap/extension-task-item"
@@ -23,12 +20,11 @@ import type { EditorView } from "@tiptap/pm/view"
 import { sinkListItem, liftListItem } from "@tiptap/pm/schema-list"
 import { Extension } from "@tiptap/react"
 import type { TiptapDoc } from "@/core/types/database"
-import { uploadNoteImageWithToast } from "@/core/components/upload-note-image"
+import { EditorImage, ImageLightbox, uploadNoteImageWithToast } from "@/core/components/images"
 import { markdownToDoc } from "@/core/lib/tiptap-markdown"
 import { CodeBlockView } from "@/core/components/code-block"
 import { Desplegable } from "@/core/components/desplegable"
 import { Callout } from "@/core/components/callout"
-import { ImageView } from "@/core/components/image-view"
 import { Outline } from "@/core/components/outline"
 import { SlashMenu, isSlashMenuActive, slashMenuPluginKey } from "@/core/components/slash-menu"
 import { exitSuggestion } from "@tiptap/suggestion"
@@ -40,8 +36,6 @@ import { BlockInteraction, BlockOverlays, collapseBlockSelection } from "@/core/
 import { useIsMobile } from "@/core/lib/hooks/use-mobile"
 import { LinkHover } from "@/core/components/link-hover"
 import { PlainUrlLinks } from "@/core/components/plain-url-links"
-import { EditorLightbox } from "@/core/components/editor-lightbox"
-import { collectImages, type LightboxImage } from "@/core/components/editor-lightbox-utils"
 
 const lowlight = createLowlight(common)
 
@@ -69,45 +63,6 @@ const CodeBlock = CodeBlockLowlight.extend({
   addNodeView: () => ReactNodeViewRenderer(CodeBlockView),
 }).configure({ lowlight })
 
-const ResizableImage = Image.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      width: {
-        default: null,
-        parseHTML: (element: HTMLElement) => {
-          const w = element.getAttribute("width")
-          if (w) return Number.parseInt(w, 10) || null
-          const styleW = element.style.width
-          if (styleW) return Number.parseInt(styleW, 10) || null
-          return null
-        },
-        renderHTML: (attributes: { width: number | null }) => {
-          if (!attributes.width) return {}
-          return { width: String(attributes.width), style: `width: ${attributes.width}px` }
-        },
-      },
-      // height solo para CLS: se persiste en onLoad y permite reservar aspect-ratio
-      // antes de que la imagen decodifique en la próxima visita.
-      height: {
-        default: null,
-        parseHTML: (element: HTMLElement) => {
-          const h = element.getAttribute("height")
-          if (h) return Number.parseInt(h, 10) || null
-          return null
-        },
-        renderHTML: (attributes: { height: number | null }) => {
-          if (!attributes.height) return {}
-          return { height: String(attributes.height) }
-        },
-      },
-    }
-  },
-  addNodeView() {
-    return ReactNodeViewRenderer(ImageView)
-  },
-})
-
 function editorExtensions(onMathClick: (pos: number) => void) {
   return [
     StarterKit.configure({
@@ -123,7 +78,7 @@ function editorExtensions(onMathClick: (pos: number) => void) {
     ...Desplegable,
     EditorBold,
     CodeBlock,
-    ResizableImage,
+    EditorImage,
     // resizable true (historia 5): sin migración — colwidth es attr con default null y solo
     // nace al arrastrar un borde. La UI de filas/columnas vive en table-controls.tsx.
     // El NodeView de prosemirror-tables arma su propio DOM (div.tableWrapper + table) y
@@ -299,10 +254,6 @@ export function Editor({
   const host = useRef<HTMLDivElement>(null)
   // Señal de rescaneo para el Outline: sube en cada cambio de contenido.
   const [version, setVersion] = useState(0)
-  const [lbOpen, setLbOpen] = useState(false)
-  const [lbIndex, setLbIndex] = useState(0)
-  const [lbImages, setLbImages] = useState<LightboxImage[]>([])
-  const lbOpenRef = useLatest(lbOpen)
 
   // onClick de las Ecuaciones solo recibe (node, pos): el editor llega por ref. Se asigna desde
   // un layout effect con el editor montado, no en onCreate: ese dispara también en instancias
@@ -319,19 +270,6 @@ export function Editor({
     editorProps: {
       attributes: { role: "textbox", "aria-multiline": "true", "aria-label": label },
       handlePaste: (view, event) => pasteIntoEditor(view, event, onPaste),
-      handleClickOn(_view, _pos, node) {
-        if (node.type.name === "image") {
-          const src = (node.attrs as { src?: string }).src
-          const alt = (node.attrs as { alt?: string }).alt
-          if (src) {
-            // view.state.doc contiene la doc fresca al momento del click
-            const docJSON = _view.state.doc.toJSON() as TiptapDoc
-            openLightboxRef.current(src, alt, docJSON)
-            return true
-          }
-        }
-        return false
-      },
       // Tab/Shift-Tab siempre capturados: hunden/suben el ítem de lista y fuera de una lista
       // no hacen nada — pero NUNCA dejan que el browser mueva el foco fuera del editor.
       handleDOMEvents: {
@@ -344,28 +282,6 @@ export function Editor({
   useLayoutEffect(() => {
     editorRef.current = editor ?? undefined
   }, [editor])
-
-  const openLightbox = useCallback(
-    (src: string, alt?: string, docOverride?: TiptapDoc) => {
-      const currentDoc = docOverride ?? (editor?.getJSON() as TiptapDoc | undefined) ?? content
-      const imgs = collectImages(currentDoc)
-      if (imgs.length === 0) {
-        if (!src) return
-        setLbImages([{ src, alt }])
-        setLbIndex(0)
-        setLbOpen(true)
-        return
-      }
-      let idx = imgs.findIndex((i) => i.src === src)
-      if (idx < 0) idx = 0
-      setLbImages(imgs)
-      setLbIndex(idx)
-      setLbOpen(true)
-    },
-    [editor, content],
-  )
-  // useEditor (arriba) lo lee desde sus handlers, que corren después del commit.
-  const openLightboxRef = useLatest(openLightbox)
 
   // Acción AI: acá y no en BlockControls, que en touch no monta.
   const { run: runAi, dismissIfActive: dismissAiIfActive } = useAiEdit(editor)
@@ -381,7 +297,7 @@ export function Editor({
   useKey(
     (e) => {
       if (!editor || e.key !== "Escape") return
-      if (lbOpenRef.current) return
+      if (document.querySelector('[data-slot="lightbox-content"][data-state="open"]')) return
       if (dismissAiIfActive()) {
         e.stopPropagation()
         e.preventDefault()
@@ -395,20 +311,6 @@ export function Editor({
     },
     { capture: true, enabled: !!editor },
   )
-
-  // Delegación DOM: click en <img> dentro de ProseMirror abre lightbox.
-  // Complementa handleClickOn: en jsdom handleClickOn no siempre dispara con fireEvent,
-  // y además cubre imágenes renderizadas fuera de la gestión de ProseMirror (fallback).
-  useEventListener(host, "click", (e) => {
-    const img = e.target instanceof Element ? e.target.closest("img") : null
-    if (!img || !host.current?.contains(img)) return
-    if (!img.closest(".ProseMirror")) return
-    const src = img.getAttribute("src")
-    if (!src) return
-    const alt = img.getAttribute("alt") ?? undefined
-    e.preventDefault()
-    openLightboxRef.current(src, alt)
-  })
 
   useImperativeHandle(
     ref,
@@ -446,13 +348,7 @@ export function Editor({
       <LinkHover host={host} />
       {/* Bubble de formato (historia 4): aparece con selección no vacía. */}
       {editor && <FormatBubbleMenu editor={editor} runAi={runAi} />}
-      <EditorLightbox
-        images={lbImages}
-        index={lbIndex}
-        open={lbOpen}
-        onOpenChange={setLbOpen}
-        onIndexChange={setLbIndex}
-      />
+      {editor && <ImageLightbox editor={editor} host={host} />}
     </div>
   )
 }

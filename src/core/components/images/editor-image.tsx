@@ -1,15 +1,67 @@
 import { useState } from "react"
-import { NodeViewWrapper } from "@tiptap/react"
+import Image from "@tiptap/extension-image"
+import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react"
 import type { NodeViewProps } from "@tiptap/react"
 import { ImageOff } from "lucide-react"
 import { cn } from "@/core/lib/utils"
 import { Skeleton } from "@/core/ui/skeleton"
-import { scaledHeight, startImageResize } from "@/core/components/image-resize"
 
 // El pill visible mide 3px: fuera de él el cursor caía en la imagen (cursor-auto) y volvía a
 // flecha. ::before ensancha la zona a 19px sin tocar lo visible; hereda pointer-events del
 // handle, así que oculto no captura nada sobre la imagen.
 const HANDLE_HIT_AREA = "before:absolute before:inset-y-0 before:-inset-x-2"
+
+// Re-escala el height proporcional al nuevo width. Si no hay dims guardadas, nada que escalar.
+function scaledHeight(newW: number, width: number | null, height: number | null): number | null {
+  if (!width || !height) return null
+  return Math.round((newW / width) * height)
+}
+
+// Drag-resize de imagen: listeners de window (mousemove/mouseup) + overlay de cursor.
+function startImageResize(
+  e: React.MouseEvent,
+  startW: number,
+  side: "left" | "right",
+  setDragWidth: (w: number | null) => void,
+  commitWidth: (w: number) => void,
+) {
+  e.preventDefault()
+  e.stopPropagation()
+  const startX = e.clientX
+  const max = Math.min(900, window.innerWidth - 64)
+  // Clamp inicial: imágenes importadas más anchas que el max saltaban al primer move.
+  let lastW = Math.max(120, Math.min(max, startW))
+  setDragWidth(startW)
+  // Overlay a pantalla completa: el cursor sale del hit-test, no de la cascada. Con
+  // body.style.cursor, cualquier elemento con cursor propio (la misma imagen, links,
+  // botones) lo pisaba y el cursor parpadeaba a mitad del drag.
+  const overlay = document.createElement("div")
+  overlay.dataset.resizeOverlay = ""
+  // pointer-events:auto explícito: un Dialog modal de Radix (Repaso) pone pointer-events:none
+  // en body y el overlay lo heredaba — el mouse lo atravesaba y no hacía nada.
+  overlay.style.cssText = "position:fixed;inset:0;z-index:9999;cursor:ew-resize;pointer-events:auto"
+  document.body.append(overlay)
+
+  const onMove = (ev: MouseEvent) => {
+    // ×2: la imagen está centrada, así que cada px de width mueve el borde medio px.
+    // Sin esto el handle se queda atrás del mouse.
+    const delta = (ev.clientX - startX) * 2
+    let nw = side === "right" ? startW + delta : startW - delta
+    nw = Math.max(120, Math.min(max, nw))
+    lastW = Math.round(nw)
+    setDragWidth(lastW)
+  }
+  const onUp = () => {
+    window.removeEventListener("mousemove", onMove)
+    window.removeEventListener("mouseup", onUp)
+    overlay.remove()
+    commitWidth(lastW)
+    // Soltar el override de drag: displayWidth vuelve a salir del atributo width.
+    setDragWidth(null)
+  }
+  window.addEventListener("mousemove", onMove)
+  window.addEventListener("mouseup", onUp)
+}
 
 function ResizeHandle({
   side,
@@ -159,7 +211,7 @@ function ImageMedia({
   )
 }
 
-export function ImageView({ node, selected, updateAttributes }: NodeViewProps) {
+function ImageView({ node, selected, updateAttributes }: NodeViewProps) {
   const src = node.attrs.src as string
   const alt = node.attrs.alt as string | null
   const width = node.attrs.width as number | null
@@ -236,3 +288,42 @@ export function ImageView({ node, selected, updateAttributes }: NodeViewProps) {
     </NodeViewWrapper>
   )
 }
+
+export const EditorImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const w = element.getAttribute("width")
+          if (w) return Number.parseInt(w, 10) || null
+          const styleW = element.style.width
+          if (styleW) return Number.parseInt(styleW, 10) || null
+          return null
+        },
+        renderHTML: (attributes: { width: number | null }) => {
+          if (!attributes.width) return {}
+          return { width: String(attributes.width), style: `width: ${attributes.width}px` }
+        },
+      },
+      // height solo para CLS: se persiste en onLoad y permite reservar aspect-ratio
+      // antes de que la imagen decodifique en la próxima visita.
+      height: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const h = element.getAttribute("height")
+          if (h) return Number.parseInt(h, 10) || null
+          return null
+        },
+        renderHTML: (attributes: { height: number | null }) => {
+          if (!attributes.height) return {}
+          return { height: String(attributes.height) }
+        },
+      },
+    }
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageView)
+  },
+})
