@@ -128,6 +128,29 @@ export type WriteResult = {
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }
 
+export type OAuthClient = {
+  id: string
+  name: string
+  uri: string
+  logoUri: string
+}
+
+export type OAuthAuthorizationRequest = {
+  authorizationId: string
+  redirectUri: string
+  client: OAuthClient
+  userEmail: string
+  scopes: string[]
+}
+
+export type OAuthRedirect = { redirectUrl: string }
+
+export type OAuthGrant = {
+  client: OAuthClient
+  scopes: string[]
+  grantedAt: string
+}
+
 export type Store = {
   readonly mode: StorageMode
 
@@ -138,6 +161,18 @@ export type Store = {
     signIn(email: string): Promise<void>
     // Devuelve true si efectivamente se salió. En local sin env de Supabase no hay a dónde ir.
     signOut(): Promise<boolean>
+  }
+
+  // OAuth 2.1 Server de Supabase Auth (ADR 0030). En modo local no hay servidor OAuth:
+  // `listGrants` devuelve `[]` y el resto falla con un mensaje claro en español.
+  oauth: {
+    getAuthorizationDetails(
+      authorizationId: string,
+    ): Promise<OAuthAuthorizationRequest | OAuthRedirect>
+    approveAuthorization(authorizationId: string): Promise<OAuthRedirect>
+    denyAuthorization(authorizationId: string): Promise<OAuthRedirect>
+    listGrants(): Promise<OAuthGrant[]>
+    revokeGrant(clientId: string): Promise<void>
   }
 
   // Skills del usuario (overrides + creados, ADR 0028). Fuera del Snapshot: no entran en ninguna
