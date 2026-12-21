@@ -1,7 +1,7 @@
 import { asData } from "@/core/agent/prompt"
 import type { AgentTool } from "@/core/agent/tool"
 import { notebooksPage, readStats } from "@/core/store/derive"
-import { dayKey } from "@/core/lib/day"
+import { dayKey } from "@/core/lib/day-key"
 import type { NotebookInput } from "@/core/store/types"
 
 // Tools del Agente de este módulo (ADR 0027): lógica de dominio, no CRUD sobre el Store.
