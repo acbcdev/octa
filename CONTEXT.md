@@ -26,10 +26,7 @@ Notion sirve para **escribir**, pero no para:
 ## Stack (cerrado)
 
 Vite + React + **Tiptap** (editor WYSIWYG, licencia MIT) + **Supabase** (Postgres + Auth + RLS)
-→ **PWA** en Vercel, empaquetada con **Capacitor** para iOS/Android (ADR 0029). Hosting y DB $0, sin servidores propios. La AI es BYOK: el **Agente** corre
-en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), la app no
-paga tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17). Ver
-`docs/adr/0027-agente-byok-en-el-cliente.md` (reemplaza la parte server-side de ADR 0010).
+→ **PWA** en Vercel, empaquetada con **Capacitor** para iOS/Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Única excepción server-side planificada: el **MCP remoto** en Supabase Edge Function con OAuth 2.1 nativo (ADR 0030).
 
 Terceros que reciben datos: **Sentry**, solo errores (sin Replay, sin PII), y **Cloudflare Web
 Analytics** (vitals, sin cookies, vía snippet JS). Analytics de uso (PostHog o similar) recién con un segundo
@@ -84,6 +81,8 @@ Notas de licencia/tier:
 | **Proveedor** | El servicio de modelos que el usuario configura para el Agente y las Acciones AI: Anthropic, OpenAI, un modelo local, etc., con **su propia** key y el modelo elegido (estilo Zed). La app no trae proveedor propio ni paga tokens. |
 | **Chat** | Un hilo de conversación con el **Agente**. Se guarda solo en este dispositivo (no sigue al usuario como los datos) y conserva los mensajes, no el undo ni la **Propuesta** pendiente. Tiene su propia URL. Cambiar de modelo conserva el hilo actual. |
 | **Skill** | Instrucción con nombre (nombre, descripción, prompt) que el usuario invoca en el composer del **Agente** con `/nombre`. Viene con unos por defecto; el usuario los edita y crea los suyos en los ajustes de AI. No es una **Acción AI** (esa no tiene conversación) ni una nota. |
+| **MCP remoto** | Endpoint HTTP externo (Streamable HTTP) de octa para clientes MCP (Claude Code, Claude Desktop, Cursor, etc.), autenticado con OAuth 2.1 de Supabase + RLS. Reemplaza al script `stdio` local (`scripts/mcp.ts`) y no usa `service_role`. Ver ADR 0030. |
+| **Agent Skill externo** | Archivo `SKILL.md` versionado bajo `skills/` en el repo (separado de `.agents/skills/` que es tooling local gitignored) para guiar a agentes/clientes externos que usan el **MCP remoto** (p. ej. exigir confirmación antes de escribir). No es un **Skill** del chat (tabla `skills`, ADR 0028) ni una **Acción AI**. |
 | **habit_log**                        | Una fila por hábito **por día**, con `amount` (cuánto) y `target` (la meta que regía ese día). Registrar es un **upsert**, no un insert.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **`target` congelado**               | La meta guardada en la fila del log. Es lo que hace que cambiar la meta no reescriba las rachas viejas (ADR 0009).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | **`days` (hábito)**                  | Los días en que se _planea_ hacerlo (`{1,3,5}`). **Recordatorio, no regla**: no entra en ningún cálculo. Un hábito de días fijos se modela como cupo (`count 3/week`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -162,10 +161,13 @@ habit_log(id, user_id, habit_id, day, amount, target)
 
 **Auth:** magic link (default de Supabase, cero código). En **modo local** no hay auth: el Login
 no se ve y `store.auth.getUser()` resuelve con el usuario del navegador. La app nunca ve el
-`Session` de `supabase-js` — el seam devuelve `AuthUser` (`{ email }`), ADR 0011.
+`Session` de `supabase-js` — el seam devuelve `AuthUser` (`{ email }`), ADR 0011. Para clientes
+externos, `/oauth/consent` actúa como puerta de autorización OAuth 2.1 (igual que `/login`, no es
+una cuarta pantalla de uso diario; ADR 0030).
 
-**Ajustes:** un `Drialog` (no una ruta — no reabre "solo 3 pantallas"), con tema y modo de
-almacenamiento. Se abre con `⌘,`, desde ⌘K o desde el menú de cuenta del sidebar.
+**Ajustes:** un `Drialog` (no una ruta — no reabre "solo 3 pantallas"), con tema, modo de
+almacenamiento y (cuando se implemente ADR 0030) revocación de clientes del **MCP remoto**. Se abre
+con `⌘,`, desde ⌘K o desde el menú de cuenta del sidebar.
 
 ## Fuera del MVP (decisión explícita, no olvido)
 
