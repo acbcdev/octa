@@ -61,13 +61,13 @@ test("ArrowDown/ArrowUp mueven el ítem seleccionado con wrap", async () => {
   const { view } = await setup()
   const popup = await openMenu(view, "")
   const n = items(popup).length
-  expect(selected(popup)).toBe("Heading 1")
+  expect(selected(popup)).toBe("Encabezado 1")
   fireEvent.keyDown(view.dom as HTMLElement, { key: "ArrowDown" })
-  await waitFor(() => expect(selected(popup)).toBe("Heading 2"))
+  await waitFor(() => expect(selected(popup)).toBe("Encabezado 2"))
   // Wrap: n-1 flechas más desde el índice 1 → n ≡ 0 (mod n), vuelve al primero. Relativo al
   // largo de la lista: el conteo exacto lo fija el test de abajo.
   for (let i = 0; i < n - 1; i++) fireEvent.keyDown(view.dom as HTMLElement, { key: "ArrowDown" })
-  await waitFor(() => expect(selected(popup)).toBe("Heading 1"))
+  await waitFor(() => expect(selected(popup)).toBe("Encabezado 1"))
   // Wrap hacia arriba: del primero va al último.
   fireEvent.keyDown(view.dom as HTMLElement, { key: "ArrowUp" })
   await waitFor(() => expect(selected(popup)).toBe("Imagen"))
@@ -78,21 +78,21 @@ test("ArrowDown/ArrowUp mueven el ítem seleccionado con wrap", async () => {
 test("wrap inmediato en ambos bordes", async () => {
   const { view } = await setup()
   const popup = await openMenu(view, "")
-  expect(selected(popup)).toBe("Heading 1")
+  expect(selected(popup)).toBe("Encabezado 1")
   fireEvent.keyDown(view.dom as HTMLElement, { key: "ArrowUp" })
   await waitFor(() => expect(selected(popup)).toBe("Imagen"))
   fireEvent.keyDown(view.dom as HTMLElement, { key: "ArrowDown" })
-  await waitFor(() => expect(selected(popup)).toBe("Heading 1"))
+  await waitFor(() => expect(selected(popup)).toBe("Encabezado 1"))
 })
 
 test("hover mueve la selección y Enter inserta el ítem resaltado", async () => {
   const { view, onChange } = await setup()
   const popup = await openMenu(view, "")
   const item = [...popup.querySelectorAll("[cmdk-item]")].find(
-    (el) => el.textContent === "Heading 3",
+    (el) => el.textContent === "Encabezado 3",
   )!
   fireEvent.pointerMove(item)
-  await waitFor(() => expect(selected(popup)).toBe("Heading 3"))
+  await waitFor(() => expect(selected(popup)).toBe("Encabezado 3"))
   fireEvent.keyDown(view.dom as HTMLElement, { key: "Enter" })
   await waitFor(() => {
     const json = onChange.mock.lastCall?.[0] as TiptapDoc | undefined
@@ -124,7 +124,7 @@ test("`/` al inicio de un bloque abre el popup con los ítems", async () => {
   // 16 ítems: Heading 1/2/3 + lista viñetas + numerada + to-do + cita + desplegable + nota +
   // aviso + tip + código + ecuación + divisor + tabla + imagen.
   expect(items(popup)).toHaveLength(16)
-  expect(items(popup)).toContain("Heading 1")
+  expect(items(popup)).toContain("Encabezado 1")
   expect(items(popup)).toContain("Imagen")
 })
 
@@ -147,10 +147,10 @@ test("`/` a mitad de palabra no abre el popup", async () => {
 
 // ── Filtrado ─────────────────────────────────────────────────────────────────
 
-test("escribir filtra los ítems excluyente y case-insensitive (`h1` → Heading 1)", async () => {
+test("escribir filtra los ítems excluyente y case-insensitive (`h1` → Encabezado 1)", async () => {
   const { view } = await setup()
   const popup = await openMenu(view, "h1")
-  expect(items(popup)).toEqual(["Heading 1"])
+  expect(items(popup)).toEqual(["Encabezado 1"])
 })
 
 test("sin match muestra 'Sin resultados'", async () => {

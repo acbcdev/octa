@@ -6,19 +6,12 @@ import { PluginKey } from "@tiptap/pm/state"
 import { useEditorState } from "@tiptap/react"
 import type { Editor } from "@tiptap/react"
 import { NodeRangeSelection } from "@tiptap/extension-node-range"
-import { isBlockDragging } from "@/core/components/blocks"
+import { BLOCK_TYPES, isBlockDragging } from "@/core/components/blocks"
 import {
   CheckIcon,
   ChevronDownIcon,
   CodeIcon,
-  Heading1Icon,
-  Heading2Icon,
-  Heading3Icon,
   HighlighterIcon,
-  ListIcon,
-  ListOrderedIcon,
-  ListTodoIcon,
-  QuoteIcon,
   SigmaIcon,
   TypeIcon,
   XIcon,
@@ -74,60 +67,12 @@ type BlockKind = {
 }
 
 const BLOCKS: BlockKind[] = [
-  {
-    name: "Texto normal",
-    icon: TypeIcon,
-    isActive: (ed) => ed.isActive("paragraph"),
-    apply: (ed) => ed.chain().focus().setParagraph().run(),
-  },
-  {
-    name: "Encabezado 1",
-    icon: Heading1Icon,
-    isActive: (ed) => ed.isActive("heading", { level: 1 }),
-    apply: (ed) => ed.chain().focus().setHeading({ level: 1 }).run(),
-  },
-  {
-    name: "Encabezado 2",
-    icon: Heading2Icon,
-    isActive: (ed) => ed.isActive("heading", { level: 2 }),
-    apply: (ed) => ed.chain().focus().setHeading({ level: 2 }).run(),
-  },
-  {
-    name: "Encabezado 3",
-    icon: Heading3Icon,
-    isActive: (ed) => ed.isActive("heading", { level: 3 }),
-    apply: (ed) => ed.chain().focus().setHeading({ level: 3 }).run(),
-  },
-  {
-    name: "Lista con viñetas",
-    icon: ListIcon,
-    isActive: (ed) => ed.isActive("bulletList"),
-    apply: (ed) => ed.chain().focus().toggleBulletList().run(),
-  },
-  {
-    name: "Lista numerada",
-    icon: ListOrderedIcon,
-    isActive: (ed) => ed.isActive("orderedList"),
-    apply: (ed) => ed.chain().focus().toggleOrderedList().run(),
-  },
-  {
-    name: "To-do",
-    icon: ListTodoIcon,
-    isActive: (ed) => ed.isActive("taskList"),
-    apply: (ed) => ed.chain().focus().toggleTaskList().run(),
-  },
-  {
-    name: "Cita",
-    icon: QuoteIcon,
-    isActive: (ed) => ed.isActive("blockquote"),
-    apply: (ed) => ed.chain().focus().toggleBlockquote().run(),
-  },
-  {
-    name: "Código",
-    icon: CodeIcon,
-    isActive: (ed) => ed.isActive("codeBlock"),
-    apply: (ed) => ed.chain().focus().toggleCodeBlock().run(),
-  },
+  ...BLOCK_TYPES.map((b) => ({
+    name: b.label,
+    icon: b.icon,
+    isActive: b.isActive,
+    apply: (ed: Editor) => b.apply(ed),
+  })),
   // Inline, no bloque: el bubble opera sobre la selección y blockMath no puede ser el primer
   // hijo de un listItem. Quita los $ de texto pegado crudo ("$A \cup A$").
   {

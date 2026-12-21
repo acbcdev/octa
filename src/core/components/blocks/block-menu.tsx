@@ -1,16 +1,8 @@
 import type { ReactNode } from "react"
-import type { Node } from "@tiptap/pm/model"
 import type { Editor } from "@tiptap/react"
 import {
   ClipboardIcon,
-  CodeIcon,
   CopyIcon,
-  Heading1Icon,
-  Heading2Icon,
-  Heading3Icon,
-  ListIcon,
-  ListTodoIcon,
-  QuoteIcon,
   SigmaIcon,
   SettingsIcon,
   SparklesIcon,
@@ -34,64 +26,25 @@ import type { Picked } from "@/core/agent/attachments"
 import { parseAgentSettings, PROVIDER_KEY, resolveSkillModel } from "@/core/agent/provider"
 import { editEmptyMath } from "@/core/components/ecuacion"
 import { isLive, topmostBlocks, type BlockTarget } from "@/core/components/blocks/block-tree"
+import { BLOCK_TYPES, blockLabel } from "@/core/components/blocks/block-types"
 import { copyBlocks, duplicateBlocks, removeBlocks } from "@/core/components/blocks/block-ops"
+
+export { blockLabel }
 
 const itemIcon = "size-4 text-fg-secondary"
 
 export const CONVERTS: Array<{
   label: string
   icon: ReactNode
-  can: (editor: Editor) => boolean
+  can: (editor: Editor, t?: BlockTarget) => boolean
   apply: (editor: Editor, t: BlockTarget) => unknown
 }> = [
-  {
-    label: "Párrafo",
-    icon: <TypeIcon />,
-    can: (e) => e.can().setParagraph(),
-    apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().setParagraph().run(),
-  },
-  {
-    label: "Heading 1",
-    icon: <Heading1Icon />,
-    can: (e) => e.can().setHeading({ level: 1 }),
-    apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().setHeading({ level: 1 }).run(),
-  },
-  {
-    label: "Heading 2",
-    icon: <Heading2Icon />,
-    can: (e) => e.can().setHeading({ level: 2 }),
-    apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().setHeading({ level: 2 }).run(),
-  },
-  {
-    label: "Heading 3",
-    icon: <Heading3Icon />,
-    can: (e) => e.can().setHeading({ level: 3 }),
-    apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().setHeading({ level: 3 }).run(),
-  },
-  {
-    label: "Lista",
-    icon: <ListIcon />,
-    can: (e) => e.can().toggleBulletList(),
-    apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().toggleBulletList().run(),
-  },
-  {
-    label: "To-do",
-    icon: <ListTodoIcon />,
-    can: (e) => e.can().toggleTaskList(),
-    apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().toggleTaskList().run(),
-  },
-  {
-    label: "Cita",
-    icon: <QuoteIcon />,
-    can: (e) => e.can().toggleBlockquote(),
-    apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().toggleBlockquote().run(),
-  },
-  {
-    label: "Código",
-    icon: <CodeIcon />,
-    can: (e) => e.can().toggleCodeBlock(),
-    apply: (e, t) => e.chain().setTextSelection(rangeOf(t)).focus().toggleCodeBlock().run(),
-  },
+  ...BLOCK_TYPES.map((b) => ({
+    label: b.label,
+    icon: <b.icon />,
+    can: (e: Editor, t?: BlockTarget) => b.can(e, t),
+    apply: (e: Editor, t: BlockTarget) => b.apply(e, t),
+  })),
   {
     label: "Ecuación",
     icon: <SigmaIcon />,
@@ -121,31 +74,6 @@ export const CONVERTS: Array<{
     },
   },
 ]
-
-const rangeOf = (t: BlockTarget) => ({
-  from: t.pos + 1,
-  to: t.pos + t.node.nodeSize - 1,
-})
-
-const BLOCK_LABELS: Record<string, string> = {
-  paragraph: "Párrafo",
-  bulletList: "Lista",
-  orderedList: "Lista numerada",
-  taskList: "To-do",
-  blockquote: "Cita",
-  codeBlock: "Código",
-  horizontalRule: "Divisor",
-  table: "Tabla",
-  image: "Imagen",
-  [NODE.blockMath]: "Ecuación en bloque",
-  [NODE.callout]: "Callout",
-  [NODE.details]: "Desplegable",
-}
-const labelOf = (n: Node) =>
-  n.type.name === "heading" ? `Heading ${n.attrs.level}` : BLOCK_LABELS[n.type.name]
-
-export const blockLabel = (doc: Node, t: BlockTarget) =>
-  labelOf(t.node) ?? labelOf(doc.resolve(t.pos).parent)
 
 const preview = (md: string) => {
   const t = md.replace(/\s+/g, " ")
@@ -180,7 +108,7 @@ export function blockMenu(
           {CONVERTS.map((c) => (
             <DropdownMenuItem
               key={c.label}
-              disabled={!c.can(editor)}
+              disabled={!c.can(editor, t)}
               onSelect={() => {
                 if (stale()) return
                 c.apply(editor, t)
