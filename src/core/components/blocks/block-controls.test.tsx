@@ -595,6 +595,25 @@ describe("menú del ⋮⋮", () => {
       expect(texts(view)).toEqual(["Uno", "Dos", "Tres", "Cuatro"])
     })
 
+    // Issue 05 (architecture-review-3): preview y Aceptar deciden por separado dónde va el
+    // resultado (barra React vía diffBlocks vs applyAiEdit). Este test los enfrenta: lo que el
+    // preview muestra sin lo tachado tiene que ser exactamente lo que queda al aceptar.
+    test("N bloques NO contiguos: el preview muestra el mismo orden que deja Aceptar", async () => {
+      mock.reply = "Uno X\n\nCuatro X"
+      const { view } = await setup(five())
+      await selectBlocks(view, ["Uno", "Cuatro"])
+      await openSel()
+      fireEvent.click(await screen.findByRole("menuitem", { name: /Habilidades/ }))
+      fireEvent.click(await screen.findByRole("menuitem", { name: /Mejora la redacción/ }))
+      await screen.findByRole("button", { name: /Aceptar/ })
+      const shown = [...view.dom.querySelectorAll(":scope > p:not(.ai-edit-old)")].map(
+        (el) => el.textContent,
+      )
+      await accept()
+      await waitFor(() => expect(texts(view)).not.toEqual(["Uno", "Dos", "Tres", "Cuatro"]))
+      expect(shown).toEqual(texts(view))
+    })
+
     test("selección mixta: el bloque de código también viaja como markdown y su cerco se respeta", async () => {
       mock.reply = "Uno X\n\n```\ny\n```"
       const { view } = await setup({

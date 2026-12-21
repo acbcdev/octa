@@ -86,7 +86,9 @@ describe("diffBlocks", () => {
     ])
   })
 
-  test("en spans no contiguos solo difea los bloques seleccionados y omite los del medio", () => {
+  // Como applyAiEdit: el resultado va entero al primer tramo; los posteriores se borran
+  // (aunque el texto coincida, Aceptar lo MUEVE — el preview no puede pintarlo como igual).
+  test("en spans no contiguos difea contra el primer tramo y borra los posteriores", () => {
     const state = stateFromMd("Uno\n\nDos\n\nTres\n\nCuatro")
     const [p0, , , p3] = topBlockPositions(state)
     const spans = blockSpans(state.doc, [p0, p3])!
@@ -97,7 +99,8 @@ describe("diffBlocks", () => {
     expect(ops.map((o) => [o.t, o.node.textContent])).toEqual([
       ["del", "Uno"],
       ["ins", "Uno X"],
-      ["eq", "Cuatro"],
+      ["ins", "Cuatro"],
+      ["del", "Cuatro"],
     ])
   })
 })

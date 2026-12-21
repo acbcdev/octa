@@ -87,24 +87,12 @@ export function prepareAiEditTarget(
 
 // Diff por bloque para el preview: bloques seleccionados vs. bloques del resultado, LCS por `eq`.
 // Las listas se comparan ítem a ítem (las del rango se recorren por dentro, las devueltas se parten).
+// Misma colocación que `applyAiEdit`: el resultado entero reemplaza el PRIMER tramo y los
+// posteriores solo se borran. Diffear contra todos los tramos pintaba los insertos tras el
+// último (preview ≠ Aceptar en selecciones no contiguas). Lo guarda el test "el preview muestra
+// el mismo orden que deja Aceptar" en block-controls.test.tsx.
 export function diffBlocks(doc: Node, spans: Span[], parsed: Fragment): BlockOp[] {
-  const a: Array<{ node: Node; pos: number }> = []
-  for (const { from, to } of spans) {
-    for (let pos = from; pos < to;) {
-      const $p = doc.resolve(pos)
-      // Fin de un contenedor (lista, o la lista de un ítem seleccionado): seguir tras él.
-      if ($p.depth && pos === $p.end()) {
-        pos = $p.after()
-        continue
-      }
-      const node = doc.nodeAt(pos)!
-      if (isList(node) && pos + node.nodeSize <= to) pos += 1
-      else {
-        a.push({ node, pos })
-        pos += node.nodeSize
-      }
-    }
-  }
+  const [a, ...rest] = spans.map((s) => blocksIn(doc, s))
   const b: Array<{ node: Node; list?: Node }> = []
   parsed.forEach((n) =>
     isList(n) ? n.forEach((it) => b.push({ node: it, list: n })) : b.push({ node: n }),
@@ -124,7 +112,28 @@ export function diffBlocks(doc: Node, spans: Span[], parsed: Fragment): BlockOp[
       ops.push({ t: "del", ...a[i++] }) // el viejo primero: queda arriba de su reemplazo
     else ops.push({ t: "ins", ...b[j++] })
   }
+  for (const x of rest.flat()) ops.push({ t: "del", ...x })
   return ops
+}
+
+// Bloques de un tramo; las listas se recorren por dentro (ítem a ítem).
+function blocksIn(doc: Node, { from, to }: Span): Array<{ node: Node; pos: number }> {
+  const out: Array<{ node: Node; pos: number }> = []
+  for (let pos = from; pos < to;) {
+    const $p = doc.resolve(pos)
+    // Fin de un contenedor (lista, o la lista de un ítem seleccionado): seguir tras él.
+    if ($p.depth && pos === $p.end()) {
+      pos = $p.after()
+      continue
+    }
+    const node = doc.nodeAt(pos)!
+    if (isList(node) && pos + node.nodeSize <= to) pos += 1
+    else {
+      out.push({ node, pos })
+      pos += node.nodeSize
+    }
+  }
+  return out
 }
 
 // Construye la transacción que aplica el resultado sobre el doc vivo, validando antes que el
