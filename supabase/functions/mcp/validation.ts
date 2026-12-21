@@ -13,11 +13,72 @@ type JsonObjectSchema = {
 const DOMAIN_TOOLS: AgentTool[] = [...notebooksTools, ...notesTools, ...habitsTools]
 const ENTITIES = ["notebook", "note", "habit"] as const
 
-// Strings that must be non-empty after trim whenever provided.
-// `query` in `find_notes` is intentionally NOT in this set: ticket 01 and `notes.tools.ts`
-// define omitted or empty/whitespace `query` as list mode; non-string `query` is still rejected.
-const NON_EMPTY_STRINGS = new Set(["title", "name", "id", "notebook_id", "habit_id"])
+type FieldValidator = (key: string, value: unknown) => void
+
 const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+const assertNonEmptyString: FieldValidator = (key, value) => {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new Error(`${key} inválido: se esperaba string no vacío`)
+  }
+}
+
+const assertNonNegativeNumber: FieldValidator = (key, value) => {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new Error(`${key} inválido: se esperaba número finito >= 0`)
+  }
+}
+
+// `query` in `find_notes` is intentionally NOT listed here: ticket 01 and `notes.tools.ts`
+// define omitted or empty/whitespace `query` as list mode; non-string `query` is still rejected
+// by TYPE_VALIDATORS.string.
+const FIELD_VALIDATORS: Record<string, FieldValidator> = {
+  day: (_key, value) => {
+    if (typeof value !== "string" || !isRealIsoDay(value)) {
+      throw new Error(`day inválido: se esperaba YYYY-MM-DD con fecha calendario real`)
+    }
+  },
+  amount: assertNonNegativeNumber,
+  target: assertNonNegativeNumber,
+  limit: (_key, value) => {
+    if (
+      typeof value !== "number" ||
+      !Number.isFinite(value) ||
+      !Number.isInteger(value) ||
+      value < 1
+    ) {
+      throw new Error(`limit inválido: se esperaba entero finito >= 1`)
+    }
+  },
+  offset: (_key, value) => {
+    if (
+      typeof value !== "number" ||
+      !Number.isFinite(value) ||
+      !Number.isInteger(value) ||
+      value < 0
+    ) {
+      throw new Error(`offset inválido: se esperaba entero finito >= 0`)
+    }
+  },
+  title: assertNonEmptyString,
+  name: assertNonEmptyString,
+  id: assertNonEmptyString,
+  notebook_id: assertNonEmptyString,
+  habit_id: assertNonEmptyString,
+}
+
+const TYPE_VALIDATORS: Record<string, FieldValidator> = {
+  string: (key, value) => {
+    if (typeof value !== "string") {
+      throw new Error(`${key} inválido: se esperaba string`)
+    }
+  },
+  number: (key, value) => {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new Error(`${key} inválido: se esperaba número finito`)
+    }
+  },
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -65,48 +126,12 @@ function validateField(key: string, value: unknown, prop: JsonProp | undefined):
     return
   }
 
-  if (key === "day") {
-    if (typeof value !== "string" || !isRealIsoDay(value)) {
-      throw new Error(`day inválido: se esperaba YYYY-MM-DD con fecha calendario real`)
-    }
-    return
-  }
-
-  if (key === "amount" || key === "target") {
-    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-      throw new Error(`${key} inválido: se esperaba número finito >= 0`)
-    }
-    return
-  }
-
-  if (key === "limit") {
-    if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value) || value < 1) {
-      throw new Error(`limit inválido: se esperaba entero finito >= 1`)
-    }
-    return
-  }
-
-  if (key === "offset") {
-    if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
-      throw new Error(`offset inválido: se esperaba entero finito >= 0`)
-    }
-    return
-  }
-
-  if (NON_EMPTY_STRINGS.has(key)) {
-    if (typeof value !== "string" || value.trim().length === 0) {
-      throw new Error(`${key} inválido: se esperaba string no vacío`)
-    }
-    return
-  }
-
-  if (prop?.type === "string" && typeof value !== "string") {
-    throw new Error(`${key} inválido: se esperaba string`)
-  }
-
-  if (prop?.type === "number" && (typeof value !== "number" || !Number.isFinite(value))) {
-    throw new Error(`${key} inválido: se esperaba número finito`)
-  }
+  const validator = Object.hasOwn(FIELD_VALIDATORS, key)
+    ? FIELD_VALIDATORS[key]
+    : prop?.type && Object.hasOwn(TYPE_VALIDATORS, prop.type)
+      ? TYPE_VALIDATORS[prop.type]
+      : undefined
+  validator?.(key, value)
 }
 
 export function validateToolArgs(toolName: string, rawArgs: unknown): Record<string, unknown> {

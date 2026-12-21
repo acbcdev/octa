@@ -1,3 +1,4 @@
+// Direct @supabase/supabase-js import: Deno Edge Function outside src/ (explicit exception to ADR 0011).
 import { createClient } from "@supabase/supabase-js"
 import type { AgentView, Op } from "@/core/agent/tool"
 import type { Database } from "@/core/types/database"

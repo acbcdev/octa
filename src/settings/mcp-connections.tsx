@@ -6,6 +6,7 @@ import { Button } from "@/core/ui/button"
 import { useKey } from "@/core/lib/hooks/use-key"
 import { store } from "@/core/store"
 import type { OAuthGrant } from "@/core/store/types"
+import { formatOrigin, ScopePills } from "@/oauth/shared"
 import { Block, Group, Page } from "@/settings/ui"
 
 export const OAUTH_GRANTS_KEY = ["oauth-grants"]
@@ -15,16 +16,6 @@ const GRANTED_AT = new Intl.DateTimeFormat("es", {
   month: "short",
   year: "numeric",
 })
-
-function formatOrigin(uri: string): string | null {
-  const trimmed = uri.trim()
-  if (!trimmed) return null
-  try {
-    return new URL(trimmed).origin
-  } catch {
-    return trimmed
-  }
-}
 
 function formatDate(iso: string): string {
   const d = new Date(iso)
@@ -94,18 +85,7 @@ function GrantsList({ grants }: { grants: OAuthGrant[] }) {
               <p className="mt-1 text-xs text-muted-foreground">
                 Autorizado el <span className="mono-dim">{formatDate(grant.grantedAt)}</span>
               </p>
-              {grant.scopes.length > 0 && (
-                <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Scopes otorgados">
-                  {grant.scopes.map((scope) => (
-                    <li
-                      key={scope}
-                      className="rounded-pill bg-secondary px-2.5 py-0.5 font-mono text-xs text-secondary-foreground"
-                    >
-                      {scope}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ScopePills scopes={grant.scopes} label="Scopes otorgados" className="mt-2" />
             </div>
             {confirming ? (
               <span className="flex shrink-0 gap-2">

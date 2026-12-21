@@ -4,6 +4,7 @@ import { CircleAlert, HardDrive, LoaderCircle, ShieldCheck } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { store } from "@/core/store"
 import type { OAuthAuthorizationRequest } from "@/core/store/types"
+import { formatOrigin, ScopePills } from "@/oauth/shared"
 
 type State =
   | { kind: "local" }
@@ -15,12 +16,16 @@ type State =
 
 type Action = "approve" | "deny" | null
 
-function parseOrigin(uri: string): string | null {
-  try {
-    return new URL(uri).origin
-  } catch {
-    return null
-  }
+const ERROR_ALERTS: Record<"missing" | "error", { title: string; description: string }> = {
+  missing: {
+    title: "Falta el identificador de autorización",
+    description: "Este enlace está incompleto. Volvé a iniciar la conexión desde tu cliente MCP.",
+  },
+  error: {
+    title: "No pudimos cargar la solicitud",
+    description:
+      "El enlace puede haber expirado o ser inválido. Volvé a iniciar la conexión desde tu cliente MCP.",
+  },
 }
 
 function defaultRedirect(url: string) {
@@ -91,7 +96,7 @@ export function OAuthConsent({ redirect = defaultRedirect }: { redirect?: (url: 
 
   return (
     <div className="fade-in flex min-h-dvh flex-col items-center justify-center bg-background p-6 sm:p-10">
-      <div className="w-full max-w-md rounded-2xl bg-hero p-6 shadow-hero sm:p-8">
+      <div className="w-full max-w-md rounded-xl bg-hero p-6 shadow-hero sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <img src="/favicon.svg" alt="" className="size-8" />
           <span className="text-base font-semibold tracking-tight">Octa</span>
@@ -131,39 +136,8 @@ export function OAuthConsent({ redirect = defaultRedirect }: { redirect?: (url: 
           </div>
         )}
 
-        {state.kind === "missing" && (
-          <div className="flex flex-col gap-5">
-            <div role="alert" className="flex gap-3 rounded-xl bg-destructive/10 px-4 py-3.5">
-              <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-              <div className="text-sm">
-                <p className="font-medium">Falta el identificador de autorización</p>
-                <p className="mt-1 text-muted-foreground">
-                  Este enlace está incompleto. Volvé a iniciar la conexión desde tu cliente MCP.
-                </p>
-              </div>
-            </div>
-            <Button asChild variant="outline" size="lg" className="w-full">
-              <Link to="/">Volver a Octa</Link>
-            </Button>
-          </div>
-        )}
-
-        {state.kind === "error" && (
-          <div className="flex flex-col gap-5">
-            <div role="alert" className="flex gap-3 rounded-xl bg-destructive/10 px-4 py-3.5">
-              <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-              <div className="text-sm">
-                <p className="font-medium">No pudimos cargar la solicitud</p>
-                <p className="mt-1 text-muted-foreground">
-                  El enlace puede haber expirado o ser inválido. Volvé a iniciar la conexión desde
-                  tu cliente MCP.
-                </p>
-              </div>
-            </div>
-            <Button asChild variant="outline" size="lg" className="w-full">
-              <Link to="/">Volver a Octa</Link>
-            </Button>
-          </div>
+        {(state.kind === "missing" || state.kind === "error") && (
+          <ConsentAlert {...ERROR_ALERTS[state.kind]} />
         )}
 
         {state.kind === "ready" && (
@@ -176,6 +150,23 @@ export function OAuthConsent({ redirect = defaultRedirect }: { redirect?: (url: 
           />
         )}
       </div>
+    </div>
+  )
+}
+
+function ConsentAlert({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <div role="alert" className="flex gap-3 rounded-xl border border-border bg-card px-4 py-3.5">
+        <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
+        <div className="text-sm">
+          <p className="font-medium text-destructive">{title}</p>
+          <p className="mt-1 text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      <Button asChild variant="outline" size="lg" className="w-full">
+        <Link to="/">Volver a Octa</Link>
+      </Button>
     </div>
   )
 }
@@ -193,7 +184,7 @@ function ConsentBody({
   onApprove: () => void
   onDeny: () => void
 }) {
-  const origin = parseOrigin(request.redirectUri)
+  const origin = formatOrigin(request.redirectUri)
 
   return (
     <div className="flex flex-col gap-5">
@@ -213,7 +204,7 @@ function ConsentBody({
 
       <div className="rounded-xl bg-muted/60 p-4">
         <p className="eyebrow text-muted-foreground">Redirige a</p>
-        {origin ? (
+        {origin && origin !== request.redirectUri ? (
           <>
             <p className="mt-1 font-mono text-sm font-medium break-all text-foreground">{origin}</p>
             <p className="mt-0.5 font-mono text-xs break-all text-muted-foreground">
@@ -227,27 +218,16 @@ function ConsentBody({
 
       <div className="flex flex-col gap-2">
         <p className="eyebrow text-muted-foreground">Alcance</p>
-        {request.scopes.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Scopes solicitados">
-            {request.scopes.map((scope) => (
-              <li
-                key={scope}
-                className="rounded-pill bg-secondary px-2.5 py-0.5 font-mono text-xs text-secondary-foreground"
-              >
-                {scope}
-              </li>
-            ))}
-          </ul>
-        )}
+        <ScopePills scopes={request.scopes} label="Scopes solicitados" />
         <p className="text-sm text-muted-foreground">
           El acceso opera sobre tus notas, notebooks y hábitos bajo tu cuenta (protegido por RLS).
         </p>
       </div>
 
       {actionError && (
-        <div role="alert" className="flex gap-3 rounded-xl bg-destructive/10 px-4 py-3">
+        <div role="alert" className="flex gap-3 rounded-xl border border-border bg-card px-4 py-3">
           <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
-          <p className="text-sm text-foreground">
+          <p className="text-sm text-destructive">
             No pudimos completar la acción. Intentá de nuevo.
           </p>
         </div>

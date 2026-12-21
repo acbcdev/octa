@@ -1,16 +1,20 @@
 import { beforeEach, expect, test, vi } from "vitest"
 import { supabaseStore } from "@/core/store/supabase-store"
 
-const oauth = {
-  getAuthorizationDetails: vi.fn(),
-  approveAuthorization: vi.fn(),
-  denyAuthorization: vi.fn(),
-  listGrants: vi.fn(),
-  revokeGrant: vi.fn(),
+const auth = {
+  signInWithOtp: vi.fn(),
+  oauth: {
+    getAuthorizationDetails: vi.fn(),
+    approveAuthorization: vi.fn(),
+    denyAuthorization: vi.fn(),
+    listGrants: vi.fn(),
+    revokeGrant: vi.fn(),
+  },
 }
+const oauth = auth.oauth
 
 vi.mock("@/core/lib/supabase", () => ({
-  getSupabase: () => ({ auth: { oauth } }),
+  getSupabase: () => ({ auth }),
 }))
 
 const store = supabaseStore()
@@ -131,4 +135,42 @@ test("propaga errores de supabase.auth.oauth", async () => {
   await expect(store.oauth.denyAuthorization("x")).rejects.toThrow("expired")
   await expect(store.oauth.listGrants()).rejects.toThrow("expired")
   await expect(store.oauth.revokeGrant("x")).rejects.toThrow("expired")
+})
+
+test("signIn usa window.location.origin por defecto y con next='/'", async () => {
+  auth.signInWithOtp.mockResolvedValue({ data: {}, error: null })
+
+  await store.auth.signIn("ana@example.com")
+  expect(auth.signInWithOtp).toHaveBeenLastCalledWith({
+    email: "ana@example.com",
+    options: { emailRedirectTo: window.location.origin },
+  })
+
+  await store.auth.signIn("ana@example.com", "/")
+  expect(auth.signInWithOtp).toHaveBeenLastCalledWith({
+    email: "ana@example.com",
+    options: { emailRedirectTo: window.location.origin },
+  })
+})
+
+test("signIn preserva next válido (authorization_id) en emailRedirectTo", async () => {
+  auth.signInWithOtp.mockResolvedValue({ data: {}, error: null })
+
+  await store.auth.signIn("ana@example.com", "/oauth/consent?authorization_id=abc")
+  expect(auth.signInWithOtp).toHaveBeenCalledWith({
+    email: "ana@example.com",
+    options: { emailRedirectTo: `${window.location.origin}/oauth/consent?authorization_id=abc` },
+  })
+})
+
+test("signIn rechaza next cross-origin o protocol-relative y cae a origin", async () => {
+  auth.signInWithOtp.mockResolvedValue({ data: {}, error: null })
+
+  for (const bad of ["https://evil.example/phish", "//evil.example/phish", "/login?next=/foo"]) {
+    await store.auth.signIn("ana@example.com", bad)
+    expect(auth.signInWithOtp).toHaveBeenLastCalledWith({
+      email: "ana@example.com",
+      options: { emailRedirectTo: window.location.origin },
+    })
+  }
 })

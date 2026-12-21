@@ -1,4 +1,5 @@
 import { getSupabase } from "@/core/lib/supabase"
+import { returnTo } from "@/login/return-to"
 import type { Note } from "@/core/types/database"
 import type {
   OAuthClient,
@@ -45,12 +46,17 @@ export function supabaseStore(): Store {
         )
         return () => data.subscription.unsubscribe()
       },
-      async signIn(email) {
-        // emailRedirectTo al origin actual: el magic link vuelve a donde la app corre
-        // (localhost en dev, dominio en prod) sin hardcodear URLs.
+      async signIn(email, next) {
+        // emailRedirectTo al origin actual (o al `next` validado por returnTo): el magic link
+        // vuelve a donde la app corre y preserva el deep link (p. ej. /oauth/consent?authorization_id=…).
+        const target = next ? returnTo(`?next=${encodeURIComponent(next)}`) : "/"
+        const path =
+          typeof target === "string" ? target : `${target.pathname}${target.search}${target.hash}`
+        const emailRedirectTo =
+          path === "/" ? window.location.origin : `${window.location.origin}${path}`
         const { error } = await getSupabase().auth.signInWithOtp({
           email,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo },
         })
         if (error) throw error
       },

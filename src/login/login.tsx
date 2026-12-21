@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useLocation } from "react-router-dom"
 import { Check, CircleAlert, HardDrive, LoaderCircle } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/core/ui/field"
@@ -19,6 +20,7 @@ const FALLBACK = {
 }
 
 export function Login() {
+  const { search } = useLocation()
   const [email, setEmail] = useState("")
   const [sent, setSent] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -30,7 +32,8 @@ export function Login() {
     setError(null)
     setLoading(true)
     try {
-      await store.auth.signIn(email)
+      const next = new URLSearchParams(search).get("next") ?? undefined
+      await store.auth.signIn(email, next)
       setSent(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : "")
