@@ -1,95 +1,341 @@
+import { createElement } from "react"
+import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import { dayKey } from "@/core/lib/day"
+import { setStored } from "@/core/lib/hooks/use-stored"
 import {
-  elapsedSeconds,
-  pausedValue,
-  readTimer,
-  shownSeconds,
-  timerDeadline,
-  TIMER_KEY,
+  formatClock,
+  HabitTimerHost,
+  TimerEffectsContext,
+  useHabitTimer,
   webTimerEffects,
-  type Timer,
+  type TimerEffects,
 } from "@/habits/habit-timer"
-import { habit } from "@/test/harness"
+import { habit, habitLogRow, renderApp } from "@/test/harness"
+import type { Snapshot } from "@/core/store/types"
+import type { Habit } from "@/core/types/database"
 
 const { success } = vi.hoisted(() => ({ success: vi.fn() }))
 vi.mock("sonner", () => ({ toast: { success } }))
 
-const NOW = 1_800_000_000_000
-const SECONDS = (n: number) => n * 1000
-
-const timer = (over: Partial<Timer> = {}): Timer => ({
-  habitId: "h1",
-  startedAt: NOW,
-  startedDay: dayKey(new Date(NOW)),
-  ...over,
+vi.mock("@/core/store", async () => {
+  const { localStore } = await import("@/core/store/local-store")
+  return { store: localStore() }
 })
 
+const TIMER_KEY = "bita-timer:v1"
+const NOW = 1_800_000_000_000
+const TODAY = dayKey(new Date(NOW))
+const SEC = 1000
+
+function timeHabit(over: Partial<Habit> = {}): Habit {
+  return habit({
+    id: "h1",
+    name: "Leer",
+    kind: "good",
+    metric: "time",
+    target: 25 * 60,
+    period: "day",
+    created_at: "2026-08-01T12:00:00Z",
+    ...over,
+  })
+}
+
+function fakeEffects() {
+  return {
+    onStart: vi.fn<TimerEffects["onStart"]>(),
+    onCancel: vi.fn<TimerEffects["onCancel"]>(),
+    onFinish: vi.fn<TimerEffects["onFinish"]>(),
+  }
+}
+
+function TimerProbe({ habits }: { habits: Habit[] }) {
+  const { runningId, shown, clock, toggle } = useHabitTimer()
+  return createElement(
+    "div",
+    null,
+    createElement("span", { "data-testid": "running" }, runningId ?? "none"),
+    createElement("span", { "data-testid": "shown" }, String(shown)),
+    createElement("span", { "data-testid": "clock" }, clock ?? "idle"),
+    ...habits.map((h) =>
+      createElement("button", { key: h.id, onClick: () => toggle(h) }, `toggle-${h.id}`),
+    ),
+  )
+}
+
+async function mountSeam(
+  seed: Partial<Snapshot>,
+  effects = fakeEffects(),
+  extraHosts: TimerEffects[] = [],
+) {
+  const habits = seed.habits ?? []
+  const res = renderApp(
+    createElement(
+      TimerEffectsContext.Provider,
+      { value: effects },
+      createElement(HabitTimerHost),
+      ...extraHosts.map((fx, i) =>
+        createElement(
+          TimerEffectsContext.Provider,
+          { key: i, value: fx },
+          createElement(HabitTimerHost),
+        ),
+      ),
+      createElement(TimerProbe, { habits }),
+    ),
+    seed,
+  )
+  await waitFor(() => expect(res.qc.getQueryData(["snapshot"])).toBeDefined())
+  return { ...res, effects }
+}
+
+let nowSpy: ReturnType<typeof vi.spyOn>
+
 beforeEach(() => {
-  vi.spyOn(Date, "now").mockReturnValue(NOW)
+  nowSpy = vi.spyOn(Date, "now").mockReturnValue(NOW)
   localStorage.clear()
   success.mockClear()
 })
 
 afterEach(() => vi.restoreAllMocks())
 
-test("pausar a los 90s sobre un acumulado de 10 min escribe 690s", () => {
-  // 10 min = 600s + 90s = 690s exactos, sin round (0011).
-  expect(pausedValue(600, timer(), NOW + SECONDS(90))).toBe(690)
+// ── Arranque, avance y pausa ────────────────────────────────────────────────
+
+test("reanudar parte del acumulado de la DB, avanza en cada tick y calcula deadline exacto", async () => {
+  const h = timeHabit({ id: "h1", target: 25 * 60 })
+  const { effects } = await mountSeam({
+    habits: [h],
+    habitLog: [habitLogRow({ habit_id: "h1", day: TODAY, amount: 12 * 60, target: 25 * 60 })],
+  })
+
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] })
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+
+    expect(screen.getByTestId("running")).toHaveTextContent("h1")
+    expect(screen.getByTestId("shown")).toHaveTextContent("720")
+    expect(screen.getByTestId("clock")).toHaveTextContent("12:00")
+    // 12 min hechos de 25 min -> faltan 13 min (780s) exactos desde NOW.
+    expect(effects.onStart).toHaveBeenCalledWith(h, NOW + 13 * 60 * SEC)
+
+    nowSpy.mockReturnValue(NOW + 60 * SEC)
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(screen.getByTestId("shown")).toHaveTextContent("780")
+    expect(screen.getByTestId("clock")).toHaveTextContent("13:00")
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
-test("pausar antes de 1s no escribe nada", () => {
-  // <1s no hay nada que sumar, así que no hay upsert.
-  expect(pausedValue(600, timer(), NOW + 500)).toBe(null)
+test("pausar a los 90s sobre un acumulado de 10 min escribe 690s exactos y dispara un solo onCancel", async () => {
+  const h = timeHabit({ id: "h1", target: 25 * 60 })
+  const { store, effects } = await mountSeam({
+    habits: [h],
+    habitLog: [habitLogRow({ habit_id: "h1", day: TODAY, amount: 600, target: 25 * 60 })],
+  })
+
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+
+  nowSpy.mockReturnValue(NOW + 90 * SEC)
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+
+  await waitFor(async () => {
+    expect((await store.snapshot()).habitLog).toEqual([
+      { habit_id: "h1", day: TODAY, amount: 690, target: 25 * 60 },
+    ])
+  })
+  expect(effects.onCancel).toHaveBeenCalledTimes(1)
+  expect(screen.getByTestId("running")).toHaveTextContent("none")
 })
 
-test("reanudar parte del acumulado de la DB, no de cero", () => {
-  const t = timer()
-  // El acumulado viene en segundos (720s = 12 min).
-  expect(shownSeconds(720, t, NOW)).toBe(720)
-  expect(shownSeconds(720, t, NOW + SECONDS(60))).toBe(780)
+test("pausar antes de 1s no escribe nada en habit_log pero cancela una sola vez", async () => {
+  const h = timeHabit({ id: "h1", target: 25 * 60 })
+  const { store, effects } = await mountSeam({
+    habits: [h],
+    habitLog: [habitLogRow({ habit_id: "h1", day: TODAY, amount: 600, target: 25 * 60 })],
+  })
+
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+
+  nowSpy.mockReturnValue(NOW + 500)
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+
+  expect(effects.onCancel).toHaveBeenCalledTimes(1)
+  expect((await store.snapshot()).habitLog).toEqual([
+    { habit_id: "h1", day: TODAY, amount: 600, target: 25 * 60 },
+  ])
 })
 
-test("un startedAt viejo en localStorage sobrevive al reload", () => {
-  localStorage.setItem(TIMER_KEY, JSON.stringify({ habitId: "h1", startedAt: NOW - SECONDS(300) }))
+test("arrancar good ya cumplido o bad pasa deadline=null a onStart", async () => {
+  const doneGood = timeHabit({ id: "h1", kind: "good", target: 25 * 60 })
+  const bad = timeHabit({ id: "h2", name: "Redes", kind: "bad", target: 25 * 60 })
+  const { effects } = await mountSeam({
+    habits: [doneGood, bad],
+    habitLog: [habitLogRow({ habit_id: "h1", day: TODAY, amount: 25 * 60, target: 25 * 60 })],
+  })
 
-  const t = readTimer()!
-  expect(t.habitId).toBe("h1")
-  expect(elapsedSeconds(t, NOW)).toBe(300)
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+  expect(effects.onStart).toHaveBeenLastCalledWith(doneGood, null)
+
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h2" }))
+  expect(effects.onCancel).toHaveBeenCalledTimes(1)
+  expect(effects.onStart).toHaveBeenLastCalledWith(bad, null)
 })
 
-test("ignora la clave legacy bita-timer", () => {
-  localStorage.setItem("bita-timer", JSON.stringify({ habitId: "h1", startedAt: NOW }))
-  expect(readTimer()).toBe(null)
+// ── Cambio de hábito y auto-finish ──────────────────────────────────────────
+
+test("cambiar de hábito guarda el anterior, cancela una vez y arranca el nuevo", async () => {
+  const h1 = timeHabit({ id: "h1", name: "Leer", target: 60 * 60 })
+  const h2 = timeHabit({ id: "h2", name: "Meditar", target: 15 * 60 })
+  const { store, effects } = await mountSeam({ habits: [h1, h2], habitLog: [] })
+
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+
+  nowSpy.mockReturnValue(NOW + 120 * SEC)
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h2" }))
+
+  await waitFor(async () => {
+    expect((await store.snapshot()).habitLog).toEqual([
+      { habit_id: "h1", day: TODAY, amount: 120, target: 60 * 60 },
+    ])
+  })
+  expect(effects.onCancel).toHaveBeenCalledTimes(1)
+  expect(effects.onStart).toHaveBeenLastCalledWith(h2, NOW + 120 * SEC + 15 * 60 * SEC)
+  expect(screen.getByTestId("running")).toHaveTextContent("h2")
 })
 
-test("localStorage con basura no rompe: no hay cronómetro corriendo", () => {
-  localStorage.setItem(TIMER_KEY, "{no-json")
-  expect(readTimer()).toBe(null)
+test("auto-finish guarda el total, dispara onFinish una vez y no dispara onCancel", async () => {
+  const h = timeHabit({ id: "h1", target: 20 * 60 })
+  const { store, effects } = await mountSeam({
+    habits: [h],
+    habitLog: [habitLogRow({ habit_id: "h1", day: TODAY, amount: 18 * 60, target: 20 * 60 })],
+  })
+
+  act(() => {
+    setStored(
+      TIMER_KEY,
+      JSON.stringify({ habitId: "h1", startedAt: NOW - 3 * 60 * SEC, startedDay: TODAY }),
+    )
+  })
+
+  await waitFor(() => expect(effects.onFinish).toHaveBeenCalledTimes(1))
+  expect(effects.onFinish).toHaveBeenCalledWith(h, 21 * 60)
+  expect(effects.onCancel).not.toHaveBeenCalled()
+  expect((await store.snapshot()).habitLog).toEqual([
+    { habit_id: "h1", day: TODAY, amount: 21 * 60, target: 20 * 60 },
+  ])
+  expect(localStorage.getItem(TIMER_KEY)).toBe(null)
 })
 
-test("timer viejo sin startedDay lo deriva de startedAt al leer", () => {
-  const startedAt = NOW - SECONDS(300)
-  localStorage.setItem(TIMER_KEY, JSON.stringify({ habitId: "h1", startedAt }))
+// ── Persistencia, legacy y basura en localStorage ───────────────────────────
 
-  const t = readTimer()!
-  expect(t.startedDay).toBe(dayKey(new Date(startedAt)))
+test("un timer persistido sin startedDay sobrevive al reload y acredita al día derivado de startedAt", async () => {
+  const startedAt = NOW - 300 * SEC
+  const h = timeHabit({ id: "h1", target: 60 * 60 })
+  const { store } = await mountSeam({ habits: [h], habitLog: [] })
+
+  act(() => {
+    setStored(TIMER_KEY, JSON.stringify({ habitId: "h1", startedAt }))
+  })
+
+  expect(screen.getByTestId("running")).toHaveTextContent("h1")
+  expect(screen.getByTestId("shown")).toHaveTextContent("300")
+  expect(screen.getByTestId("clock")).toHaveTextContent("05:00")
+
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+  await waitFor(async () => {
+    expect((await store.snapshot()).habitLog).toEqual([
+      { habit_id: "h1", day: dayKey(new Date(startedAt)), amount: 300, target: 60 * 60 },
+    ])
+  })
 })
 
-test("timerDeadline: good por debajo del target devuelve el timestamp exacto de la meta", () => {
-  const h = habit({ kind: "good", metric: "time", target: 25 * 60 })
-  // 10 min hechos -> faltan 15 min (900s)
-  expect(timerDeadline(h, 10 * 60, NOW)).toBe(NOW + SECONDS(15 * 60))
+test("ignora la clave legacy bita-timer y no rompe con JSON corrupto en TIMER_KEY", async () => {
+  const h = timeHabit({ id: "h1" })
+  await mountSeam({ habits: [h], habitLog: [] })
+
+  act(() => {
+    localStorage.setItem("bita-timer", JSON.stringify({ habitId: "h1", startedAt: NOW }))
+    setStored(TIMER_KEY, "{no-json")
+  })
+  expect(screen.getByTestId("running")).toHaveTextContent("none")
+  expect(screen.getByTestId("clock")).toHaveTextContent("idle")
 })
 
-test("timerDeadline: good ya cumplido o bad devuelven null (sin auto-finish)", () => {
-  const good = habit({ kind: "good", metric: "time", target: 25 * 60 })
-  const bad = habit({ kind: "bad", metric: "time", target: 25 * 60 })
-  expect(timerDeadline(good, 25 * 60, NOW)).toBe(null)
-  expect(timerDeadline(good, 30 * 60, NOW)).toBe(null)
-  expect(timerDeadline(bad, 0, NOW)).toBe(null)
+// ── Cross-tab StorageEvent y aislamiento de instancias ──────────────────────
+
+test("cross-tab start mientras está idle sincroniza la UI sin disparar onCancel espurio", async () => {
+  const h = timeHabit({ id: "h1", target: 60 * 60 })
+  const { effects } = await mountSeam({ habits: [h], habitLog: [] })
+
+  act(() => {
+    localStorage.setItem(
+      TIMER_KEY,
+      JSON.stringify({ habitId: "h1", startedAt: NOW, startedDay: TODAY }),
+    )
+    window.dispatchEvent(new StorageEvent("storage", { key: TIMER_KEY }))
+  })
+
+  expect(screen.getByTestId("running")).toHaveTextContent("h1")
+  expect(effects.onCancel).not.toHaveBeenCalled()
 })
 
-test("webTimerEffects.onFinish anuncia minutos derivados de segundos", () => {
+test("cross-tab localStorage.clear() (key === null) cancela si había timer activo y no si estaba idle", async () => {
+  const h = timeHabit({ id: "h1", target: 60 * 60 })
+  const { effects } = await mountSeam({ habits: [h], habitLog: [] })
+
+  // Idle + clear externo: sin onCancel espurio.
+  act(() => {
+    localStorage.clear()
+    window.dispatchEvent(new StorageEvent("storage", { key: null }))
+  })
+  expect(effects.onCancel).not.toHaveBeenCalled()
+
+  // Activo + clear externo: dispara onCancel una vez.
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+  expect(screen.getByTestId("running")).toHaveTextContent("h1")
+
+  // Clave no relacionada no cancela el timer activo.
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "other-key" }))
+  })
+  expect(effects.onCancel).not.toHaveBeenCalled()
+
+  act(() => {
+    localStorage.clear()
+    window.dispatchEvent(new StorageEvent("storage", { key: null }))
+  })
+  expect(screen.getByTestId("running")).toHaveTextContent("none")
+  expect(effects.onCancel).toHaveBeenCalledTimes(1)
+})
+
+test("dos instancias de HabitTimerHost con TimerEffects independientes no comparten estado global", async () => {
+  const h1 = timeHabit({ id: "h1", name: "Leer", target: 60 * 60 })
+  const h2 = timeHabit({ id: "h2", name: "Meditar", target: 60 * 60 })
+  const fxA = fakeEffects()
+  const fxB = fakeEffects()
+  await mountSeam({ habits: [h1, h2], habitLog: [] }, fxA, [fxB])
+
+  // Arranca h1 y cambia a h2 en el mismo timestamp NOW: solo fxA (del toggle) recibe onCancel.
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+  fireEvent.click(screen.getByRole("button", { name: "toggle-h2" }))
+  expect(fxA.onCancel).toHaveBeenCalledTimes(1)
+  expect(fxB.onCancel).not.toHaveBeenCalled()
+
+  // Borrado cross-tab del timer activo (mismo startedAt NOW): ambos hosts cancelan su propia alarma.
+  act(() => {
+    localStorage.removeItem(TIMER_KEY)
+    window.dispatchEvent(new StorageEvent("storage", { key: TIMER_KEY }))
+  })
+  expect(fxA.onCancel).toHaveBeenCalledTimes(2)
+  expect(fxB.onCancel).toHaveBeenCalledTimes(1)
+})
+
+test("formatClock y webTimerEffects.onFinish formatean minutos/segundos correctamente", () => {
+  expect(formatClock(0)).toBe("00:00")
+  expect(formatClock(90)).toBe("01:30")
+
   const h = habit({ name: "Leer", kind: "good", metric: "time", target: 25 * 60 })
   webTimerEffects.onFinish(h, 25 * 60)
   expect(success).toHaveBeenCalledWith("Leer — 25 min listos")

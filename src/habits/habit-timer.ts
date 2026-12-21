@@ -15,10 +15,10 @@ import type { Habit } from "@/core/types/database"
 // el dato entra en habit_log al pausar o al llegar a la meta).
 // startedDay = Día de atribución (CONTEXT.md): TODO el elapsed se acredita al día en que arrancó,
 // aunque la pausa caiga pasada la medianoche. Se congela acá al start, no se recalcula al pausar.
-export type Timer = { habitId: string; startedAt: number; startedDay: string }
+type Timer = { habitId: string; startedAt: number; startedDay: string }
 
 // Versión en la clave: si la forma cambia, cambiar la clave descarta lo viejo sin crashear.
-export const TIMER_KEY = "bita-timer:v1"
+const TIMER_KEY = "bita-timer:v1"
 
 // Puerto de efectos secundarios del Cronómetro (listo para ADR 0029 — Alarma del Cronómetro en
 // Capacitor). En web pide permiso/desbloquea audio al arrancar y suena/notifica al terminar; en
@@ -65,11 +65,6 @@ export const webTimerEffects: TimerEffects = {
 
 export const TimerEffectsContext = createContext<TimerEffects>(webTimerEffects)
 
-// Marca el startedAt ya manejado por esta pestaña (pausa, cambio de hábito o auto-finish) para que
-// HabitTimerHost no vuelva a disparar onCancel() por una limpieza propia, pero sí cuando otra
-// pestaña o un borrado externo limpia TIMER_KEY.
-let handledStartedAt: number | null = null
-
 function parse(raw: string | null): Timer | null {
   try {
     if (!raw) return null
@@ -84,22 +79,22 @@ function parse(raw: string | null): Timer | null {
   }
 }
 
-export function readTimer(): Timer | null {
+function readTimer(): Timer | null {
   return parse(localStorage.getItem(TIMER_KEY))
 }
 
-export function useTimer(): Timer | null {
+function useTimer(): Timer | null {
   const raw = useStored(TIMER_KEY)
   return useMemo(() => parse(raw), [raw])
 }
 
 // Migración 0011: `amount` y `target` para metric=time son SEGUNDOS.
-export function elapsedSeconds(t: Timer, now = Date.now()) {
+function elapsedSeconds(t: Timer, now = Date.now()) {
   return Math.floor((now - t.startedAt) / 1000)
 }
 
 // Lo que hay en DB (segundos) + lo que va del cronómetro, en segundos.
-export function shownSeconds(amountSec: number, t: Timer, now = Date.now()) {
+function shownSeconds(amountSec: number, t: Timer, now = Date.now()) {
   return amountSec + elapsedSeconds(t, now)
 }
 
@@ -107,12 +102,12 @@ export function formatClock(s: number) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
 }
 
-export function shownClock(amountSec: number, t: Timer, now = Date.now()) {
+function shownClock(amountSec: number, t: Timer, now = Date.now()) {
   return formatClock(shownSeconds(amountSec, t, now))
 }
 
 // Lo que hay que escribir al pausar. `null` = menos de 1s, no hay nada que sumar.
-export function pausedValue(amountSec: number, t: Timer, now = Date.now()): number | null {
+function pausedValue(amountSec: number, t: Timer, now = Date.now()): number | null {
   const s = elapsedSeconds(t, now)
   if (s < 1) return null
   return amountSec + s
@@ -123,11 +118,7 @@ export function pausedValue(amountSec: number, t: Timer, now = Date.now()): numb
 //  · sólo un `good` — en un `bad` el target es un TECHO, pasarlo no es "listo";
 //  · sólo si venías por debajo — dar play cuando ya llegaste al target (haciendo de más) no se
 //    auto-corta ni agenda alarma.
-export function timerDeadline(
-  habit: Habit,
-  startedTotal: number,
-  startedAt: number,
-): number | null {
+function timerDeadline(habit: Habit, startedTotal: number, startedAt: number): number | null {
   if (habit.kind !== "good" || startedTotal >= habit.target) return null
   return startedAt + (habit.target - startedTotal) * 1000
 }
@@ -175,20 +166,25 @@ export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
       ? timerDeadline(running, startedState.total, timer.startedAt)
       : null
 
-  // Si otra pestaña o un clear externo limpia/reemplaza el timer sin pasar por esta pestaña,
+  // Si otra pestaña o un localStorage.clear() externo limpia/reemplaza un timer activo sin pasar
+  // por esta pestaña (StorageEvent sólo llega desde otras pestañas; setStored dispara Event(key)),
   // cancelamos la alarma local agendada en este dispositivo.
-  const prevStartedAt = useRef<number | null>(null)
+  const activeStartedAt = useRef<number | null>(timer?.startedAt ?? null)
   useEffect(() => {
-    const prev = prevStartedAt.current
-    const curr = timer?.startedAt ?? null
-    prevStartedAt.current = curr
-    if (prev === null && curr !== null && handledStartedAt === curr) {
-      handledStartedAt = null
+    activeStartedAt.current = timer?.startedAt ?? null
+  }, [timer?.startedAt])
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== TIMER_KEY && e.key !== null) return
+      const prev = activeStartedAt.current
+      const curr = readTimer()?.startedAt ?? null
+      activeStartedAt.current = curr
+      if (prev !== null && prev !== curr) fx.onCancel()
     }
-    if (prev !== null && prev !== curr && handledStartedAt !== prev) {
-      fx.onCancel()
-    }
-  }, [timer?.startedAt, fx])
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [fx])
 
   // Idempotente entre pestañas: relee TIMER_KEY y sólo actúa si `startedAt` coincide. La primera
   // instancia lo limpia; las demás ven null y no escriben ni avisan.
@@ -203,7 +199,6 @@ export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
         return
       }
       const total = shownSeconds(startedState.total, timer, now)
-      handledStartedAt = timer.startedAt
       setStored(TIMER_KEY, null)
       writePause(setDay, log, running, timer, now)
       fx.onFinish(running, total)
@@ -239,7 +234,6 @@ export function useHabitTimer(effects?: TimerEffects) {
   const toggle = useCallback(
     (h: Habit) => {
       if (timer?.habitId === h.id) {
-        handledStartedAt = timer.startedAt
         writePause(setDay, log, h, timer)
         setStored(TIMER_KEY, null)
         fx.onCancel()
@@ -247,7 +241,6 @@ export function useHabitTimer(effects?: TimerEffects) {
       }
       // Un timer a la vez, pero arrancar otro no pierde lo que iba corriendo.
       if (timer) {
-        handledStartedAt = timer.startedAt
         if (running) writePause(setDay, log, running, timer)
         fx.onCancel()
       }

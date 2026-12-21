@@ -9,12 +9,7 @@ import { useEffect, type ReactNode } from "react"
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { HabitTiles } from "@/habits/habit-tiles"
 import { MiniTimer } from "@/habits/mini-timer"
-import {
-  HabitTimerHost,
-  TIMER_KEY,
-  TimerEffectsContext,
-  type TimerEffects,
-} from "@/habits/habit-timer"
+import { HabitTimerHost, TimerEffectsContext, type TimerEffects } from "@/habits/habit-timer"
 import { dayKey } from "@/core/lib/day"
 import { setStored } from "@/core/lib/hooks/use-stored"
 import { store as appStore } from "@/core/store"
@@ -32,6 +27,7 @@ const NOW = new Date(2026, 7, 20, 0, 19, 0)
 const STARTED_AT = NOW.getTime() - 20 * 60 * 1000 // dom 19, 23:59
 const DAY_START = "2026-08-19"
 
+const TIMER_KEY = "bita-timer:v1"
 const MIN = 60
 
 function timeHabit(over = {}) {
