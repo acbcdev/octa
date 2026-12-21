@@ -43,8 +43,11 @@ const must = <T>(r: { data: T | null; error: unknown }) => {
   return r.data as T
 }
 
+const EMPTY_PENDING: ReadonlySet<string> = new Set()
+
 // Espejo de `supabaseStore.snapshot()/note()`: solo filas vivas, notas sin `content`.
 const view: AgentView = {
+  pending: () => EMPTY_PENDING,
   async snapshot() {
     const [notebooks, notes, reads, habits, habitLog] = await Promise.all([
       db.from("notebooks").select("*").is("deleted_at", null),
