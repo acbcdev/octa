@@ -5,10 +5,38 @@ import { Input } from "@/core/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { cn } from "@/core/lib/utils"
 import type { ModelEntry } from "@/core/agent/provider"
-import { filterModels, NO_FILTERS, type Filters } from "@/agent/filter-models"
 
 // Desde acá el filtro "N activos" aparece; con menos modelos sobra.
 const FILTER_FROM = 8
+const RECENT_MS = 365 * 24 * 3600 * 1000
+
+type Filters = {
+  q: string
+  onlyActive: boolean
+  tools: boolean
+  vision: boolean
+  recent: boolean
+}
+
+const NO_FILTERS: Filters = {
+  q: "",
+  onlyActive: false,
+  tools: false,
+  vision: false,
+  recent: false,
+}
+
+function filterModels(models: ModelEntry[], filters: Filters, now: number) {
+  const needle = filters.q.trim().toLowerCase()
+  return models.filter(
+    (m) =>
+      m.id.toLowerCase().includes(needle) &&
+      (!filters.onlyActive || m.visible) &&
+      (!filters.tools || m.caps?.tools) &&
+      (!filters.vision || m.caps?.vision) &&
+      (!filters.recent || (m.info?.created ?? 0) * 1000 >= now - RECENT_MS),
+  )
+}
 
 const usd = (p: number) => `$${+p.toFixed(2)}`
 const tokens = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}k`)
