@@ -50,6 +50,7 @@ export function BlockBar({ editor }: { editor: Editor }) {
   const inset = useKeyboardInset()
   const [convert, setConvert] = useState(false)
   const on = (fn: (t: BlockTarget) => unknown) => onBlock(editor, fn)
+  const target = currentBlock(editor) ?? undefined
   return (
     <div
       onPointerDown={(e) => e.preventDefault()}
@@ -66,7 +67,7 @@ export function BlockBar({ editor }: { editor: Editor }) {
               key={c.label}
               className={BTN}
               aria-label={c.label}
-              disabled={!c.can(editor)}
+              disabled={!c.can(editor, target)}
               onClick={() => {
                 on((t) => c.apply(editor, t))()
                 setConvert(false)
@@ -124,6 +125,7 @@ export function BlockSheet({
   open: boolean
   onClose: () => void
 }) {
+  const target = open ? (currentBlock(editor) ?? undefined) : undefined
   const run = (fn: (t: BlockTarget) => unknown) => () => {
     onClose()
     setTimeout(onBlock(editor, fn), 50)
@@ -144,7 +146,7 @@ export function BlockSheet({
           {CONVERTS.map((c) => (
             <button
               key={c.label}
-              disabled={!c.can(editor)}
+              disabled={!c.can(editor, target)}
               onClick={run((t) => c.apply(editor, t))}
               className="flex h-14 min-w-16 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border text-2xs text-muted-foreground transition-[background-color,scale] duration-150 ease-out active:scale-95 active:bg-muted disabled:opacity-40 [&_svg]:size-4 [&_svg]:text-foreground"
             >

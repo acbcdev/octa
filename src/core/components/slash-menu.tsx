@@ -6,26 +6,12 @@ import type { EditorView } from "@tiptap/pm/view"
 import { ReactRenderer, Extension } from "@tiptap/react"
 import type { Range, Editor } from "@tiptap/react"
 import { uploadNoteImageWithToast } from "@/core/components/images"
-import { setDesplegable } from "@/core/components/desplegable"
+import { BLOCK_TYPES } from "@/core/components/blocks"
 import { CALLOUT_META } from "@/core/components/callout"
 import { editEmptyMath } from "@/core/components/ecuacion"
 import { CALLOUT_KINDS, NODE } from "@/core/lib/tiptap-markdown"
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/core/ui/command"
-import {
-  CodeIcon,
-  Heading1Icon,
-  Heading2Icon,
-  Heading3Icon,
-  Image as ImageIcon,
-  ListCollapseIcon,
-  ListIcon,
-  ListOrderedIcon,
-  ListTodoIcon,
-  MinusIcon,
-  QuoteIcon,
-  SigmaIcon,
-  TableIcon,
-} from "lucide-react"
+import { Image as ImageIcon, MinusIcon, SigmaIcon, TableIcon, type LucideIcon } from "lucide-react"
 
 // Menú slash (spec .scratch/editor-notion-ux, historia 2). Detección de trigger/query =
 // @tiptap/suggestion; la UI es un popup cmdk montado en portal con props.mount, posicionado
@@ -36,87 +22,41 @@ type SlashActionArgs = { editor: Editor; range: Range }
 
 type SlashItem = {
   title: string
-  // Keywords para el filtrado excluyente (`h1` matchea "Heading 1").
+  // Keywords para el filtrado excluyente (`h1` matchea "Encabezado 1").
   keywords: string
-  icon: typeof Heading1Icon
+  icon: LucideIcon
   action: (args: SlashActionArgs) => void
 }
 
 // El texto `/query` se borra antes de cada acción (deleteRange), como en Notion.
+// Los bloques convertibles salen del registro canónico (BLOCK_TYPES); Callout se expande en sus
+// 3 tipos locales y los ítems de solo inserción (Ecuación, Divisor, Tabla, Imagen) quedan acá.
 const SLASH_ITEMS: SlashItem[] = [
-  {
-    title: "Heading 1",
-    keywords: "h1 titulo1 encabezado",
-    icon: Heading1Icon,
-    action: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).setHeading({ level: 1 }).run(),
-  },
-  {
-    title: "Heading 2",
-    keywords: "h2 titulo2 encabezado",
-    icon: Heading2Icon,
-    action: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).setHeading({ level: 2 }).run(),
-  },
-  {
-    title: "Heading 3",
-    keywords: "h3 titulo3 encabezado",
-    icon: Heading3Icon,
-    action: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).setHeading({ level: 3 }).run(),
-  },
-  {
-    title: "Lista con viñetas",
-    keywords: "bullet ul lista puntos",
-    icon: ListIcon,
-    action: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).toggleBulletList().run(),
-  },
-  {
-    title: "Lista numerada",
-    keywords: "numerada ol ordered lista",
-    icon: ListOrderedIcon,
-    action: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
-  },
-  {
-    title: "To-do",
-    keywords: "todo tarea checkbox task pendiente",
-    icon: ListTodoIcon,
-    action: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleTaskList().run(),
-  },
-  {
-    title: "Cita",
-    keywords: "cita quote blockquote",
-    icon: QuoteIcon,
-    action: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
-  },
-  {
-    title: "Desplegable",
-    keywords: "desplegable details plegable colapsar",
-    icon: ListCollapseIcon,
-    action: ({ editor, range }) => {
+  ...BLOCK_TYPES.filter((b) => b.id !== "paragraph" && b.id !== "callout").map((b) => ({
+    title: b.label,
+    keywords: b.keywords,
+    icon: b.icon,
+    action: ({ editor, range }: SlashActionArgs) => {
       editor.chain().focus().deleteRange(range).run()
-      setDesplegable(editor)
+      b.apply(editor)
     },
-  },
-  // Callout (editor-blocks/03): un ítem por tipo; envuelve el bloque del cursor. Título "Callout
-  // nota" y no "Nota" (choca con la entidad Nota en la búsqueda); `/nota` sigue por keyword.
+  })),
+  // Callout (editor-blocks/03): un ítem por tipo; envuelve el bloque del cursor (si ya está en
+  // un Callout, cambia su `kind` en lugar de anidar). Título "Callout nota" y no "Nota" (choca
+  // con la entidad Nota en la búsqueda); `/nota` sigue por keyword.
   ...CALLOUT_KINDS.map((kind) => ({
     title: `Callout ${CALLOUT_META[kind].label}`,
     keywords: `${CALLOUT_META[kind].label} ${CALLOUT_META[kind].keywords}`,
     icon: CALLOUT_META[kind].icon,
-    action: ({ editor, range }: SlashActionArgs) =>
-      editor.chain().focus().deleteRange(range).wrapIn(NODE.callout, { kind }).run(),
+    action: ({ editor, range }: SlashActionArgs) => {
+      editor.chain().focus().deleteRange(range).run()
+      if (editor.isActive(NODE.callout)) {
+        editor.chain().focus().updateAttributes(NODE.callout, { kind }).run()
+      } else {
+        editor.chain().focus().wrapIn(NODE.callout, { kind }).run()
+      }
+    },
   })),
-  {
-    title: "Código",
-    keywords: "codigo code codeblock bloque",
-    icon: CodeIcon,
-    action: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
-  },
   // Ecuación (editor-blocks/02): bloque. Inline se escribe con $$x$$ (input rule).
   {
     title: "Ecuación",
