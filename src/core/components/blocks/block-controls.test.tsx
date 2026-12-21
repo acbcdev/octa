@@ -240,12 +240,12 @@ describe("menú del ⋮⋮", () => {
     return screen.findByRole("menu")
   }
 
-  test("Convertir a ▸: Heading 1 transforma el bloque entero", async () => {
+  test("Convertir a ▸: Encabezado 1 transforma el bloque entero", async () => {
     const { view, onChange } = await setup()
     await openMenu(view, "Dos")
 
     fireEvent.click(await screen.findByRole("menuitem", { name: /Convertir a/ }))
-    fireEvent.click(await screen.findByRole("menuitem", { name: /^Heading 1/ }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Encabezado 1/ }))
     await settle()
     await waitFor(() =>
       expect(lastDoc(onChange).content?.map((n) => n.type)).toEqual([
@@ -257,12 +257,12 @@ describe("menú del ⋮⋮", () => {
     expect(lastDoc(onChange).content?.[1]?.attrs?.level).toBe(1)
   })
 
-  test("Convertir a ▸: To-do transforma el bloque entero", async () => {
+  test("Convertir a ▸: Lista de tareas transforma el bloque entero", async () => {
     const { view, onChange } = await setup()
     await openMenu(view, "Tres")
 
     fireEvent.click(await screen.findByRole("menuitem", { name: /Convertir a/ }))
-    fireEvent.click(await screen.findByRole("menuitem", { name: /To-do/ }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Lista de tareas/ }))
     await settle()
     await waitFor(() => expect(lastDoc(onChange).content?.[2]?.type).toBe("taskList"))
   })
@@ -286,7 +286,7 @@ describe("menú del ⋮⋮", () => {
   test("header con el tipo del bloque", async () => {
     const { view } = await setup()
     const menu = await openMenu(view, "Dos")
-    expect(menu.textContent).toContain("Párrafo")
+    expect(menu.textContent).toContain("Texto normal")
   })
 
   // Modelo Notion: el ítem toma el nombre de su lista; un sub-bloque tiene el suyo propio.
@@ -302,8 +302,8 @@ describe("menú del ⋮⋮", () => {
       const pos = view.state.doc.resolve(posOf(view, text)).before() - up
       return blockLabel(view.state.doc, { node: view.state.doc.nodeAt(pos)!, pos })
     }
-    expect(at("Sub")).toBe("Párrafo")
-    expect(at("Ítem", 1)).toBe("Lista")
+    expect(at("Sub")).toBe("Texto normal")
+    expect(at("Ítem", 1)).toBe("Lista con viñetas")
   })
 
   test("Copiar escribe el bloque como Markdown", async () => {
@@ -952,7 +952,7 @@ describe("visibilidad del asa (v2: bloque + gutter)", () => {
     await waitFor(visible)
     fireEvent.keyDown(screen.getByTestId("block-handle"), { key: " " })
     fireEvent.click(await screen.findByRole("menuitem", { name: /Convertir a/ }))
-    fireEvent.click(await screen.findByRole("menuitem", { name: /^Heading 1/ }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Encabezado 1/ }))
     await settle()
     await waitFor(() => expect(lastDoc(onChange).content?.[1]?.type).toBe("heading"))
   })

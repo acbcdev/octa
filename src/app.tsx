@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
 import { PanelLeft } from "lucide-react"
@@ -25,6 +25,7 @@ import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost } from "@/habits/habit-timer"
+import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
 import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
 import { returnTo } from "@/login/return-to"
@@ -40,7 +41,7 @@ const OAuthConsent = lazy(() =>
 )
 const Settings = lazy(() => import("@/settings/settings").then((m) => ({ default: m.Settings })))
 
-type Overlay = "palette" | PaletteOverlay | null
+type Overlay = "palette" | PaletteOverlay | { kind: "habit-zoom"; habitId: string } | null
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
@@ -90,14 +91,22 @@ function Shell({ user }: { user: AuthUser }) {
   // (⌘K o Ajustes con el panel abierto no lo cierran).
   const [overlay, setOverlay] = useState<Overlay>(null)
   const openSettings = useCallback(() => setOverlay("settings"), [])
+  const openZoom = useCallback((habitId: string) => setOverlay({ kind: "habit-zoom", habitId }), [])
+  const openHabits = useCallback(
+    (mode: "list" | "new") => setOverlay(mode === "new" ? "habits-new" : "habits-list"),
+    [],
+  )
+  const habitOverlay = useMemo(() => ({ openZoom, openHabits }), [openZoom, openHabits])
 
   return (
     // Un solo TooltipProvider para toda la app: los tooltips del sidebar y los de los botones de
     // icono de las pantallas cuelgan de acá.
     <TooltipProvider>
-      <AgentSurface onOpenSettings={openSettings}>
-        <ShellContent user={user} overlay={overlay} setOverlay={setOverlay} />
-      </AgentSurface>
+      <HabitOverlayContext.Provider value={habitOverlay}>
+        <AgentSurface onOpenSettings={openSettings}>
+          <ShellContent user={user} overlay={overlay} setOverlay={setOverlay} />
+        </AgentSurface>
+      </HabitOverlayContext.Provider>
     </TooltipProvider>
   )
 }
@@ -267,6 +276,9 @@ function ShellOverlay({
       )}
       {(overlay === "habits-list" || overlay === "habits-new") && (
         <HabitsDialog startNew={overlay === "habits-new"} onClose={onClose} />
+      )}
+      {typeof overlay === "object" && overlay?.kind === "habit-zoom" && (
+        <HabitZoomHost habitId={overlay.habitId} onClose={onClose} />
       )}
     </>
   )

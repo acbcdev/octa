@@ -1,4 +1,3 @@
-import { toolResults } from "@/agent/tool-results"
 import { useEffect, useRef, useState } from "react"
 import { useMatch } from "react-router-dom"
 import {
@@ -14,9 +13,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { useIsMobile } from "@/core/lib/hooks/use-mobile"
-import { keyedItems } from "@/core/lib/keyed-items"
 import { cn } from "@/core/lib/utils"
-import type { ModelMessage } from "ai"
 import { Button } from "@/core/ui/button"
 import {
   DropdownMenu,
@@ -33,18 +30,10 @@ import { useSnapshot } from "@/core/lib/snapshot"
 import { chatTitle, relativeDay, type Chat } from "@/core/agent/chats"
 import type { OpenContext } from "@/core/agent/prompt"
 import { useAgentSettings, type AgentSettings, type ProviderConfig } from "@/core/agent/provider"
-import { inspectUserMessage } from "@/core/agent/attachments"
 import { useAgentUi, type SurfaceMode } from "@/agent/agent-ui"
 import { ChatComposer, type ChatComposerHandle } from "@/agent/chat-composer"
 import { useSkills } from "@/agent/use-skills"
-import { ChatMarkdown } from "@/agent/chat-markdown"
-import { ErrorLine } from "@/agent/error-line"
-import { describeError } from "@/agent/describe-error"
-import { UserMessage } from "@/agent/user-message"
-import { ToolBlock } from "@/agent/tool-block"
-import { ReasoningBlock } from "@/agent/reasoning-block"
-import { thinkingMs } from "@/core/agent/agent-chat"
-import { ProposalCard } from "@/agent/proposal-card"
+import { ChatThread } from "@/agent/chat-thread"
 import { useAgentChat } from "@/agent/use-agent-chat"
 
 // Qué tiene abierto el usuario, según la ruta: la nota (con notebook o suelta) o el notebook.
@@ -141,80 +130,6 @@ function ChatsMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   )
-}
-
-function messagePartKey(part: { type: string; text?: string; toolCallId?: string }) {
-  return JSON.stringify([part.type, part.toolCallId ?? part.text])
-}
-
-function messageKey(message: ModelMessage) {
-  const { role, content } = message
-  // No usar el contenido de archivos adjuntos ni los resultados como claves.
-  const text = typeof content === "string" ? content : content.map(messagePartKey)
-  return JSON.stringify([role, text])
-}
-
-function Thread({
-  messages,
-  busy,
-  from = 0,
-  to = messages.length,
-}: {
-  messages: ModelMessage[]
-  busy: boolean
-  from?: number
-  to?: number
-}) {
-  const results = toolResults(messages)
-  return keyedItems(messages.slice(from, to), messageKey).map(({ key, item: m }) => {
-    if (m.role === "user") {
-      const info = inspectUserMessage(m)
-      return (
-        <div key={key} className="flex flex-col gap-2">
-          <UserMessage>{info.text}</UserMessage>
-          {info.attachmentCount > 0 && (
-            <span className="mono-dim">adjuntos: {info.attachmentCount}</span>
-          )}
-          {info.skillName && (
-            <ToolBlock
-              name={`skill_${info.skillName}`}
-              input={{ argumentos: info.text.replace(/^\/\S+\s*/, "") }}
-              result={info.skillInstruction ?? undefined}
-              busy={false}
-            />
-          )}
-        </div>
-      )
-    }
-    if (m.role !== "assistant" || typeof m.content === "string")
-      return m.role === "assistant" ? (
-        <ChatMarkdown key={key}>{m.content as string}</ChatMarkdown>
-      ) : null
-    return (
-      <div key={key} className="flex flex-col gap-2">
-        {keyedItems(m.content, messagePartKey).map(({ key: partKey, item: part }) =>
-          part.type === "text" ? (
-            <ChatMarkdown key={partKey}>{part.text}</ChatMarkdown>
-          ) : part.type === "reasoning" ? (
-            part.text ? (
-              <ReasoningBlock key={partKey} ms={thinkingMs(part)}>
-                {part.text}
-              </ReasoningBlock>
-            ) : null
-          ) : part.type === "tool-call" ? (
-            <ToolBlock
-              key={partKey}
-              name={part.toolName}
-              input={part.input}
-              result={results.get(part.toolCallId)?.text}
-              isError={results.get(part.toolCallId)?.isError}
-              busy={busy}
-            />
-          ) : null,
-        )}
-      </div>
-    )
-  })
 }
 
 type ChatState = ReturnType<typeof useAgentChat>
@@ -321,134 +236,6 @@ function useChatHeaderControls(chatId: string) {
   }
 }
 
-function UndoTurn({
-  labels,
-  blocked,
-  undo,
-}: {
-  labels: ChatState["undoable"]
-  blocked: ChatState["blocked"]
-  undo: ChatState["undo"]
-}) {
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border p-3 text-sm">
-      <span className="mono-dim">Último cambio aplicado: {labels.join(" · ")}</span>
-      {blocked && (
-        <p role="alert" className="text-destructive">
-          Esto cambió desde que se aplicó: {blocked.join(", ")}
-        </p>
-      )}
-      <div className="flex gap-2">
-        {blocked ? (
-          <Button size="sm" variant="destructive" onClick={() => void undo({ force: true })}>
-            Deshacer igual
-          </Button>
-        ) : (
-          <Button size="sm" variant="outline" onClick={() => void undo()}>
-            Deshacer
-          </Button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function LiveResponse({ busy, live, tool }: Pick<ChatState, "busy" | "live" | "tool">) {
-  return (
-    <>
-      {live.reasoning && <ReasoningBlock live>{live.reasoning}</ReasoningBlock>}
-      {live.text && <ChatMarkdown>{live.text}</ChatMarkdown>}
-      {busy && !live.reasoning && !live.text && (
-        <span role="status" className="shimmer w-fit text-sm text-muted-foreground">
-          {tool === "read" ? "Leyendo…" : tool ? "Preparando cambios…" : "Pensando…"}
-        </span>
-      )}
-    </>
-  )
-}
-
-function TurnFeedback({
-  chat,
-  context: turnOpen,
-}: {
-  chat: Pick<
-    ChatState,
-    | "proposal"
-    | "approve"
-    | "discard"
-    | "undoable"
-    | "busy"
-    | "blocked"
-    | "undo"
-    | "live"
-    | "tool"
-    | "error"
-    | "retryable"
-    | "retry"
-    | "malformed"
-    | "last"
-    | "resume"
-  >
-  context: OpenContext
-}) {
-  const {
-    proposal,
-    approve,
-    discard,
-    undoable,
-    busy,
-    blocked,
-    undo,
-    live,
-    tool,
-    error,
-    retryable,
-    retry,
-    malformed,
-    last,
-    resume,
-  } = chat
-  return (
-    <>
-      {proposal && (
-        <ProposalCard
-          proposal={proposal.value}
-          status={proposal.status}
-          onApprove={() => void approve()}
-          onDiscard={discard}
-        />
-      )}
-      {!busy && undoable.length > 0 && <UndoTurn labels={undoable} blocked={blocked} undo={undo} />}
-      <LiveResponse busy={busy} live={live} tool={tool} />
-      {error && (
-        <ErrorLine
-          title={describeError(error)}
-          detail={error}
-          action={retryable && !busy ? "Reintentar" : undefined}
-          onAction={() => void retry(turnOpen)}
-        />
-      )}
-      {malformed !== null && (
-        <ErrorLine
-          title="El modelo no logró llamar bien a las tools."
-          detail={malformed}
-          action="Reintentar"
-          onAction={() => void retry(turnOpen)}
-        />
-      )}
-      {/* Los tokens viven en el anillo del composer; acá solo cómo terminó el turno. */}
-      {last && !busy && (last.finish === "limit" || last.finish === "aborted") && (
-        <ErrorLine
-          info
-          title={last.finish === "limit" ? "Llegué al límite de pasos." : "Detenido."}
-          action="Continuar"
-          onAction={() => void resume(turnOpen)}
-        />
-      )}
-    </>
-  )
-}
-
 function Chat({
   provider,
   modelId,
@@ -499,15 +286,7 @@ function Chat({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingDialogReset])
-  const turn = useRef<HTMLDivElement>(null)
-  // Último turno = último mensaje del usuario + lo que vino después (estilo ChatGPT).
-  const lastUser = messages.findLastIndex((m) => m.role === "user")
   const column = surface === "route" ? "mx-auto w-full max-w-3xl" : ""
-  // Al enviar (o abrir un chat) el turno sube arriba; la respuesta crece hacia abajo sin arrastrar
-  // el scroll, como ChatGPT.
-  useEffect(() => {
-    turn.current?.scrollIntoView({ block: "start" })
-  }, [lastUser, chatId])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -538,19 +317,7 @@ function Chat({
               </div>
             </div>
           )}
-          <Thread key={chatId} messages={messages} busy={busy} to={Math.max(lastUser, 0)} />
-          {/* min-h-full: el turno ocupa al menos el alto visible, así el mensaje enviado puede
-              subir arriba con espacio libre debajo para la respuesta. */}
-          <div
-            ref={turn}
-            className={cn(
-              "flex shrink-0 scroll-mt-3 flex-col gap-3",
-              messages.length > 0 && "min-h-full pb-16",
-            )}
-          >
-            <Thread key={chatId} messages={messages} busy={busy} from={Math.max(lastUser, 0)} />
-            <TurnFeedback chat={chat} context={open} />
-          </div>
+          <ChatThread chat={chat} context={open} />
         </div>
       </div>
       <ChatComposer

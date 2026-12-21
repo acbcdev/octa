@@ -18,7 +18,8 @@ import type {
 // hablás con Postgres o con el navegador, nunca con los dos. Sin merge, sin conflictos, sin cola
 // de escrituras pendientes. Eso es lo que cierra ADR 0004, y sigue cerrado.
 
-const PREFIX = "bita-local:"
+export const LOCAL_STORE_PREFIX = "bita-local:"
+const PREFIX = LOCAL_STORE_PREFIX
 
 // En local no hay auth: un solo usuario, el que tiene el navegador abierto. El id existe sólo
 // para que las filas tengan la misma forma que las de Postgres.

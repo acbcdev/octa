@@ -19,9 +19,22 @@ export function toggleDesplegable(editor: Editor): boolean {
   return true
 }
 
+// Abre el Desplegable del cursor en el DOM si existe su node view y está cerrado.
+// Seguro en editores headless o sin botón montado (no depende de clickear DOM para tener éxito).
+export function openDesplegable(editor: Editor) {
+  const found = findParentNode((n) => n.type.name === NODE.details)(editor.state.selection)
+  if (!found || editor.isDestroyed) return
+  const dom = editor.view?.nodeDOM(found.pos) as HTMLElement | null
+  if (dom && !dom.classList.contains("is-open")) {
+    dom.querySelector<HTMLButtonElement>(":scope > button")?.click()
+  }
+}
+
 // Envuelve el bloque del cursor (queda como cuerpo) y lo abre: recién creado se escribe adentro.
-export function setDesplegable(editor: Editor) {
-  if (editor.commands.setDetails()) toggleDesplegable(editor)
+export function setDesplegable(editor: Editor): boolean {
+  if (!editor.commands.setDetails()) return false
+  openDesplegable(editor)
+  return true
 }
 
 const DesplegableDetails = Details.extend({

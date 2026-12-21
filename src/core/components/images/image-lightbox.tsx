@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react"
-import { useEventListener } from "@/core/lib/hooks/use-event-listener"
-import { useKey } from "@/core/lib/hooks/use-key"
+import type { RefObject } from "react"
+import type { Editor } from "@tiptap/react"
 import { Dialog as DialogPrimitive } from "radix-ui" // misma primitive que shadcn/ui Dialog; se usa directo para fullscreen sin card/ring de DialogContent
 import {
   ChevronLeft,
@@ -14,17 +14,73 @@ import {
   XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
-import { copyImage, downloadImage, type LightboxImage } from "./editor-lightbox-utils"
+import { useEventListener } from "@/core/lib/hooks/use-event-listener"
+import { useKey } from "@/core/lib/hooks/use-key"
+import type { TiptapDoc } from "@/core/types/database"
 import { Button } from "@/core/ui/button"
 import { Kbd } from "@/core/ui/kbd"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/core/ui/tooltip"
 
-export type { LightboxImage }
+type LightboxImage = { src: string; alt?: string }
 
 const MAX_FIT = 2 // el fit agranda hasta 2× el tamaño natural, no más (no pixelar)
 const ZOOM_STEP = 0.25
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 8
+
+function collectImages(doc: TiptapDoc): LightboxImage[] {
+  const out: LightboxImage[] = []
+  const walk = (nodes: unknown[]) => {
+    for (const n of nodes) {
+      if (!n || typeof n !== "object") continue
+      const node = n as { type?: string; attrs?: Record<string, unknown>; content?: unknown[] }
+      if (node.type === "image" && typeof node.attrs?.src === "string") {
+        out.push({
+          src: node.attrs.src,
+          alt: typeof node.attrs.alt === "string" ? node.attrs.alt : undefined,
+        })
+      }
+      if (Array.isArray(node.content)) walk(node.content)
+    }
+  }
+  walk((doc.content as unknown[]) ?? [])
+  return out
+}
+
+async function fetchBlob(src: string): Promise<Blob> {
+  const res = await fetch(src)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.blob()
+}
+
+async function downloadImage(src: string, alt?: string) {
+  const blob = await fetchBlob(src)
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = `${alt || "imagen"}.${blob.type.split(/[/+]/)[1] || "png"}`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000) // revocar ya mismo corta la descarga en algunos browsers
+}
+
+// ClipboardItem solo acepta image/png: JPG/WebP pasan por canvas.
+async function toPng(blob: Blob): Promise<Blob> {
+  if (blob.type === "image/png") return blob
+  const bmp = await createImageBitmap(blob)
+  const canvas = document.createElement("canvas")
+  canvas.width = bmp.width
+  canvas.height = bmp.height
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0)
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/png"),
+  )
+}
+
+// async sin await previo: clipboard.write corre síncrono dentro del gesto (Safari) y recibe la
+// promesa del blob, no el blob resuelto.
+async function copyImage(src: string) {
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": fetchBlob(src).then(toPng) })])
+}
 
 function ToolButton({
   label,
@@ -185,19 +241,16 @@ function LightboxViewport({
   )
 }
 
-export function EditorLightbox({
-  images,
-  index,
-  open,
-  onOpenChange,
-  onIndexChange,
+export function ImageLightbox({
+  editor,
+  host,
 }: {
-  images: LightboxImage[]
-  index: number
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onIndexChange: (next: number) => void
+  editor: Editor
+  host: RefObject<HTMLElement | null>
 }) {
+  const [open, setOpen] = useState(false)
+  const [index, setIndex] = useState(0)
+  const [images, setImages] = useState<LightboxImage[]>([])
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
   // Zoom y tamaño natural viven atados al src: al cambiar de imagen `view` deja de coincidir y
   // se lee el default (fit) sin effect de reset. Cerrar lo limpia explícito.
@@ -207,6 +260,30 @@ export function EditorLightbox({
     nat: { w: number; h: number } | null
   } | null>(null)
   const touchStartX = useRef<number | null>(null)
+
+  // Delegación DOM única sobre host: click en <img> dentro de ProseMirror abre el lightbox.
+  useEventListener(host, "click", (e) => {
+    if (editor.isDestroyed) return
+    const img = e.target instanceof Element ? e.target.closest("img") : null
+    if (!img || !host.current?.contains(img)) return
+    if (!img.closest(".ProseMirror")) return
+    const src = img.getAttribute("src")
+    if (!src) return
+    const alt = img.getAttribute("alt") ?? undefined
+    e.preventDefault()
+    const imgs = collectImages(editor.getJSON() as TiptapDoc)
+    if (imgs.length === 0) {
+      setImages([{ src, alt }])
+      setIndex(0)
+      setOpen(true)
+      return
+    }
+    const idx = imgs.findIndex((i) => i.src === src)
+    setImages(imgs)
+    setIndex(idx >= 0 ? idx : 0)
+    setOpen(true)
+  })
+
   // Roto es por-src, no un booleano que se resetea con un effect: al cambiar de imagen, la
   // pregunta es si ESTA imagen falló. El <img> ya se remonta por key={src}.
   // ponytail: una imagen rota no reintenta al reabrirse salvo que el src cambie.
@@ -233,7 +310,7 @@ export function EditorLightbox({
 
   const handleOpenChange = (o: boolean) => {
     if (!o) setView(null)
-    onOpenChange(o)
+    setOpen(o)
   }
 
   const download = () =>
@@ -247,13 +324,13 @@ export function EditorLightbox({
 
   const goPrev = useCallback(() => {
     if (count <= 1) return
-    onIndexChange((index - 1 + count) % count)
-  }, [count, index, onIndexChange])
+    setIndex((i) => (i - 1 + count) % count)
+  }, [count])
 
   const goNext = useCallback(() => {
     if (count <= 1) return
-    onIndexChange((index + 1) % count)
-  }, [count, index, onIndexChange])
+    setIndex((i) => (i + 1) % count)
+  }, [count])
 
   useKey(
     (e) => {
@@ -275,7 +352,7 @@ export function EditorLightbox({
       if (/^[1-9]$/.test(e.key)) {
         // 9 = última (como ctrl+9 en tabs), no la imagen número 9.
         const n = e.key === "9" ? count : Number(e.key)
-        if (n <= count) onIndexChange(n - 1)
+        if (n <= count) setIndex(n - 1)
         return
       }
       const actions: Record<string, () => void> = {
