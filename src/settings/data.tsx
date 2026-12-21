@@ -1,14 +1,15 @@
 import { CHATS_KEY } from "@/core/agent/chats"
 import { setStored } from "@/core/lib/hooks/use-stored"
-import { mapConcurrent } from "@/core/lib/map-concurrent"
 import { useState } from "react"
 import { AlertTriangle, Cloud, HardDrive } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/core/ui/button"
 import { hasSupabaseEnv } from "@/core/lib/supabase"
 import { store } from "@/core/store"
 import { setStorageMode } from "@/core/store/mode"
 import { cn } from "@/core/lib/utils"
 import type { StorageMode } from "@/core/store/types"
+import { exportBackup, inspectStorage } from "@/settings/data-backup"
 import { Block, Group, Page, Row } from "@/settings/ui"
 
 const MODES: {
@@ -86,32 +87,11 @@ function StorageModes() {
   )
 }
 
-const CATS: [string, (k: string) => boolean][] = [
-  ["Chats del Agente", (k) => k === CHATS_KEY],
-  ["Proveedores y keys", (k) => k.startsWith("bita-agent")],
-  ["Datos locales (notas)", (k) => k.startsWith("bita-local")],
-  ["Pins, índice y timer", (k) => /^bita-(pinned|nb-index|timer)/.test(k)],
-]
-
-function usage() {
-  const rows = CATS.map(([label]) => ({ label, bytes: 0 }))
-  let other = 0
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i)!
-    const b = (k.length + (localStorage.getItem(k)?.length ?? 0)) * 2
-    const idx = CATS.findIndex(([, test]) => test(k))
-    if (idx >= 0) rows[idx].bytes += b
-    else other += b
-  }
-  return [...rows, { label: "Preferencias y otros", bytes: other }]
-}
-
 const kb = (b: number) => (b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1)} KB`)
 
 export function StoragePage() {
-  const [rows, setRows] = useState(usage)
+  const [usage, setUsage] = useState(() => inspectStorage(localStorage))
   const [confirm, setConfirm] = useState(false)
-  const total = rows.reduce((a, r) => a + r.bytes, 0)
   return (
     <Page title="Almacenamiento" desc="Dónde viven tus datos y cuánto ocupa este navegador.">
       <Group
@@ -123,13 +103,13 @@ export function StoragePage() {
         </Block>
       </Group>
       <Group title="Este navegador" desc="localStorage tiene un tope de ~5 MB por origen.">
-        {rows.map((r) => (
+        {usage.rows.map((r) => (
           <Row key={r.label} label={r.label}>
             <span className="mono-dim">{kb(r.bytes)}</span>
           </Row>
         ))}
         <Row label="Total">
-          <span className="mono-dim">{kb(total)}</span>
+          <span className="mono-dim">{kb(usage.total)}</span>
         </Row>
       </Group>
       <Group title="Limpiar">
@@ -144,7 +124,7 @@ export function StoragePage() {
                 variant="destructive"
                 onClick={() => {
                   setStored(CHATS_KEY, null)
-                  setRows(usage())
+                  setUsage(inspectStorage(localStorage))
                   setConfirm(false)
                 }}
               >
@@ -171,32 +151,34 @@ export function ExportPage() {
 
   async function run() {
     setState("busy")
-    const snap = await store.snapshot()
-    const total = snap.notes.length
-    let done = 0
-    // 8 en paralelo: ~1.500 notas en serie serían minutos de round-trips.
-    const notes = await mapConcurrent(snap.notes, 8, async (ref) => {
-      const { content } = await store.note(ref.id)
-      setN([++done, total])
-      return { ...ref, content }
-    })
-    const out = {
-      exportedAt: new Date().toISOString(),
-      ...snap,
-      notes,
-    }
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }),
-    )
+    setN([0, 0])
+    let ok = false
     try {
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `octa-${new Date().toISOString().slice(0, 10)}.json`
-      a.click()
+      const out = await exportBackup(store, {
+        onProgress: (done, total) => setN([done, total]),
+      })
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }),
+      )
+      try {
+        const a = document.createElement("a")
+        a.href = url
+        a.download = `octa-${out.exportedAt.slice(0, 10)}.json`
+        a.click()
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+      ok = true
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message
+          ? `No se pudo exportar: ${error.message}`
+          : "No se pudo exportar el respaldo",
+      )
     } finally {
-      URL.revokeObjectURL(url)
+      setN([0, 0])
+      setState(ok ? "done" : "idle")
     }
-    setState("done")
   }
 
   return (
