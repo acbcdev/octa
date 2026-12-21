@@ -1,22 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Globe, Layers } from "lucide-react"
 import { toast } from "sonner"
 import { IconPicker } from "@/core/components/icon"
-import { useCreateNotebook, useNotebooks, useUpdateNotebook } from "@/notebooks/notebooks.api"
+import {
+  useCreateNotebook,
+  useNotebookFieldSuggestions,
+  useUpdateNotebook,
+} from "@/notebooks/notebooks.api"
 import { FieldPill } from "@/core/ui/field-pill"
 import { Button } from "@/core/ui/button"
 import { Kbd } from "@/core/ui/kbd"
 import type { Notebook } from "@/core/types/database"
-
-export function useNotebookFieldSuggestions() {
-  const { data: notebooks = [] } = useNotebooks()
-  return useMemo(() => {
-    const uniq = (field: "source" | "area") => [
-      ...new Set(notebooks.map((c) => c[field]).filter((v): v is string => !!v)),
-    ]
-    return { sourceOptions: uniq("source"), areaOptions: uniq("area") }
-  }, [notebooks])
-}
 
 // Alta/edición inline (prototipo notebook-form, reemplaza al NotebookForm modal): la card vive en
 // la grilla —o arriba de la tabla— en el lugar donde queda el notebook. Sin overlay. Editar desde

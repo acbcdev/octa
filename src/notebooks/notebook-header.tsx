@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { Check, Globe, Layers, MoreHorizontal, Pin, RotateCcw, Trash2 } from "lucide-react"
 import { IconPicker } from "@/core/components/icon"
-import { useNotebookFieldSuggestions } from "@/notebooks/notebook-edit-card"
 import { FieldPill } from "@/core/ui/field-pill"
 import { STATUS, STATUS_DOT } from "@/notebooks/notebook-status"
 import { Badge } from "@/core/ui/badge"
@@ -14,7 +13,11 @@ import {
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
-import { toggleNotebookDone, useUpdateNotebook } from "@/notebooks/notebooks.api"
+import {
+  toggleNotebookDone,
+  useNotebookFieldSuggestions,
+  useUpdateNotebook,
+} from "@/notebooks/notebooks.api"
 import { togglePinnedNotebook } from "@/notebooks/pinned-notebooks"
 import type { Notebook } from "@/core/types/database"
 import { cn } from "@/core/lib/utils"

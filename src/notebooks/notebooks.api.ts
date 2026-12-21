@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { toast } from "sonner"
 import { store } from "@/core/store"
 import {
@@ -37,6 +38,18 @@ export function useNotebooksPage(query: NotebooksQuery, pageSize = PAGE_SIZE) {
 // Lista de notebooks vivos. Orden estable: active → paused → done, luego más nuevo primero.
 export function useNotebooks() {
   return useSnapshot(liveNotebooks)
+}
+
+// Sugerencias únicas de `source` y `area` existentes en los notebooks, compartidas por
+// NotebookHeader y NotebookEditCard.
+export function useNotebookFieldSuggestions() {
+  const { data: notebooks = [] } = useNotebooks()
+  return useMemo(() => {
+    const uniq = (field: "source" | "area") => [
+      ...new Set(notebooks.map((c) => c[field]).filter((v): v is string => !!v)),
+    ]
+    return { sourceOptions: uniq("source"), areaOptions: uniq("area") }
+  }, [notebooks])
 }
 
 export function useCreateNotebook() {

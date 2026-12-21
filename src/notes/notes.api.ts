@@ -9,7 +9,25 @@ import type { Note, TiptapDoc } from "@/core/types/database"
 
 const EMPTY_DOC: TiptapDoc = { type: "doc", content: [] }
 
+// Sincronización dirigida de título (renombre desde el índice del Notebook): actualiza sólo el
+// título del borrador abierto de esa nota sin desmontar el Editor ni cancelar el autosave del
+// cuerpo (a diferencia de onExternalWrite, que remonta tras escrituras del Agente).
+const NOTE_TITLE_EVENT = "octa:note-title"
+function notifyNoteTitle(id: string, title: string) {
+  window.dispatchEvent(new CustomEvent(NOTE_TITLE_EVENT, { detail: { id, title } }))
+}
+function onNoteTitle(fn: (detail: { id: string; title: string }) => void) {
+  const handler = (e: Event) => fn((e as CustomEvent<{ id: string; title: string }>).detail)
+  window.addEventListener(NOTE_TITLE_EVENT, handler)
+  return () => window.removeEventListener(NOTE_TITLE_EVENT, handler)
+}
+
 export type { NoteRef } from "@/core/store/types"
+
+// Lectura puntual del cuerpo de una nota (p. ej. copiar/exportar desde el índice sin montar editor).
+export function readNoteContent(id: string): Promise<TiptapDoc> {
+  return store.note(id).then((full) => full.content)
+}
 
 // Notas vivas de un notebook, en orden de position. Son refs (sin `content`): la lista muestra
 // títulos, y el cuerpo lo trae `useNote` sólo de la nota abierta.
@@ -38,17 +56,22 @@ export function useNote(id: string | undefined, { keepPrevious = false } = {}) {
 // sin volver a pedirla — un solo roundtrip en todo el flujo (ADR 0008). Sembrar `['note', id]` y el
 // ref en el snapshot lo hace `useSnapshotMutation`: el cache no es decisión de esta mutation.
 export function useCreateNote() {
-  return useSnapshotMutation(async (notebookId: string, snap): Promise<Note> => {
-    // El position sale del snapshot que ya está en cache; sin él, 0. Colisión de position =
-    // orden ambiguo entre dos notas, no error (no hay unique constraint).
-    const cached = snap ? notebookNotes(snap, notebookId) : []
-    const position = Math.max(-1, ...cached.map((n) => n.position)) + 1
-    return store.save("notes", {
-      notebook_id: notebookId,
-      position,
-      content: EMPTY_DOC,
-    })
-  })
+  return useSnapshotMutation(
+    async (input: string | { notebookId: string; title?: string }, snap): Promise<Note> => {
+      const notebookId = typeof input === "string" ? input : input.notebookId
+      const title = typeof input === "string" ? undefined : input.title
+      // El position sale del snapshot que ya está en cache; sin él, 0. Colisión de position =
+      // orden ambiguo entre dos notas, no error (no hay unique constraint).
+      const cached = snap ? notebookNotes(snap, notebookId) : []
+      const position = Math.max(-1, ...cached.map((n) => n.position)) + 1
+      return store.save("notes", {
+        notebook_id: notebookId,
+        position,
+        content: EMPTY_DOC,
+        ...(title !== undefined ? { title } : {}),
+      })
+    },
+  )
 }
 
 export function useUpdateNote() {
@@ -59,6 +82,64 @@ export function useUpdateNote() {
       onSuccess: (_r, { id }) => qc.invalidateQueries({ queryKey: ["note", id] }),
     },
   )
+}
+
+// Renombra una nota sin releer su contenido (escritura parcial) y sincroniza el título en el
+// borrador abierto de esa nota sin remontar el Editor ni descartar tipeo pendiente del cuerpo.
+export function useRenameNote() {
+  const qc = useQueryClient()
+  return useSnapshotMutation(
+    ({ id, title }: { id: string; title: string }) => store.save("notes", { id, title }),
+    {
+      sow: (snap, { id, title }) => {
+        if (!snap) return snap
+        return {
+          ...snap,
+          notes: snap.notes.map((n) => (n.id === id ? { ...n, title } : n)),
+        }
+      },
+      onSuccess: (_r, { id, title }) => {
+        notifyNoteTitle(id, title)
+        qc.setQueryData<Note>(["note", id], (prev) => (prev ? { ...prev, title } : prev))
+        qc.invalidateQueries({ queryKey: ["note", id] })
+      },
+    },
+  )
+}
+
+// Nota fantasma de un notebook vacío: el primer keystroke dispara el alta y el tipeo posterior
+// mientras vuela el INSERT se acumula en `latestTitle`. Al resolver, se siembra el título final
+// en `["note", id]` y en el snapshot (ADR 0008) sin duplicar notas si el usuario borra y reescribe.
+export function useGhostNote(notebookId: string, onCreated: (noteId: string) => void) {
+  const createNote = useCreateNote()
+  const renameNote = useRenameNote()
+  const qc = useQueryClient()
+  const inFlight = useRef(false)
+  const latestTitle = useRef("")
+
+  return (value: string) => {
+    latestTitle.current = value
+    if (inFlight.current) return
+    inFlight.current = true
+    createNote.mutate(
+      { notebookId, title: value },
+      {
+        onSuccess: (note) => {
+          const finalTitle = latestTitle.current
+          inFlight.current = false
+          latestTitle.current = ""
+          if (finalTitle !== note.title) {
+            qc.setQueryData<Note>(["note", note.id], { ...note, title: finalTitle })
+            renameNote.mutate({ id: note.id, title: finalTitle })
+          }
+          onCreated(note.id)
+        },
+        onError: () => {
+          inFlight.current = false
+        },
+      },
+    )
+  }
 }
 
 // ponytail: reorder (drag/up-down) no implementado. position se setea al crear (append al final).
@@ -91,6 +172,17 @@ export function useNoteDraft(id: string | undefined, open = true) {
     setSavedAt(null)
   }, [note?.id])
   // oxlint-enable react-hooks/exhaustive-deps
+
+  // Renombre externo de ESTA nota (índice del Notebook): sincroniza sólo el título sin remontar
+  // el Editor ni cancelar el timer de autosave del cuerpo.
+  useEffect(() => {
+    if (!id) return
+    return onNoteTitle(({ id: targetId, title: nextTitle }) => {
+      if (targetId !== id) return
+      setTitle(nextTitle)
+      latest.current.title = nextTitle
+    })
+  }, [id, latest])
 
   // Escritura del Agente (aprobar/deshacer): descarta el draft y relee. fetchQuery espera el
   // dato fresco antes de remontar el Editor, que solo lee `content` al montar.

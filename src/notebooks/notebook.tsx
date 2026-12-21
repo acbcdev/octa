@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { ChevronDown, ListTree, Bot, Plus } from "lucide-react"
+import { ChevronDown, ListTree, Bot, PanelRight, PanelRightClose, Plus } from "lucide-react"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
 import { NoteIndex } from "@/notebooks/note-index"
 import { NotebookHeader } from "@/notebooks/notebook-header"
-import { PanelControls } from "@/notebooks/panel-controls"
 import { NotebookSkeleton } from "@/core/components/skeletons"
 import { Button } from "@/core/ui/button"
 import {
@@ -15,21 +14,22 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from "@/core/ui/drawer"
+import { Kbd } from "@/core/ui/kbd"
 import { Sidebar, SidebarProvider } from "@/core/ui/sidebar"
 import { Tabs, TabsList, TabsTrigger } from "@/core/ui/tabs"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { useAgentUi } from "@/agent/agent-ui"
 import { LazyAgentPanel, useSidebarWidth } from "@/agent/agent-sidebar"
 import { useLocalStorage, type Codec } from "@/core/lib/hooks/use-stored"
-import { useQueryClient } from "@tanstack/react-query"
 import { useNotebooks, useDeleteNotebook } from "@/notebooks/notebooks.api"
 import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { NoteEditor } from "@/notes/note"
-import { useCreateNote, useNotes, useUpdateNote } from "@/notes/notes.api"
+import { useCreateNote, useGhostNote, useNotes, useRenameNote } from "@/notes/notes.api"
 import { useIsMobile } from "@/core/lib/hooks/use-mobile"
 import { useSafeHotkeys } from "@/core/lib/hooks/use-safe-hotkeys"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { EMPTY_READ_STATS, lastEditedNote, readStats } from "@/core/store/derive"
-import { store } from "@/core/store"
+import { alt, mod } from "@/core/lib/utils"
 
 // "bita-nb-index": abierto salvo que valga "0".
 const indexCodec: Codec<boolean> = {
@@ -44,8 +44,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
   const { data: notes = [], isLoading } = useNotes(id!)
   const { data: stats = EMPTY_READ_STATS } = useSnapshot((s) => readStats(s))
   const createNote = useCreateNote()
-  const updateNote = useUpdateNote()
-  const qc = useQueryClient()
+  const renameNote = useRenameNote()
   const isMobile = useIsMobile()
   const deleteNotebook = useDeleteNotebook()
   const pinned = usePinnedNotebookIds().includes(id!)
@@ -60,13 +59,24 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
   }, [isMobile])
   // Modales del notebook (editar / borrar): exclusivos.
   const [dialog, setDialog] = useState<"delete" | null>(null)
-  const visibleIds = useRef<string[] | null>(null)
-  // ponytail: remonta el editor al renombrar la nota abierta (su draft local pisaría el título
-  // nuevo en el próximo autosave). Si hay tipeo sin guardar, el flush del unmount va primero.
-  const [editorKey, setEditorKey] = useState(0)
+  // Filtro del índice: vive en el seam de workspace para que alt+J/K recorra sólo las notas
+  // visibles sin un ref mutado desde un efecto hijo.
+  const [query, setQuery] = useState("")
+  const visibleNotes = useMemo(
+    () =>
+      query
+        ? notes.filter((n) =>
+            (n.title || "(sin título)").toLowerCase().includes(query.toLowerCase()),
+          )
+        : notes,
+    [notes, query],
+  )
   // Nota recién creada desde este pane: su título monta con foco (ver `ghostType`, Nueva nota).
   const [created, setCreated] = useState<string | null>(null)
-  const ghost = useRef("")
+  const ghostType = useGhostNote(id!, (newNoteId) => {
+    setCreated(newNoteId)
+    navigate(`/notebook/${id}/${newNoteId}`)
+  })
   // Índice = segundo Sidebar (derecha), ⌘⌥B lo colapsa (el provider con `alt`). Solo desktop —
   // en mobile va apilado arriba de la nota (collapsible="none") y no estorba.
   const [indexOpen, setIndexOpen] = useLocalStorage("bita-nb-index", indexCodec)
@@ -83,13 +93,10 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
   // Con noteId válido, nada cambia.
   const selected = notes.find((n) => n.id === noteId) ?? lastEditedNote(notes)
 
-  async function rename(n: { id: string; title: string }, value: string) {
+  function rename(n: { id: string; title: string }, value: string) {
     const title = value.trim()
     if (!title || title === n.title) return
-    if (n.id === selected?.id) setEditorKey((k) => k + 1)
-    // El índice lista refs sin content, y save exige title+content: se pide la nota entera.
-    const { content } = await store.note(n.id)
-    updateNote.mutate({ id: n.id, title, content })
+    renameNote.mutate({ id: n.id, title })
   }
 
   function select(target: { id: string }) {
@@ -113,7 +120,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
   // Se mueven sobre las notas VISIBLES (el filtro de búsqueda): saltar a una fila escondida
   // se sentiría como un bug. Nueva nota no tiene tecla: ⌘N es del browser (ADR 0024).
   function step(dir: "back" | "forward") {
-    const ids = visibleIds.current ?? notes.map((n) => n.id)
+    const ids = visibleNotes.map((n) => n.id)
     const i = ids.indexOf(selected?.id ?? "")
     const target = ids[dir === "forward" ? Math.min(i + 1, ids.length - 1) : Math.max(i - 1, 0)]
     if (target) select({ id: target })
@@ -122,13 +129,13 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
     "alt+j",
     () => step("back"),
     { enableOnContentEditable: true, preventDefault: true },
-    [notes, selected],
+    [visibleNotes, selected],
   )
   useSafeHotkeys(
     "alt+k",
     () => step("forward"),
     { enableOnContentEditable: true, preventDefault: true },
-    [notes, selected],
+    [visibleNotes, selected],
   )
 
   function create() {
@@ -136,25 +143,6 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
       onSuccess: (note) => {
         setCreated(note.id)
         setIndexSheet(false)
-        navigate(`/notebook/${id}/${note.id}`)
-      },
-    })
-  }
-
-  // Notebook vacío = editor fantasma: el 1er keystroke crea la nota y el tipeo sigue en el textarea
-  // mientras vuela el insert. Al volver, lo tipeado se siembra en ["note", id] (el editor monta con
-  // eso) y se persiste — si no, el server quedaría con el título del instante del create.
-  function ghostType(value: string) {
-    const first = !ghost.current
-    ghost.current = value
-    if (!first) return
-    createNote.mutate(id!, {
-      onSuccess: (note) => {
-        const title = ghost.current
-        qc.setQueryData(["note", note.id], { ...note, title })
-        updateNote.mutate({ id: note.id, title, content: note.content })
-        ghost.current = ""
-        setCreated(note.id)
         navigate(`/notebook/${id}/${note.id}`)
       },
     })
@@ -192,9 +180,11 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
       <NoteIndex
         notebookId={id!}
         notes={notes}
+        visibleNotes={visibleNotes}
+        query={query}
+        onQueryChange={setQuery}
         stats={stats}
         selectedId={selected?.id}
-        visibleIds={visibleIds}
         onSelect={select}
         onRename={rename}
       />
@@ -229,7 +219,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
       <div id="note-pane" className="min-w-0 flex-1 md:overflow-y-auto">
         {selected ? (
           <NoteEditor
-            key={`${selected.id}:${editorKey}`}
+            key={selected.id}
             id={selected.id}
             focus={focus}
             onToggleFocus={onToggleFocus}
@@ -290,6 +280,58 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
 
 function readPercent(read: number, total: number) {
   return total ? Math.round((read / total) * 100) : 0
+}
+
+// Grupo fijo en la esquina superior derecha (mismo lugar que el Sidebar `fixed` que controla):
+// toggle Notas ⇄ Agente + trigger del sidebar.
+function PanelControls({
+  open,
+  onToggleOpen,
+  agent,
+  onToggleAgent,
+}: {
+  open: boolean
+  onToggleOpen: () => void
+  agent: boolean
+  onToggleAgent: () => void
+}) {
+  const Dest = agent ? ListTree : Bot
+  const btn =
+    "grid size-7 shrink-0 cursor-pointer place-items-center rounded-pill text-muted-foreground transition-[color,background-color,scale] duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-95"
+  return (
+    <div className="fixed top-0 right-3 z-20 flex h-12 items-center">
+      {open && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              onClick={onToggleAgent}
+              aria-label={agent ? "Ir a Notas" : "Ir a Agente"}
+              className={btn}
+            >
+              <Dest className="size-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {agent ? "Notas" : "Agente"} {!agent && <Kbd>⌘.</Kbd>}
+          </TooltipContent>
+        </Tooltip>
+      )}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            onClick={onToggleOpen}
+            aria-label={open ? "Ocultar panel" : "Mostrar panel"}
+            className={btn}
+          >
+            {open ? <PanelRightClose className="size-5" /> : <PanelRight className="size-5" />}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>
+          {open ? "Ocultar panel" : "Mostrar panel"} · {mod(alt("B"))}
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  )
 }
 
 function MissingNotebook() {
