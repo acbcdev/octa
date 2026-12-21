@@ -24,9 +24,8 @@ import { useSafeHotkeys } from "@/core/lib/hooks/use-safe-hotkeys"
 import { deriveHabit, parseDay, type DayCell, type HabitState } from "@/core/store/derive"
 import { displayAmount, goalText, streakText } from "@/habits/habits"
 import { useHabitLog, useHabits, useSetDay } from "@/habits/habits.api"
-import { HabitsDialog } from "@/habits/habits-dialog"
 import { useHabitTimer } from "@/habits/habit-timer"
-import { HabitZoom } from "@/habits/habit-zoom"
+import { useHabitOverlay } from "@/habits/habit-zoom"
 import { HabitFold } from "@/habits/habit-fold"
 import { HabitListRow } from "@/habits/habit-list"
 import { LINGER, useHabitLinger } from "@/habits/use-habit-linger"
@@ -41,7 +40,7 @@ export function HabitTiles() {
   const { data: habits = [] } = useHabits()
   const { data: log = [], isSuccess: logReady } = useHabitLog()
   const setDay = useSetDay()
-  const [open, setOpen] = useState<"list" | "new" | null>(null)
+  const { openHabits } = useHabitOverlay()
   // Sin persistir, igual que el toggle de Notebooks.
   const [view, setView] = useState<"tarjetas" | "lista">("tarjetas")
 
@@ -106,7 +105,7 @@ export function HabitTiles() {
           {/* El título + contador abren la misma lista que "Todos": área de click grande. */}
           <button
             type="button"
-            onClick={() => setOpen("list")}
+            onClick={() => openHabits("list")}
             className="group flex cursor-pointer items-baseline gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:flex-col max-md:items-start max-md:gap-0.5"
           >
             Hábitos
@@ -133,7 +132,7 @@ export function HabitTiles() {
                 variant="secondary"
                 className="max-md:h-10 max-md:px-4"
                 aria-label="Ver todos los hábitos"
-                onClick={() => setOpen("list")}
+                onClick={() => openHabits("list")}
               >
                 <Settings2 />
                 Todos
@@ -142,7 +141,7 @@ export function HabitTiles() {
           )}
           <Button
             variant="secondary"
-            onClick={() => setOpen("new")}
+            onClick={() => openHabits("new")}
             aria-label="Nuevo hábito"
             className="max-md:h-10 max-md:px-4"
           >
@@ -184,10 +183,6 @@ export function HabitTiles() {
       {entries.slice(0, 9).map((e, i) => (
         <HabitHotkey key={e.h.id} n={i + 1} onHit={() => quick(e)} />
       ))}
-
-      {/* Se monta abierto y se desmonta al cerrar: así el `+` entra derecho
-          al form y "ver todos" a la lista, sin que el estado del anterior sobreviva. */}
-      {open && <HabitsDialog startNew={open === "new"} onClose={() => setOpen(null)} />}
     </div>
   )
 }
@@ -222,9 +217,6 @@ function HabitTile({
       : parsedIcon.kind === "lucide"
         ? stripIconTint(h.icon)
         : undefined
-  const [zoom, setZoom] = useState(false)
-  // Estable: HabitZoom lo tiene de dep y el tile repinta cada segundo con el timer.
-  const closeZoom = useCallback(() => setZoom(false), [])
 
   return (
     // Bloque que sube sobre hatch (spec, ADR 0023): vacío = hatch, progreso = bloque a pct.
@@ -299,25 +291,12 @@ function HabitTile({
 
         <HabitTileInfo h={h} total={total} model={model} />
 
-        <HabitTileActions
-          h={h}
-          state={state}
-          total={total}
-          running={running}
-          pending={pending}
-          quickLabel={model.quickLabel}
-          onQuick={onQuick}
-          onZoom={() => setZoom(true)}
-        />
+        <HabitTileActions h={h} state={state} model={model} pending={pending} onQuick={onQuick} />
       </div>
 
       <div className="relative flex flex-col gap-3">
         <HabitTileValue h={h} state={state} model={model} onHero={onQuick} celebrate={lingering} />
       </div>
-
-      {zoom && (
-        <HabitZoom h={h} total={total} r={r} block={block} onQuick={onQuick} onClose={closeZoom} />
-      )}
     </div>
   )
 }
