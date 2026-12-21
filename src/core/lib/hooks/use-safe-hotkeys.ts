@@ -5,6 +5,7 @@ const OVERLAY_FOCUS_SELECTOR =
   '[role="dialog"], [role="alertdialog"], [data-slot="drawer-content"], [data-slot="dialog-content"], [data-hotkeys-block]'
 const OVERLAY_OPEN_SELECTOR =
   '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]'
+const FLOATING_MENU_SELECTOR = '[data-slot="popover-content"], [role="menu"], [role="listbox"]'
 
 // Chequeo imperativo de si hay un overlay modal abierto o el foco está dentro de un contenedor
 // bloqueante (`data-hotkeys-block` = editor inline sin overlay como NotebookEditCard).
@@ -14,6 +15,12 @@ export function isOverlayOpen(): boolean {
   // Fallback por si el foco aún está en el trigger (1 frame después de abrir)
   const anyOpen = !!document.querySelector(OVERLAY_OPEN_SELECTOR)
   return inOverlay || anyOpen
+}
+
+// Chequeo imperativo de si hay un popover, menú o listbox flotante abierto (excluye dialogs para
+// superficies que ya viven dentro de un Dialog, como el editor de Skills dentro de Ajustes).
+export function isFloatingMenuOpen(): boolean {
+  return !!document.querySelector(FLOATING_MENU_SELECTOR)
 }
 
 // Store compartido a nivel de módulo: un solo MutationObserver + 2 listeners de foco en lugar de
