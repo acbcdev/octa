@@ -122,6 +122,22 @@ test("listGrants y revokeGrant delegan en supabase.auth.oauth", async () => {
   expect(oauth.revokeGrant).toHaveBeenCalledWith({ clientId: "c1" })
 })
 
+test("listGrants normaliza uri y logo_uri ausentes a string vacío", async () => {
+  oauth.listGrants.mockResolvedValue({
+    data: [
+      {
+        client: { id: "c1", name: "MCP Client" },
+        scopes: ["openid"],
+        granted_at: "2026-12-21T00:00:00Z",
+      },
+    ],
+    error: null,
+  })
+
+  const [grant] = await store.oauth.listGrants()
+  expect(grant.client).toEqual({ id: "c1", name: "MCP Client", uri: "", logoUri: "" })
+})
+
 test("propaga errores de supabase.auth.oauth", async () => {
   const err = new Error("expired")
   oauth.getAuthorizationDetails.mockResolvedValue({ data: null, error: err })

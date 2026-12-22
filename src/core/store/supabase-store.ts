@@ -10,16 +10,17 @@ import type {
   Writable,
 } from "@/core/store/types"
 
+// Los tipos de auth-js declaran `uri` y `logo_uri` obligatorios, pero la API puede omitirlos.
 const mapOAuthClient = (c: {
   id: string
   name: string
-  uri: string
-  logo_uri: string
+  uri?: string
+  logo_uri?: string
 }): OAuthClient => ({
   id: c.id,
   name: c.name,
-  uri: c.uri,
-  logoUri: c.logo_uri,
+  uri: c.uri ?? "",
+  logoUri: c.logo_uri ?? "",
 })
 
 // Adapter contra Supabase — el default (CONTEXT.md, "Stack cerrado").
