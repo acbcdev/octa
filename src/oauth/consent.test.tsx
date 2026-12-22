@@ -140,6 +140,7 @@ test("muestra cliente, origen de redirect_uri, scopes y explicación; Autorizar 
   expect(screen.getByText("https://claude.ai/api/mcp/auth_callback")).toBeInTheDocument()
   expect(screen.getByText("openid")).toBeInTheDocument()
   expect(screen.getByText("email")).toBeInTheDocument()
+  expect(screen.getByText(/podrá ver tu email$/i)).toBeInTheDocument()
   expect(screen.getByText("offline_access")).toBeInTheDocument()
   expect(
     screen.getByText(/leer, crear, modificar y borrar tus notas, notebooks y hábitos/i),
