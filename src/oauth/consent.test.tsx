@@ -141,7 +141,10 @@ test("muestra cliente, origen de redirect_uri, scopes y explicación; Autorizar 
   expect(screen.getByText("openid")).toBeInTheDocument()
   expect(screen.getByText("email")).toBeInTheDocument()
   expect(screen.getByText("offline_access")).toBeInTheDocument()
-  expect(screen.getByText(/notas, notebooks y hábitos/i)).toBeInTheDocument()
+  expect(
+    screen.getByText(/leer, crear y modificar tus notas, notebooks y hábitos/i),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/solo si vos iniciaste esta conexión/i)).toBeInTheDocument()
   expect(screen.getByText("ana@example.com")).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole("button", { name: "Autorizar" }))

@@ -220,7 +220,11 @@ function ConsentBody({
         <p className="eyebrow text-muted-foreground">Alcance</p>
         <ScopePills scopes={request.scopes} label="Scopes solicitados" />
         <p className="text-sm text-muted-foreground">
-          El acceso opera sobre tus notas, notebooks y hábitos bajo tu cuenta (protegido por RLS).
+          Podrá leer, crear y modificar tus notas, notebooks y hábitos. No podrá borrarlos ni ver
+          tus skills.
+        </p>
+        <p className="text-sm font-medium">
+          Autorizá solo si vos iniciaste esta conexión y reconocés el destino.
         </p>
       </div>
 
