@@ -82,7 +82,6 @@ function byLastReadDesc(a: { last_read: string | null }, b: { last_read: string 
   if (b.last_read === null) return -1
   return b.last_read.localeCompare(a.last_read)
 }
-}
 
 const STATUS_BY_TONE: Record<Tone, WidgetHabitStatus> = {
   done: "done",
@@ -115,7 +114,7 @@ function formatValueText(
   pct: number,
   compact: boolean,
 ): string {
-  if (status === "done") return "✓"
+  if (status === "done") return ""
   if (status === "clean") return "limpio"
   if (status === "over") return `+${total - target}`
   if (h.metric === "check") return "hoy"

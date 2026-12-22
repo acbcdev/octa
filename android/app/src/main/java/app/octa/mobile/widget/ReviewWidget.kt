@@ -45,14 +45,14 @@ class ReviewWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val raw = WidgetStore.readSummaryJson(context)
         val summary = WidgetStore.parseReview(raw)
-        val stale = summary == null || WidgetStore.isStale(summary.day)
+        val isStale = summary != null && WidgetStore.isStale(summary.day)
 
         provideContent {
             val size = LocalSize.current
             val openApp = actionStartActivity<MainActivity>()
 
             when {
-                stale || summary == null -> StaleOrEmptyCard(
+                summary == null || isStale -> StaleOrEmptyCard(
                     context = context,
                     text = "Abrí la app",
                     watermarkRes = R.drawable.ic_widget_book_open,

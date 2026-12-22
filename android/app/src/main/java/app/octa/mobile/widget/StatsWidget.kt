@@ -69,7 +69,7 @@ class StatsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val raw = WidgetStore.readSummaryJson(context)
         val summary = WidgetStore.parseStats(raw)
-        val stale = summary == null || WidgetStore.isStale(summary.day)
+        val isStale = summary != null && WidgetStore.isStale(summary.day)
 
         provideContent {
             val size = LocalSize.current
@@ -79,7 +79,7 @@ class StatsWidget : GlanceAppWidget() {
                 summary.days.all { it.total == 0 }
 
             when {
-                stale || summary == null -> StaleOrEmptyCard(
+                summary == null || isStale -> StaleOrEmptyCard(
                     context = context,
                     text = "Abrí la app",
                     watermarkRes = R.drawable.ic_widget_target,

@@ -201,8 +201,8 @@ describe("buildWidgetSummary", () => {
       target: 1,
       pct: 100,
       status: "done",
-      valueText: "✓",
-      compactValueText: "✓",
+      valueText: "",
+      compactValueText: "",
     })
     expect(byId.h4).toMatchObject({
       total: 0,
