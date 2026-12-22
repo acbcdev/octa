@@ -31,6 +31,7 @@ import { ReminderSync } from "@/core/notifications/reminder-sync"
 import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
 import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
+import { WidgetSync } from "@/core/widget/sync"
 import { returnTo } from "@/login/return-to"
 
 // Code splitting por ruta: tiptap/lowlight (el grueso del bundle) solo baja al abrir un notebook/nota.
@@ -212,6 +213,7 @@ function ShellContent({
       )}
       <HabitTimerHost />
       <ReminderSync />
+      <WidgetSync />
       {jumps.map(([n, c]) => (
         <NotebookHotkey key={n} n={n} id={c.id} />
       ))}
