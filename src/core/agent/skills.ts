@@ -53,15 +53,13 @@ export function effectiveSkills(rows: SkillRow[]): EffectiveSkill[] {
   })
   const created = rows
     .filter((r) => !builtinNames.has(r.name))
-    .map(
-      (r): EffectiveSkill => ({
-        name: r.name,
-        description: r.description,
-        prompt: r.prompt,
-        builtin: false,
-        id: r.id,
-      }),
-    )
+    .map((r): EffectiveSkill => ({
+      name: r.name,
+      description: r.description,
+      prompt: r.prompt,
+      builtin: false,
+      id: r.id,
+    }))
   return [...fromBuiltin, ...created]
 }
 

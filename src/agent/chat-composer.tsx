@@ -305,11 +305,13 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const openId = open?.id
   const input = useRef<HTMLTextAreaElement>(null)
-  const [state, dispatch] = useReducer(
-    composerReducer,
-    openId,
-    (ctxId): ComposerState => ({ draft: "", caret: 0, picked: [], chipOff: false, ctxId }),
-  )
+  const [state, dispatch] = useReducer(composerReducer, openId, (ctxId): ComposerState => ({
+    draft: "",
+    caret: 0,
+    picked: [],
+    chipOff: false,
+    ctxId,
+  }))
   // El chip quitado vuelve al cambiar lo abierto (contexto por turno, no preferencia).
   if (state.ctxId !== openId) dispatch({ type: "context", id: openId })
 
