@@ -1,0 +1,298 @@
+import { describe, expect, it } from "vitest"
+import { dailyCompliance } from "@/core/store/derive"
+import type { Habit } from "@/core/types/database"
+import type { Snapshot } from "@/core/store/types"
+import { buildWidgetSummary } from "./summary"
+
+const NOW = new Date(2026, 11, 22, 10, 0, 0) // 2026-12-22 local
+
+function makeHabit(overrides: Partial<Habit> & { id: string; name: string }): Habit {
+  return {
+    user_id: "u1",
+    icon: null,
+    kind: "good",
+    metric: "count",
+    target: 1,
+    period: "day",
+    days: null,
+    tracks: null,
+    deleted_at: null,
+    created_at: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  }
+}
+
+const emptySnap = (overrides: Partial<Snapshot> = {}): Snapshot => ({
+  notebooks: [],
+  notes: [],
+  reads: [],
+  habits: [],
+  habitLog: [],
+  ...overrides,
+})
+
+describe("buildWidgetSummary", () => {
+  it("devuelve estado vacío cuando no hay hábitos", () => {
+    const summary = buildWidgetSummary(emptySnap(), NOW)
+    expect(summary).toEqual({
+      day: "2026-12-22",
+      updatedAt: NOW.toISOString(),
+      habits: {
+        met: 0,
+        total: 0,
+        items: [],
+      },
+    })
+  })
+
+  it("arma el resumen normal con pendientes primero y valores cortos", () => {
+    const snap = emptySnap({
+      habits: [
+        makeHabit({
+          id: "h1",
+          name: "Meditar",
+          metric: "check",
+          target: 1,
+          created_at: "2026-12-01T01:00:00.000Z",
+        }),
+        makeHabit({
+          id: "h2",
+          name: "Agua",
+          icon: "lucide:GlassWater",
+          metric: "count",
+          target: 8,
+          created_at: "2026-12-01T02:00:00.000Z",
+        }),
+        makeHabit({
+          id: "h3",
+          name: "Leer",
+          metric: "time",
+          target: 1800, // 30 min
+          created_at: "2026-12-01T03:00:00.000Z",
+        }),
+        makeHabit({
+          id: "h4",
+          name: "Sin azúcar",
+          kind: "bad",
+          metric: "count",
+          target: 0,
+          created_at: "2026-12-01T04:00:00.000Z",
+        }),
+        makeHabit({
+          id: "h5",
+          name: "Redes",
+          kind: "bad",
+          metric: "count",
+          target: 1,
+          created_at: "2026-12-01T05:00:00.000Z",
+        }),
+        makeHabit({
+          id: "h6",
+          name: "Caminar",
+          metric: "check",
+          target: 1,
+          created_at: "2026-12-01T06:00:00.000Z",
+        }),
+      ],
+      habitLog: [
+        { habit_id: "h1", day: "2026-12-22", amount: 1, target: 1 },
+        { habit_id: "h2", day: "2026-12-22", amount: 5, target: 8 },
+        { habit_id: "h3", day: "2026-12-22", amount: 900, target: 1800 }, // 15 min
+        { habit_id: "h5", day: "2026-12-22", amount: 3, target: 1 },
+      ],
+    })
+
+    const summary = buildWidgetSummary(snap, NOW)
+    const today = dailyCompliance(snap, NOW).at(-1)!
+
+    expect(summary.day).toBe("2026-12-22")
+    expect(summary.habits.met).toBe(today.met)
+    expect(summary.habits.total).toBe(today.total)
+    expect(summary.habits.met).toBe(2) // Meditar + Sin azúcar
+    expect(summary.habits.total).toBe(6)
+
+    // Pendientes (y pasados) primero, luego cumplidos/limpios, preservando created_at.
+    expect(summary.habits.items.map((i) => i.id)).toEqual(["h2", "h3", "h5", "h6", "h1", "h4"])
+
+    const byId = Object.fromEntries(summary.habits.items.map((i) => [i.id, i]))
+    expect(byId.h2).toMatchObject({
+      total: 5,
+      target: 8,
+      pct: 63,
+      status: "pending",
+      valueText: "5/8",
+      compactValueText: "5/8",
+    })
+    expect(byId.h3).toMatchObject({
+      total: 15,
+      target: 30,
+      pct: 50,
+      status: "pending",
+      valueText: "15/30 min",
+      compactValueText: "15/30",
+    })
+    expect(byId.h5).toMatchObject({
+      total: 3,
+      target: 1,
+      pct: 0,
+      status: "over",
+      valueText: "+2",
+      compactValueText: "+2",
+    })
+    expect(byId.h6).toMatchObject({
+      total: 0,
+      target: 1,
+      pct: 0,
+      status: "pending",
+      valueText: "hoy",
+      compactValueText: "hoy",
+    })
+    expect(byId.h1).toMatchObject({
+      total: 1,
+      target: 1,
+      pct: 100,
+      status: "done",
+      valueText: "✓",
+      compactValueText: "✓",
+    })
+    expect(byId.h4).toMatchObject({
+      total: 0,
+      target: 0,
+      pct: 100,
+      status: "clean",
+      valueText: "limpio",
+      compactValueText: "limpio",
+    })
+  })
+
+  it("maneja hábitos sin filas en habitLog y valores compactos mayores a 7 caracteres", () => {
+    const snap = emptySnap({
+      habits: [
+        makeHabit({
+          id: "h1",
+          name: "Pasos",
+          metric: "count",
+          target: 10000,
+        }),
+      ],
+    })
+
+    const summary = buildWidgetSummary(snap, NOW)
+    expect(summary.habits.met).toBe(0)
+    expect(summary.habits.total).toBe(1)
+    expect(summary.habits.items[0]).toMatchObject({
+      total: 0,
+      target: 10000,
+      pct: 0,
+      status: "pending",
+      valueText: "0/10000",
+      compactValueText: "0/10000", // 7 chars exactos
+    })
+
+    const snapLong = emptySnap({
+      habits: [
+        makeHabit({
+          id: "h1",
+          name: "Pasos",
+          metric: "count",
+          target: 10000,
+        }),
+      ],
+      habitLog: [{ habit_id: "h1", day: "2026-12-22", amount: 5000, target: 10000 }],
+    })
+    const longSummary = buildWidgetSummary(snapLong, NOW)
+    expect(longSummary.habits.items[0]).toMatchObject({
+      pct: 50,
+      compactValueText: "50%", // "5000/10000" tiene 10 chars > 7
+    })
+  })
+
+  it("incluye semanales y mensuales en items pero NO los cuenta en met/total", () => {
+    const snap = emptySnap({
+      habits: [
+        makeHabit({
+          id: "d1",
+          name: "Agua",
+          period: "day",
+          target: 1,
+          created_at: "2026-12-01T01:00:00.000Z",
+        }),
+        makeHabit({
+          id: "w1",
+          name: "Gimnasio",
+          period: "week",
+          target: 3,
+          created_at: "2026-12-01T02:00:00.000Z",
+        }),
+        makeHabit({
+          id: "m1",
+          name: "Llamar a mamá",
+          period: "month",
+          target: 2,
+          created_at: "2026-12-01T03:00:00.000Z",
+        }),
+      ],
+      habitLog: [
+        { habit_id: "d1", day: "2026-12-22", amount: 1, target: 1 },
+        { habit_id: "w1", day: "2026-12-22", amount: 1, target: 3 },
+        { habit_id: "m1", day: "2026-12-10", amount: 1, target: 2 },
+      ],
+    })
+
+    const summary = buildWidgetSummary(snap, NOW)
+    const today = dailyCompliance(snap, NOW).at(-1)!
+
+    expect(summary.habits.met).toBe(today.met)
+    expect(summary.habits.total).toBe(today.total)
+    expect(summary.habits.met).toBe(1)
+    expect(summary.habits.total).toBe(1)
+    expect(summary.habits.items.map((i) => i.id)).toEqual(["w1", "m1", "d1"])
+    expect(summary.habits.items[0].valueText).toBe("1/3 sem")
+    expect(summary.habits.items[1].valueText).toBe("1/2 mes")
+    expect(summary.habits.items[0].compactValueText).toBe("1/3")
+    expect(summary.habits.items[1].compactValueText).toBe("1/2")
+  })
+
+  it("actualiza day, met/total e items al cambiar de día", () => {
+    const snap = emptySnap({
+      habits: [makeHabit({ id: "h1", name: "Meditar", metric: "check", target: 1 })],
+      habitLog: [{ habit_id: "h1", day: "2026-12-22", amount: 1, target: 1 }],
+    })
+
+    const todaySummary = buildWidgetSummary(snap, NOW)
+    expect(todaySummary.day).toBe("2026-12-22")
+    expect(todaySummary.habits.met).toBe(1)
+    expect(todaySummary.habits.items[0].status).toBe("done")
+
+    const tomorrow = new Date(2026, 11, 23, 0, 5, 0)
+    const tomorrowSummary = buildWidgetSummary(snap, tomorrow)
+    expect(tomorrowSummary.day).toBe("2026-12-23")
+    expect(tomorrowSummary.habits.met).toBe(0)
+    expect(tomorrowSummary.habits.total).toBe(1)
+    expect(tomorrowSummary.habits.items[0].status).toBe("pending")
+    expect(tomorrowSummary.habits.items[0].valueText).toBe("hoy")
+  })
+
+  it("incluye el hábito tracks = 'reads' y coincide con dailyCompliance", () => {
+    const snap = emptySnap({
+      habits: [
+        makeHabit({ id: "r1", name: "Leer notas", tracks: "reads", metric: "count", target: 3 }),
+      ],
+      reads: [
+        { note_id: "n1", read_at: new Date(2026, 11, 22, 8, 0).toISOString(), grade: null },
+        { note_id: "n2", read_at: new Date(2026, 11, 22, 9, 0).toISOString(), grade: null },
+      ],
+    })
+
+    const summary = buildWidgetSummary(snap, NOW)
+    const today = dailyCompliance(snap, NOW).at(-1)!
+    expect(summary.habits.met).toBe(today.met)
+    expect(summary.habits.total).toBe(today.total)
+    expect(summary.habits.items[0]).toMatchObject({
+      id: "r1",
+      total: 2,
+      target: 3,
+      valueText: "2/3",
+    })
+  })
+})

@@ -1,0 +1,120 @@
+import { dayKey } from "@/core/lib/day"
+import { dailyCompliance, habitState } from "@/core/store/derive"
+import { habitTileState, type Tone } from "@/habits/habit-tile-state"
+import { displayAmount, displayTarget, unit } from "@/habits/habits"
+import type { Habit, HabitKind, HabitMetric, HabitPeriod } from "@/core/types/database"
+import type { Snapshot } from "@/core/store/types"
+
+export type WidgetHabitStatus = "done" | "clean" | "over" | "pending"
+
+export type WidgetHabitItem = {
+  id: string
+  name: string
+  icon: string | null
+  kind: HabitKind
+  period: HabitPeriod
+  metric: HabitMetric
+  total: number
+  target: number
+  pct: number
+  status: WidgetHabitStatus
+  valueText: string
+  compactValueText: string
+}
+
+// Resumen de widget (ADR 0029): cache de solo lectura para los widgets nativos.
+// Tickets 05 (stats), 06 (review) y 10 (notebooks) extienden este shape.
+export type WidgetSummary = {
+  day: string
+  updatedAt: string
+  habits: {
+    met: number
+    total: number
+    items: WidgetHabitItem[]
+  }
+}
+
+const STATUS_BY_TONE: Record<Tone, WidgetHabitStatus> = {
+  done: "done",
+  clean: "clean",
+  over: "over",
+  off: "pending",
+  idle: "pending",
+}
+
+const PERIOD_SUFFIX: Record<HabitPeriod, string> = {
+  day: "",
+  week: " sem",
+  month: " mes",
+}
+
+const IS_DONE: Record<WidgetHabitStatus, number> = {
+  pending: 0,
+  over: 0,
+  done: 1,
+  clean: 1,
+}
+
+const COMPACT_MAX_LEN = 7
+
+function formatValueText(
+  h: Pick<Habit, "metric" | "period">,
+  status: WidgetHabitStatus,
+  total: number,
+  target: number,
+  pct: number,
+  compact: boolean,
+): string {
+  if (status === "done") return "✓"
+  if (status === "clean") return "limpio"
+  if (status === "over") return `+${total - target}`
+  if (h.metric === "check") return "hoy"
+  const ratio = `${total}/${target}`
+  if (compact) return ratio.length > COMPACT_MAX_LEN ? `${pct}%` : ratio
+  return `${ratio}${unit(h)}${PERIOD_SUFFIX[h.period]}`
+}
+
+export function buildWidgetSummary(snap: Snapshot, now = new Date()): WidgetSummary {
+  const compliance = dailyCompliance(snap, now).at(-1)
+  const met = compliance?.met ?? 0
+  const total = compliance?.total ?? 0
+
+  const items: WidgetHabitItem[] = snap.habits
+    .toSorted((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((h) => {
+      const state = habitState(snap, h.id, now)
+      const rawTotal = state?.total ?? 0
+      const tile = habitTileState(h, rawTotal, false, null)
+      const status = STATUS_BY_TONE[tile.tone]
+      const displayTotal = displayAmount(h, rawTotal)
+      const displayGoal = displayTarget(h)
+      const pct =
+        status === "over"
+          ? 0
+          : status === "clean" || status === "done"
+            ? 100
+            : Math.round(tile.block)
+
+      return {
+        id: h.id,
+        name: h.name,
+        icon: h.icon,
+        kind: h.kind,
+        period: h.period,
+        metric: h.metric,
+        total: displayTotal,
+        target: displayGoal,
+        pct,
+        status,
+        valueText: formatValueText(h, status, displayTotal, displayGoal, pct, false),
+        compactValueText: formatValueText(h, status, displayTotal, displayGoal, pct, true),
+      }
+    })
+    .toSorted((a, b) => IS_DONE[a.status] - IS_DONE[b.status])
+
+  return {
+    day: dayKey(now),
+    updatedAt: now.toISOString(),
+    habits: { met, total, items },
+  }
+}
