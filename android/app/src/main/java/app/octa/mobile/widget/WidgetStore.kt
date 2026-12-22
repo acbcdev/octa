@@ -30,6 +30,15 @@ data class HabitsSummary(
     val icons: JSONObject?,
 )
 
+data class ReviewSummary(
+    val day: String,
+    val today: Int,
+    val goal: Int?,
+    val streak: Int,
+    val met: Boolean,
+    val pct: Int,
+)
+
 object WidgetStore {
     const val PREFS_NAME = "octa_widgets"
     const val KEY_SUMMARY = "summary"
@@ -83,6 +92,28 @@ object WidgetStore {
                 }
             }
             HabitsSummary(day = day, met = met, total = total, items = items, icons = icons)
+        }.getOrNull()
+    }
+
+    fun parseReview(json: String?): ReviewSummary? {
+        if (json.isNullOrBlank()) return null
+        return runCatching {
+            val root = JSONObject(json)
+            val day = root.optString("day", "")
+            val reviewObj = root.optJSONObject("review") ?: return null
+            val today = reviewObj.optInt("today", 0)
+            val goal = if (reviewObj.isNull("goal")) null else reviewObj.optInt("goal")
+            val streak = reviewObj.optInt("streak", 0)
+            val met = reviewObj.optBoolean("met", false)
+            val pct = reviewObj.optInt("pct", 0).coerceIn(0, 100)
+            ReviewSummary(
+                day = day,
+                today = today,
+                goal = goal,
+                streak = streak,
+                met = met,
+                pct = pct,
+            )
         }.getOrNull()
     }
 

@@ -6,4 +6,6 @@
     <string name="custom_url_scheme">app.octa.mobile</string>
     <string name="widget_habits_label">Hábitos</string>
     <string name="widget_habits_description">Progreso de hábitos de hoy</string>
+    <string name="widget_review_label">Repaso</string>
+    <string name="widget_review_description">Notas leídas hoy y racha de lectura</string>
 </resources>
