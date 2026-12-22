@@ -57,9 +57,22 @@ data class ReviewSummary(
     val pct: Int,
 )
 
+data class WidgetNotebookItem(
+    val id: String,
+    val name: String,
+    val icon: String?,
+    val rounds: Int,
+)
+
+data class NotebooksSummary(
+    val items: List<WidgetNotebookItem>,
+    val icons: JSONObject?,
+)
+
 object WidgetStore {
     const val PREFS_NAME = "octa_widgets"
     const val KEY_SUMMARY = "summary"
+    const val KEY_PENDING_ROUTE = "pending_route"
 
     fun saveSummaryJson(context: Context, json: String) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -71,6 +84,22 @@ object WidgetStore {
     fun readSummaryJson(context: Context): String? {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_SUMMARY, null)
+    }
+
+    fun savePendingRoute(context: Context, route: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PENDING_ROUTE, route)
+            .apply()
+    }
+
+    fun consumePendingRoute(context: Context): String? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val route = prefs.getString(KEY_PENDING_ROUTE, null)
+        if (route != null) {
+            prefs.edit().remove(KEY_PENDING_ROUTE).apply()
+        }
+        return route
     }
 
     fun isStale(summaryDay: String?, today: String = LocalDate.now().toString()): Boolean {
@@ -166,6 +195,29 @@ object WidgetStore {
                 met = met,
                 pct = pct,
             )
+        }.getOrNull()
+    }
+
+    fun parseNotebooks(json: String?): NotebooksSummary? {
+        if (json.isNullOrBlank()) return null
+        return runCatching {
+            val root = JSONObject(json)
+            val icons = root.optJSONObject("icons")
+            val array = root.optJSONArray("notebooks") ?: return NotebooksSummary(emptyList(), icons)
+            val items = mutableListOf<WidgetNotebookItem>()
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "").ifBlank { continue }
+                items.add(
+                    WidgetNotebookItem(
+                        id = id,
+                        name = obj.optString("name"),
+                        icon = if (obj.isNull("icon")) null else obj.optString("icon"),
+                        rounds = obj.optInt("rounds", 0).coerceAtLeast(0),
+                    )
+                )
+            }
+            NotebooksSummary(items = items, icons = icons)
         }.getOrNull()
     }
 

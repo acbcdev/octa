@@ -26,6 +26,7 @@ const sampleSummary: WidgetSummary = {
     todayTotal: 2,
   },
   review: { today: 2, goal: 3, streak: 1, met: false, pct: 67 },
+  notebooks: [],
 }
 
 describe("setWidgetSummary", () => {

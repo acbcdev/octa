@@ -10,4 +10,6 @@
     <string name="widget_stats_description">Cumplimiento de hábitos de los últimos 14 días</string>
     <string name="widget_review_label">Repaso</string>
     <string name="widget_review_description">Notas leídas hoy y racha de lectura</string>
+    <string name="widget_notebooks_label">Notebooks</string>
+    <string name="widget_notebooks_description">Notebooks activos recientes</string>
 </resources>

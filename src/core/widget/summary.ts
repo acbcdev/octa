@@ -1,5 +1,11 @@
 import { dayKey } from "@/core/lib/day"
-import { dailyCompliance, habitState, readGoal, readStats } from "@/core/store/derive"
+import {
+  dailyCompliance,
+  habitState,
+  notebooksPage,
+  readGoal,
+  readStats,
+} from "@/core/store/derive"
 import { habitTileState, type Tone } from "@/habits/habit-tile-state"
 import { displayAmount, displayTarget, unit } from "@/habits/habits"
 import type { Habit, HabitKind, HabitMetric, HabitPeriod } from "@/core/types/database"
@@ -47,8 +53,14 @@ export type WidgetReviewSummary = {
   pct: number
 }
 
+export type WidgetNotebookItem = {
+  id: string
+  name: string
+  icon: string | null
+  rounds: number
+}
+
 // Resumen de widget (ADR 0029): cache de solo lectura para los widgets nativos.
-// Ticket 10 (notebooks) extiende este shape.
 export type WidgetSummary = {
   day: string
   updatedAt: string
@@ -59,6 +71,17 @@ export type WidgetSummary = {
   }
   stats: WidgetStats
   review: WidgetReviewSummary
+  notebooks: WidgetNotebookItem[]
+}
+
+const NOTEBOOKS_LIMIT = 6
+
+function byLastReadDesc(a: { last_read: string | null }, b: { last_read: string | null }): number {
+  if (a.last_read === b.last_read) return 0
+  if (a.last_read === null) return 1
+  if (b.last_read === null) return -1
+  return b.last_read.localeCompare(a.last_read)
+}
 }
 
 const STATUS_BY_TONE: Record<Tone, WidgetHabitStatus> = {
@@ -164,6 +187,17 @@ export function buildWidgetSummary(snap: Snapshot, now = new Date()): WidgetSumm
     pct: goal !== null && goal > 0 ? Math.min(100, Math.round((todayReads / goal) * 100)) : 0,
   }
 
+  const notebooks: WidgetNotebookItem[] = notebooksPage(snap, {
+    q: "",
+    status: "active",
+    sort: "recientes",
+    page: 1,
+    pageSize: 1000,
+  })
+    .rows.toSorted(byLastReadDesc)
+    .slice(0, NOTEBOOKS_LIMIT)
+    .map(({ id, name, icon, rounds }) => ({ id, name, icon, rounds }))
+
   return {
     day: dayKey(now),
     updatedAt: now.toISOString(),
@@ -178,5 +212,6 @@ export function buildWidgetSummary(snap: Snapshot, now = new Date()): WidgetSumm
       todayTotal: total,
     },
     review,
+    notebooks,
   }
 }

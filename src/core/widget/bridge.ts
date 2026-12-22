@@ -3,6 +3,7 @@ import type { WidgetSummary } from "./summary"
 
 type WidgetBridgePlugin = {
   setSummary(options: { json: string }): Promise<void>
+  consumePendingRoute?(): Promise<{ route: string | null }>
 }
 
 let pluginPromise: Promise<WidgetBridgePlugin | null> | null = null
@@ -34,5 +35,17 @@ export async function setWidgetSummary(
     await plugin.setSummary({ json: JSON.stringify(payload) })
   } catch {
     // APK más viejo sin WidgetBridge o método ausente: no-op (ADR 0029).
+  }
+}
+
+export async function consumePendingWidgetRoute(): Promise<string | null> {
+  if (!isNative()) return null
+  const plugin = await loadPlugin()
+  if (!plugin?.consumePendingRoute) return null
+  try {
+    const result = await plugin.consumePendingRoute()
+    return result?.route ?? null
+  } catch {
+    return null
   }
 }

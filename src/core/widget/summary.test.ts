@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { dailyCompliance } from "@/core/store/derive"
-import type { Habit } from "@/core/types/database"
-import type { Snapshot } from "@/core/store/types"
+import type { Habit, Notebook } from "@/core/types/database"
+import type { NoteRef, Snapshot } from "@/core/store/types"
 import { buildWidgetSummary } from "./summary"
 
 const NOW = new Date(2026, 11, 22, 10, 0, 0) // 2026-12-22 local
@@ -18,6 +18,33 @@ function makeHabit(overrides: Partial<Habit> & { id: string; name: string }): Ha
     tracks: null,
     deleted_at: null,
     created_at: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  }
+}
+
+function makeNotebook(overrides: Partial<Notebook> & { id: string; name: string }): Notebook {
+  return {
+    user_id: "u1",
+    icon: null,
+    status: "active",
+    started_at: null,
+    finished_at: null,
+    source: null,
+    area: null,
+    imported: false,
+    deleted_at: null,
+    created_at: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  }
+}
+
+function makeNote(overrides: Partial<NoteRef> & { id: string; notebook_id: string }): NoteRef {
+  return {
+    title: overrides.id,
+    position: 0,
+    kind: "note",
+    created_at: "2026-12-01T00:00:00.000Z",
+    updated_at: "2026-12-01T00:00:00.000Z",
     ...overrides,
   }
 }
@@ -63,6 +90,7 @@ describe("buildWidgetSummary", () => {
         met: false,
         pct: 0,
       },
+      notebooks: [],
     })
   })
 
@@ -462,5 +490,100 @@ describe("buildWidgetSummary", () => {
         pct: 0,
       })
     })
+  })
+
+  it("lista solo notebooks active ordenados por last_read desc con sin leer al final", () => {
+    const snap = emptySnap({
+      notebooks: [
+        makeNotebook({
+          id: "n-paused",
+          name: "Pausado",
+          status: "paused",
+          created_at: "2026-12-10T00:00:00.000Z",
+        }),
+        makeNotebook({
+          id: "n-done",
+          name: "Terminado",
+          status: "done",
+          created_at: "2026-12-11T00:00:00.000Z",
+        }),
+        makeNotebook({
+          id: "n-unread-old",
+          name: "Sin leer viejo",
+          created_at: "2026-12-01T00:00:00.000Z",
+        }),
+        makeNotebook({
+          id: "n-unread-new",
+          name: "Sin leer nuevo",
+          created_at: "2026-12-05T00:00:00.000Z",
+        }),
+        makeNotebook({
+          id: "n-old-read",
+          name: "Leído antes",
+          icon: "lucide:Database",
+          created_at: "2026-12-02T00:00:00.000Z",
+        }),
+        makeNotebook({
+          id: "n-recent-read",
+          name: "Leído recién",
+          icon: "lucide:Sigma",
+          created_at: "2026-12-03T00:00:00.000Z",
+        }),
+      ],
+      notes: [
+        makeNote({ id: "a1", notebook_id: "n-recent-read" }),
+        makeNote({ id: "a2", notebook_id: "n-recent-read", position: 1 }),
+        makeNote({ id: "b1", notebook_id: "n-old-read" }),
+        makeNote({ id: "p1", notebook_id: "n-paused" }),
+        makeNote({ id: "d1", notebook_id: "n-done" }),
+      ],
+      reads: [
+        // n-recent-read: a1 leída 2 veces, a2 leída 1 vez → rounds = min(2, 1) = 1
+        { note_id: "a1", read_at: "2026-12-20T10:00:00.000Z", grade: null },
+        { note_id: "a1", read_at: "2026-12-22T09:00:00.000Z", grade: null },
+        { note_id: "a2", read_at: "2026-12-21T10:00:00.000Z", grade: null },
+        // n-old-read: b1 leída 3 veces → rounds = 3
+        { note_id: "b1", read_at: "2026-12-10T10:00:00.000Z", grade: null },
+        { note_id: "b1", read_at: "2026-12-11T10:00:00.000Z", grade: null },
+        { note_id: "b1", read_at: "2026-12-12T10:00:00.000Z", grade: null },
+        // paused/done no deben entrar aunque tengan lecturas más recientes
+        { note_id: "p1", read_at: "2026-12-22T12:00:00.000Z", grade: null },
+        { note_id: "d1", read_at: "2026-12-22T13:00:00.000Z", grade: null },
+      ],
+    })
+
+    const summary = buildWidgetSummary(snap, NOW)
+    expect(summary.notebooks).toEqual([
+      { id: "n-recent-read", name: "Leído recién", icon: "lucide:Sigma", rounds: 1 },
+      { id: "n-old-read", name: "Leído antes", icon: "lucide:Database", rounds: 3 },
+      { id: "n-unread-new", name: "Sin leer nuevo", icon: null, rounds: 0 },
+      { id: "n-unread-old", name: "Sin leer viejo", icon: null, rounds: 0 },
+    ])
+    for (const nb of summary.notebooks) {
+      expect(nb).not.toHaveProperty("last_read")
+    }
+  })
+
+  it("limita notebooks a 6 items", () => {
+    const snap = emptySnap({
+      notebooks: Array.from({ length: 8 }, (_, i) =>
+        makeNotebook({
+          id: `nb-${i}`,
+          name: `Notebook ${i}`,
+          created_at: `2026-12-0${i + 1}T00:00:00.000Z`,
+        }),
+      ),
+    })
+
+    const summary = buildWidgetSummary(snap, NOW)
+    expect(summary.notebooks).toHaveLength(6)
+    expect(summary.notebooks.map((nb) => nb.id)).toEqual([
+      "nb-7",
+      "nb-6",
+      "nb-5",
+      "nb-4",
+      "nb-3",
+      "nb-2",
+    ])
   })
 })
