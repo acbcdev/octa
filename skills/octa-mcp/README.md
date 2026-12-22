@@ -31,7 +31,9 @@ los **Skill** internos del chat de octa (ADR 0028).
      `Authorization: Bearer <jwt>`. **Nunca** usa `SUPABASE_SERVICE_ROLE_KEY`.
 - **Scopes y aislamiento:** Supabase Auth OAuth 2.1 Server solo expone scopes OIDC fijos
   (`openid`, `email`, `profile`, `phone`, `offline_access`); no existen scopes custom de
-  lectura/escritura en v1. El aislamiento por usuario lo garantiza 100% RLS.
+  lectura/escritura en v1. El aislamiento por usuario lo garantiza 100% RLS, que además niega a
+  los tokens OAuth borrar, escribir `read_log` y acceder a `skills` o Storage
+  (`supabase/migrations/0016_oauth_client_limits.sql`; aplicala antes de conectar clientes).
 - **Revocar acceso:** desde **Ajustes → Conexiones MCP** en octa (`listGrants` / `revokeGrant`).
 
 ## Conectar clientes MCP

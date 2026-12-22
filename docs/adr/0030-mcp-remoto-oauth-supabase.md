@@ -31,6 +31,10 @@ mismas policies RLS; la función nunca usa `service_role`.
   (`openid`, `email`, `profile`, `phone`, `offline_access`), no `notes:read`/`notes:write`. El
   aislamiento es 100% RLS por usuario; no se puede distinguir solo-lectura vs escritura por scope
   OAuth en v1.
+- **Límites por `client_id` en RLS (`0016_oauth_client_limits.sql`):** el token OAuth sirve contra
+  PostgREST y Storage directo, no solo contra las tools. Policies `restrictive` sobre el claim
+  `client_id` le niegan borrar (hard y soft), escribir `read_log` y tocar `skills` o Storage. Una
+  tabla nueva necesita su propia policy si el cliente externo no debe alcanzarla.
 - **7 tools compartidas:** `list_notes` y `search_notes` se consolidan en `find_notes` (`query?`
   opcional), dejando 4 de lectura + 3 de escritura (`create`, `update`, `log_habit_day`), sin
   borrado.
