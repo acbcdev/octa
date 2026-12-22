@@ -37,6 +37,6 @@ razón ya no aplica.
 - `Store.save(entity, input, { create })`: nuevo parámetro opcional para altas con id elegido por el
   cliente. Los Borradores del Agente crean notebooks/notas con el id que el modelo ya vio, y ese
   tiene que ser el definitivo; antes `save` con `id` era siempre una edición. Sin la flag nada cambia.
-- Un turno que solo crea (notebooks, notas, hábitos) no se puede deshacer: el Agente no tiene tool
-  de borrado, así que las creaciones no tienen inversa y quedan fuera de la pila de undo. Solo se
-  deshacen las ediciones (reaplican `before`).
+- Un turno que solo crea (notebooks, notas, hábitos) no se puede deshacer: las creaciones no
+  tienen inversa y quedan fuera de la pila de undo. Se deshacen las ediciones y, desde 2026-12-21,
+  los borrados de la tool `delete` (soft delete, ADR 0002): ambos reaplican `before`.

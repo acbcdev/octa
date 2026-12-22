@@ -31,13 +31,13 @@ mismas policies RLS; la función nunca usa `service_role`.
   (`openid`, `email`, `profile`, `phone`, `offline_access`), no `notes:read`/`notes:write`. El
   aislamiento es 100% RLS por usuario; no se puede distinguir solo-lectura vs escritura por scope
   OAuth en v1.
-- **Límites por `client_id` en RLS (`0016_oauth_client_limits.sql`):** el token OAuth sirve contra
+- **Límites por `client_id` en RLS (`0016_oauth_client_limits.sql`, `0017_oauth_soft_delete.sql`):** el token OAuth sirve contra
   PostgREST y Storage directo, no solo contra las tools. Policies `restrictive` sobre el claim
-  `client_id` le niegan borrar (hard y soft), escribir `read_log` y tocar `skills` o Storage. Una
+  `client_id` le niegan el hard delete, escribir `read_log` y tocar `skills` o Storage. Una
   tabla nueva necesita su propia policy si el cliente externo no debe alcanzarla.
-- **7 tools compartidas:** `list_notes` y `search_notes` se consolidan en `find_notes` (`query?`
-  opcional), dejando 4 de lectura + 3 de escritura (`create`, `update`, `log_habit_day`), sin
-  borrado.
+- **8 tools compartidas:** `list_notes` y `search_notes` se consolidan en `find_notes` (`query?`
+  opcional), dejando 4 de lectura + 4 de escritura (`create`, `update`, `delete`,
+  `log_habit_day`). `delete` (2026-12-21, revierte el "sin borrado" de v1) es soft delete (ADR 0002).
 - **Dos superficies de consentimiento/gestión:** `/oauth/consent` (puerta de auth externa, como
   `/login`, no una cuarta pantalla de uso diario) y una sección **Conexiones MCP** en Ajustes
   (`listGrants` / `revokeGrant`).

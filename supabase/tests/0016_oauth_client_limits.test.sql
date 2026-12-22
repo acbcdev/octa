@@ -1,4 +1,4 @@
--- Test de 0016: qué puede y qué no un token OAuth (claim client_id) frente a la sesión de la app.
+-- Test de 0016 + 0017: qué puede y qué no un token OAuth (claim client_id) frente a la sesión de la app.
 -- Corre TODAS las migraciones reales sobre stubs mínimos de auth/storage. Postgres vacío y
 -- descartable (crea los roles anon/authenticated si faltan):
 --
@@ -42,6 +42,7 @@ create function storage.foldername(name text) returns text[] language sql immuta
 \ir ../migrations/0014_habit_tracks_reads.sql
 \ir ../migrations/0015_skills.sql
 \ir ../migrations/0016_oauth_client_limits.sql
+\ir ../migrations/0017_oauth_soft_delete.sql
 
 grant usage on schema public, auth, storage to authenticated;
 grant all on all tables in schema public, storage to authenticated;
@@ -100,10 +101,10 @@ insert into cases values
   ('delete from habits', 1, 0),
   ('delete from habit_log', 1, 0),
   ('delete from read_log', 1, 0),
-  -- Soft delete.
-  ('update notebooks set deleted_at = now()', 1, -1),
-  ('update notes set deleted_at = now()', 1, -1),
-  ('update habits set deleted_at = now()', 1, -1),
+  -- Soft delete: permitido desde 0017.
+  ('update notebooks set deleted_at = now()', 1, 1),
+  ('update notes set deleted_at = now()', 1, 1),
+  ('update habits set deleted_at = now()', 1, 1),
   -- read_log es sólo lectura.
   ($q$insert into read_log (note_id) values ('00000000-0000-0000-0000-00000000000b')$q$, 1, -1),
   ('update read_log set read_at = now()', 1, 0),

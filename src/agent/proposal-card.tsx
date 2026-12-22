@@ -9,7 +9,7 @@ import { ChatMarkdown } from "@/agent/chat-markdown"
 import { keyedItems } from "@/core/lib/keyed-items"
 import { diffLines } from "@/core/agent/diff"
 import { opTargetKey, type Proposal } from "@/core/agent/agent-chat"
-import type { Op } from "@/core/agent/tool"
+import { isDelete, type Op } from "@/core/agent/tool"
 import { docToMarkdown } from "@/core/lib/tiptap-markdown"
 import type { TiptapDoc } from "@/core/types/database"
 
@@ -54,16 +54,20 @@ function OpView({ op, view, tabs }: { op: Op; view: "diff" | "nota"; tabs?: Reac
   const before = op.before as Record<string, unknown> | null
   const md = (d: unknown) => docToMarkdown(d as TiptapDoc)
   const edit = isEdit(op)
+  const kind = op.entity === "notes" ? (edit ? "Nota editada" : "Nota nueva") : "Cambio"
   const fields = Object.keys(after).filter(
-    (k) => k !== "id" && k !== "content" && k !== "title" && (!before || before[k] !== after[k]),
+    (k) =>
+      k !== "id" &&
+      k !== "deleted_at" &&
+      k !== "content" &&
+      k !== "title" &&
+      (!before || before[k] !== after[k]),
   )
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="mono-dim">
-            {op.entity === "notes" ? (edit ? "Nota editada" : "Nota nueva") : "Cambio"}
-          </span>
+          <span className="mono-dim">{isDelete(op) ? "Borrado" : kind}</span>
           <h3 className="text-base leading-snug font-medium break-words">
             {typeof after.title === "string" && after.title ? after.title : clean(op.label)}
           </h3>

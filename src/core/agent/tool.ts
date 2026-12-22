@@ -24,6 +24,9 @@ export type Op<E extends Writable = Writable> = {
   after: WriteInput[E]
 }
 
+// Borrar es una edición de `deleted_at` (ADR 0002).
+export const isDelete = (op: Op) => !!(op.after as { deleted_at?: string | null }).deleted_at
+
 // `read` nunca pide aprobación. `safe` = aditiva (crear, loguear); `unsafe` = pisa algo existente.
 // El nivel de aprobación (ticket 06) decide con esto; hoy todo escribe vía Propuesta.
 export type ToolRisk = "read" | "safe" | "unsafe"

@@ -142,7 +142,7 @@ test("muestra cliente, origen de redirect_uri, scopes y explicación; Autorizar 
   expect(screen.getByText("email")).toBeInTheDocument()
   expect(screen.getByText("offline_access")).toBeInTheDocument()
   expect(
-    screen.getByText(/leer, crear y modificar tus notas, notebooks y hábitos/i),
+    screen.getByText(/leer, crear, modificar y borrar tus notas, notebooks y hábitos/i),
   ).toBeInTheDocument()
   expect(screen.getByText(/solo si vos iniciaste esta conexión/i)).toBeInTheDocument()
   expect(screen.getByText("ana@example.com")).toBeInTheDocument()

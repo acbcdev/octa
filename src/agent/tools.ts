@@ -1,4 +1,5 @@
 import type { AgentTool, WriteTool } from "@/core/agent/tool"
+import type { NoteInput } from "@/core/store/types"
 import { habitsTools } from "@/habits/habits.tools"
 import { notebooksTools } from "@/notebooks/notebooks.tools"
 import { notesTools } from "@/notes/notes.tools"
@@ -51,6 +52,42 @@ function facade(action: "create" | "update", risk: "safe" | "unsafe", intro: str
   }
 }
 
+const DELETABLE = {
+  notebook: { table: "notebooks", noun: "notebook" },
+  note: { table: "notes", noun: "nota" },
+  habit: { table: "habits", noun: "hábito" },
+} as const
+
+// Borrado lógico (ADR 0002): es un UPDATE de `deleted_at`, así que viaja como cualquier edición y
+// deshacer = re-aplicar `before`. El cast: los `*Input` no exponen `deleted_at` porque la UI borra
+// con `store.softDelete`.
+const deleteTool: WriteTool = {
+  name: "delete",
+  description:
+    "Propone borrar un notebook, una nota o un hábito según `entity`, por id. Solo si el usuario lo pidió. Borrar un notebook no borra sus notas.",
+  risk: "unsafe",
+  schema: {
+    type: "object",
+    properties: { entity: { enum: ENTITIES }, id: { type: "string" } },
+    required: ["entity", "id"],
+    additionalProperties: false,
+  },
+  async plan({ entity, id }, { view, now }) {
+    if (!Object.hasOwn(DELETABLE, entity as string))
+      throw new Error(`entity inválida «${entity}». Válidas: ${ENTITIES.join(", ")}`)
+    const { table, noun } = DELETABLE[entity as keyof typeof DELETABLE]
+    const rows: { id: string; name?: string; title?: string }[] = (await view.snapshot())[table]
+    const row = rows.find((r) => r.id === id)
+    if (!row) throw new Error(`No existe ${noun} con id ${id}`)
+    return {
+      entity: table,
+      label: `Borrar ${noun} «${row.name ?? (row.title || "(sin título)")}» (id ${row.id})`,
+      before: { id: row.id, deleted_at: null } as NoteInput,
+      after: { id: row.id, deleted_at: now.toISOString() } as NoteInput,
+    }
+  },
+}
+
 export const agentTools: AgentTool[] = [
   ...domain.filter((t) => !/^(create|update)_/.test(t.name)),
   facade(
@@ -63,4 +100,5 @@ export const agentTools: AgentTool[] = [
     "unsafe",
     "Propone editar un notebook, nota o hábito según `entity`; solo se tocan los campos que pasás. En note, `content` REEMPLAZA el cuerpo entero (Markdown): leé la nota con read_note y devolvé el texto completo con tu cambio.",
   ),
+  deleteTool,
 ]

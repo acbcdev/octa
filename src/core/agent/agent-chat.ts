@@ -8,7 +8,13 @@ import { userMessage, type Attachment } from "@/core/agent/attachments"
 import { CHATS_KEY, parseChats, upsertChat, type Chat, type Meter } from "@/core/agent/chats"
 import type { OpenContext } from "@/core/agent/prompt"
 import { matchSkill, type EffectiveSkill } from "@/core/agent/skills"
-import type { AgentTool, AgentView, Op, ToolContext } from "@/core/agent/tool"
+import {
+  isDelete,
+  type AgentTool,
+  type AgentView,
+  type Op,
+  type ToolContext,
+} from "@/core/agent/tool"
 import { runTurn, type TurnResult } from "@/core/agent/turn"
 
 export { MAX_STEPS, THINKING_BUDGET, thinkingMs, type TurnResult } from "@/core/agent/turn"
@@ -216,15 +222,28 @@ function createDrafts(store: Store) {
   const view: AgentView = {
     pending: () => new Set(proposed.flatMap(({ op }) => (op.after as { id?: string }).id ?? [])),
     async snapshot() {
-      return proposed.reduce(
-        (snap, { op }) => ENTITIES[op.entity].applyToSnapshot(snap, op),
+      const snap = proposed.reduce(
+        (acc, { op }) => ENTITIES[op.entity].applyToSnapshot(acc, op),
         await store.snapshot(),
       )
+      // Mismo contrato que el Store: sólo filas vivas, también con borrados sin aprobar.
+      const gone = new Set(
+        proposed.filter(({ op }) => isDelete(op)).map(({ op }) => (op.after as { id: string }).id),
+      )
+      if (!gone.size) return snap
+      const alive = (r: { id: string }) => !gone.has(r.id)
+      return {
+        ...snap,
+        notebooks: snap.notebooks.filter(alive),
+        notes: snap.notes.filter(alive),
+        habits: snap.habits.filter(alive),
+      }
     },
     async note(id) {
       const mine = proposed
         .map((p) => p.op)
         .filter((o) => o.entity === "notes" && (o.after as { id?: string }).id === id)
+      if (mine.some(isDelete)) throw new Error("Nota no encontrada")
       let note: Note
       if (mine[0]?.before === null) {
         note = {
@@ -329,6 +348,8 @@ async function changedSince(store: Store, ops: Op[]): Promise<string[]> {
   const loadSnapshot = () => (snapshot ??= store.snapshot())
   const matches = await mapConcurrent(rows, 8, async (op) => {
     const row = await ENTITIES[op.entity].currentRow(store, loadSnapshot, op)
+    // Tras un borrado, lo esperado es que la fila ya no esté viva.
+    if (isDelete(op)) return row === undefined
     return (
       row !== undefined &&
       Object.entries(op.after).every(([k, v]) => JSON.stringify(row[k]) === JSON.stringify(v))
@@ -537,7 +558,8 @@ export class AgentChat {
         execTool: async (t, args, toolCallId) => {
           if (t.risk === "read") return t.run(args, ctx)
           const op = await t.plan(args, ctx)
-          if (approval === "skip") {
+          // Borrar pide aprobación en todos los niveles.
+          if (approval === "skip" && !isDelete(op)) {
             const res = await applyOps(this.deps.store, [op])
             if (res.error) throw res.error
             turnApplied.push(...res.applied)

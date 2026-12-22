@@ -22,7 +22,7 @@ const LEVEL_ICONS: Record<ApprovalLevel, ComponentType<{ className?: string }>> 
 }
 
 // Selector del Nivel de aprobación en el composer; persiste por dispositivo. `skip` se tiñe de
-// warning: es el único nivel que puede borrar sin preguntar.
+// warning: es el único nivel que escribe sin preguntar (salvo borrar, que siempre pide).
 export function ApprovalPicker() {
   const level = useApprovalLevel()
   const current = APPROVAL_LEVELS.find((l) => l.id === level)!

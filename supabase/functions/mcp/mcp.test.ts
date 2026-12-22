@@ -212,11 +212,12 @@ Deno.test("mcp: initialize returns instructions requiring confirmation before wr
   assert.match(instructions, /confirmaci/i)
   assert.match(instructions, /create/)
   assert.match(instructions, /update/)
+  assert.match(instructions, /delete/)
   assert.match(instructions, /log_habit_day/)
   assert.match(instructions, /read_note/)
 })
 
-Deno.test("mcp: tools/list returns the exact 7 agentTools with annotations and write confirmation notices", async () => {
+Deno.test("mcp: tools/list returns the exact 8 agentTools with annotations and write confirmation notices", async () => {
   const handle = makeHandler()
   const body = await rpc(handle, "tools/list")
   const tools = body.result?.tools as Array<{
@@ -226,7 +227,7 @@ Deno.test("mcp: tools/list returns the exact 7 agentTools with annotations and w
   }>
   assert.deepEqual(
     tools.map((t) => t.name),
-    ["get_overview", "find_notes", "read_note", "get_habits", "log_habit_day", "create", "update"],
+    ["get_overview", "find_notes", "read_note", "get_habits", "log_habit_day", "create", "update", "delete"],
   )
 
   const byName = new Map(tools.map((t) => [t.name, t]))
@@ -241,10 +242,16 @@ Deno.test("mcp: tools/list returns the exact 7 agentTools with annotations and w
   assert.equal(byName.get("update")?.annotations.readOnlyHint, false)
   assert.equal(byName.get("update")?.annotations.destructiveHint, true)
 
-  for (const writeName of ["create", "update", "log_habit_day"]) {
+  assert.equal(byName.get("delete")?.annotations.readOnlyHint, false)
+  assert.equal(byName.get("delete")?.annotations.destructiveHint, true)
+
+  for (const writeName of ["create", "update", "delete", "log_habit_day"]) {
     assert.match(byName.get(writeName)?.description ?? "", /confirmaci/i, writeName)
   }
   assert.match(byName.get("update")?.description ?? "", /read_note/)
+  for (const name of ["create", "update", "delete"]) {
+    assert.match(byName.get(name)?.description ?? "", /al instante/, name)
+  }
 })
 
 Deno.test("mcp: tools/call rejects invalid arguments before touching view or applyOp", async () => {
@@ -277,6 +284,10 @@ Deno.test("mcp: tools/call rejects invalid arguments before touching view or app
     { name: "create", arguments: { entity: "notebook", name: "N", status: "invalid" } },
     { name: "create", arguments: { entity: "habit", name: "H", period: "decade" } },
     { name: "find_notes", arguments: { query: 42 } },
+    { name: "delete", arguments: { entity: "note" } },
+    { name: "delete", arguments: { entity: "note", id: " " } },
+    { name: "delete", arguments: { entity: "skill", id: "s1" } },
+    { name: "delete", arguments: { entity: "note", id: "n1", title: "x" } },
   ]
 
   for (const call of badCalls) {
@@ -286,7 +297,7 @@ Deno.test("mcp: tools/call rejects invalid arguments before touching view or app
   assert.equal(dbCalls, 0)
 })
 
-Deno.test("mcp: tools/call executes find_notes, create and log_habit_day using verified JWT session and empty pending", async () => {
+Deno.test("mcp: tools/call executes find_notes, create, log_habit_day and delete using verified JWT session and empty pending", async () => {
   const seenTokens: string[] = []
   const applied: Op[] = []
   const snap = {
@@ -386,7 +397,32 @@ Deno.test("mcp: tools/call executes find_notes, create and log_habit_day using v
     target: 20,
   })
 
-  assert.deepEqual(seenTokens, ["valid-jwt", "valid-jwt", "valid-jwt"])
+  for (const [entity, id, table] of [
+    ["notebook", "nb1", "notebooks"],
+    ["note", "n1", "notes"],
+    ["habit", "h1", "habits"],
+  ]) {
+    const res = await rpc(handle, "tools/call", { name: "delete", arguments: { entity, id } })
+    assert.equal(res.result?.isError, false, entity)
+    const op = applied.at(-1)!
+    assert.equal(op.entity, table)
+    // before no nulo: applyOp hace UPDATE, no INSERT.
+    assert.notEqual(op.before, null)
+    const after = op.after as { id: string; deleted_at: string }
+    assert.deepEqual(Object.keys(after), ["id", "deleted_at"])
+    assert.equal(after.id, id)
+    assert.ok(!Number.isNaN(Date.parse(after.deleted_at)))
+  }
+  assert.equal(applied.length, 5)
+
+  const missingRes = await rpc(handle, "tools/call", {
+    name: "delete",
+    arguments: { entity: "note", id: "nope" },
+  })
+  assert.equal(missingRes.result?.isError, true)
+  assert.equal(applied.length, 5)
+
+  assert.deepEqual(seenTokens, Array(7).fill("valid-jwt"))
 
   const unknownRes = await rpc(handle, "tools/call", { name: "delete_note", arguments: {} })
   assert.equal(unknownRes.result?.isError, true)

@@ -6,10 +6,11 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
 ## Arquitectura
 
 - **Reuso directo de `src/agent/tools.ts`:** [`deno.json`](./deno.json) mapea los aliases `@/*`
-  del grafo de las 7 `agentTools` hacia `../../../src/*.ts` sin duplicar lógica ni schemas. El
+  del grafo de las 8 `agentTools` hacia `../../../src/*.ts` sin duplicar lógica ni schemas. El
   helper puro `dayKey` se extrajo a `src/core/lib/day-key.ts` para evitar el import de `react` en
   `day.ts`. `deno.json` incluye `"lib": ["deno.window", "dom"]` porque `tiptap-markdown.ts`
   referencia `document` dentro de `downloadMarkdown()` (nunca invocada por las tools).
+- **`delete`:** soft delete de notebook, nota o hábito. Requiere la migración `0017_oauth_soft_delete.sql`.
 - **Sin `service_role`:** la función usa únicamente la anon/publishable key y el Bearer JWT del
   caller: valida con `auth.getUser(jwt)` y ejecuta toda lectura/escritura con
   `Authorization: Bearer <jwt>` para que RLS aplique en cada query.
@@ -21,8 +22,8 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
   Si falta el token o es inválido, responde `401` con
   `WWW-Authenticate: Bearer resource_metadata="<resource>/.well-known/oauth-protected-resource"`.
 - **Confirmación antes de escribir:** `initialize` devuelve `instructions` que exigen pedir
-  confirmación explícita con los datos exactos antes de `create`, `update` o `log_habit_day` (y
-  llamar a `read_note` antes de `update` de una nota). Las descripciones de las 3 tools de
+  confirmación explícita con los datos exactos antes de `create`, `update`, `delete` o `log_habit_day` (y
+  llamar a `read_note` antes de `update` de una nota). Las descripciones de las 4 tools de
   escritura repiten la misma regla.
 - **Validación estricta (`validation.ts`):** antes de abrir sesión de DB se validan `entity`,
   claves permitidas/requeridas, strings no vacíos (`title`, `name`, `id`, `notebook_id`,

@@ -118,7 +118,7 @@ export const APPROVAL_LEVELS: { id: ApprovalLevel; name: string; desc: string }[
   {
     id: "skip",
     name: "Omitir aprobaciones",
-    desc: "Aplica todo sin preguntar. Solo si confiás en el modelo.",
+    desc: "Aplica todo sin preguntar, salvo los borrados. Solo si confiás en el modelo.",
   },
 ]
 

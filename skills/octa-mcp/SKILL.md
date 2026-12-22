@@ -1,25 +1,26 @@
 ---
 name: octa-mcp
 description: >-
-  Lee, busca, crea y edita notas, notebooks y hábitos en octa vía el servidor MCP remoto, y registra
+  Lee, busca, crea, edita y borra notas, notebooks y hábitos en octa vía el servidor MCP remoto, y registra
   el progreso diario de hábitos. Usá este skill cada vez que interactúes con las tools de octa
-  (`get_overview`, `find_notes`, `read_note`, `get_habits`, `create`, `update`, `log_habit_day`).
+  (`get_overview`, `find_notes`, `read_note`, `get_habits`, `create`, `update`, `delete`, `log_habit_day`).
 ---
 
 # Uso seguro del MCP remoto de octa
 
-octa expone exactamente **7 tools** (4 de lectura y 3 de escritura). **No existe tool de borrado**:
-si el usuario pide borrar una nota, un notebook o un hábito, indicá que debe hacerlo desde la app.
+octa expone exactamente **8 tools** (4 de lectura y 4 de escritura).
 
 ## Reglas obligatorias
 
-1. **Confirmación explícita antes de cada escritura.** Antes de llamar a `create`, `update` o
-   `log_habit_day`, mostrá al usuario un resumen exacto del cambio y esperá su confirmación
+1. **Confirmación explícita antes de cada escritura.** Antes de llamar a `create`, `update`, `delete`
+   o `log_habit_day`, mostrá al usuario un resumen exacto del cambio y esperá su confirmación
    explícita:
    - `create`: `entity` y todos los campos exactos a crear (título/nombre, destino/campos
      opcionales y cuerpo o resumen si es una nota).
    - `update`: `entity`, `id`, título/nombre actual y solo los campos que van a cambiar. En notas
      con `content`, mostrá un diff o resumen exacto de qué se agrega, modifica o elimina.
+   - `delete`: `entity`, `id` y título/nombre actual, aclarando que no se puede deshacer desde la
+     app. Solo si el usuario pidió borrar ese elemento; confirmá cada uno, nunca en bloque.
    - `log_habit_day`: nombre del hábito + `habit_id`, fecha (`day`, `YYYY-MM-DD`) y `amount`
      (aclarando que es el **total acumulado del día** y el valor anterior si lo leíste).
    - No ejecutes la escritura hasta recibir un sí explícito del usuario.
@@ -51,6 +52,7 @@ si el usuario pide borrar una nota, un notebook o un hábito, indicá que debe h
 | --- | --- | --- |
 | `create` | `entity` (req: `"notebook" \| "note" \| "habit"`) + campos de la entidad | `destructiveHint: false`. Devuelve el `id` creado. `notebook`: `name` (req), `status?` (`"active" \| "paused" \| "done"`), `area?`, `source?`. `note`: `title` (req), `content?` (Markdown), `notebook_id?`. `habit`: `name` (req), `kind?` (`"good" \| "bad"`), `metric?` (`"check" \| "count" \| "time"`), `target?`, `period?` (`"day" \| "week" \| "month"`). |
 | `update` | `entity` (req), `id` (req) + campos a modificar | `destructiveHint: true`. Solo se tocan los campos enviados. `notebook`: `name?`, `status?`, `area?`, `source?`. `note`: `title?`, `content?` (reemplazo total Markdown). `habit`: `name?`, `kind?`, `metric?`, `target?`, `period?`. |
+| `delete` | `entity` (req), `id` (req) | `destructiveHint: true`. Soft delete: deja de verse en la app y no se puede deshacer desde ahí. Borrar un notebook no borra sus notas. |
 | `log_habit_day` | `habit_id` (req), `amount` (req), `day?` | `destructiveHint: false`. Registra el **total acumulado del día** (no un delta). `day` es `YYYY-MM-DD` real (default hoy). |
 
 ## Flujos recomendados

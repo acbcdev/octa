@@ -641,3 +641,64 @@ test("remove() durante un turno en vuelo y borrar chats desde Settings (CHATS_KE
   expect(localStorage.getItem(CHATS_KEY)).toBeNull()
   expect(chat2.getSnapshot().messages).toEqual([])
 })
+
+test.each([
+  ["notebook", "notebooks", { name: "X" }],
+  ["note", "notes", { title: "X" }],
+  ["habit", "habits", { name: "X" }],
+] as const)(
+  "delete %s: el turno deja de verlo, Store no cambia hasta approve() y undo lo restaura",
+  async (entity, table, input) => {
+    await store.save(table, input)
+    const [row] = (await store.snapshot())[table]
+    const model = new StreamedMock({
+      doGenerate: [
+        call("delete", { entity, id: row.id }, "c1"),
+        call("delete", { entity, id: row.id }, "c2"),
+        ...(entity === "note" ? [call("read_note", { id: row.id }, "c3")] : []),
+        say("Listo."),
+      ],
+    })
+    const chat = makeChat({ resolveModel: () => model })
+    await chat.send("borralo", null)
+
+    // La segunda llamada ya no lo encuentra: una sola Op.
+    expect(chat.getSnapshot().proposal?.value.ops).toHaveLength(1)
+    expect(seen(model, 2)).toContain("No existe")
+    if (entity === "note") expect(seen(model, 3)).toContain("Nota no encontrada")
+    expect((await store.snapshot())[table]).toHaveLength(1)
+
+    await chat.approve()
+    expect((await store.snapshot())[table]).toHaveLength(0)
+
+    expect(await chat.undo()).toEqual({ status: "undone" })
+    expect((await store.snapshot())[table].map((r) => r.id)).toEqual([row.id])
+  },
+)
+
+test("approval skip: editar aplica directo, pero delete siempre espera approve()", async () => {
+  await store.save("notebooks", { name: "X" })
+  const [nb] = (await store.snapshot()).notebooks
+  const model = new StreamedMock({
+    doGenerate: [
+      call("update", { entity: "notebook", id: nb.id, name: "Y" }, "c1"),
+      call("delete", { entity: "notebook", id: nb.id }, "c2"),
+      say("Listo."),
+    ],
+  })
+  const chat = makeChat({ resolveModel: () => model, getApproval: () => "skip" })
+  await chat.send("renombralo y borralo", null)
+
+  expect((await store.snapshot()).notebooks.map((n) => n.name)).toEqual(["Y"])
+  expect(chat.getSnapshot().proposal?.status).toBe("pending")
+  expect(chat.getSnapshot().proposal?.value.ops).toHaveLength(1)
+
+  await chat.approve()
+  expect((await store.snapshot()).notebooks).toHaveLength(0)
+
+  // LIFO: primero vuelve el notebook, después su nombre.
+  expect(await chat.undo()).toEqual({ status: "undone" })
+  expect((await store.snapshot()).notebooks.map((n) => n.name)).toEqual(["Y"])
+  expect(await chat.undo()).toEqual({ status: "undone" })
+  expect((await store.snapshot()).notebooks.map((n) => n.name)).toEqual(["X"])
+})

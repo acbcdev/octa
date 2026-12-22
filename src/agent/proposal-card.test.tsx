@@ -39,6 +39,20 @@ test("editar: abre en Diff y la pestaña Nota muestra el cuerpo renderizado", as
   expect(await screen.findByRole("heading", { name: "Valores" })).toBeInTheDocument()
 })
 
+test("borrar: dice Borrado y qué se borra, sin el timestamp", () => {
+  render(
+    card({
+      entity: "notes",
+      label: "Borrar nota «A» (id 1a2b)",
+      before: { id: "n1", deleted_at: null } as Op["after"],
+      after: { id: "n1", deleted_at: "2026-12-21T00:00:00Z" } as Op["after"],
+    }),
+  )
+  expect(screen.getByText("Borrado")).toBeInTheDocument()
+  expect(screen.getByRole("heading", { name: "Borrar nota «A»" })).toBeInTheDocument()
+  expect(screen.queryByText(/deleted_at/)).toBeNull()
+})
+
 test("aprueba la Propuesta intacta (solo lectura, sin edición)", () => {
   const onApprove = vi.fn()
   render(card(edit, onApprove))

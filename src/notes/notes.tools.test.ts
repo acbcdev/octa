@@ -52,9 +52,9 @@ function findNotesTool(): ReadTool {
   return tool
 }
 
-test("agentTools expone exactamente las 7 tools esperadas", () => {
+test("agentTools expone exactamente las 8 tools esperadas", () => {
   const names = agentTools.map((t) => t.name)
-  expect(names).toHaveLength(7)
+  expect(names).toHaveLength(8)
   expect(new Set(names)).toEqual(
     new Set([
       "get_overview",
@@ -63,6 +63,7 @@ test("agentTools expone exactamente las 7 tools esperadas", () => {
       "get_habits",
       "create",
       "update",
+      "delete",
       "log_habit_day",
     ]),
   )
