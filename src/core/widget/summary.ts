@@ -1,5 +1,5 @@
 import { dayKey } from "@/core/lib/day"
-import { dailyCompliance, habitState } from "@/core/store/derive"
+import { dailyCompliance, habitState, notebooksPage } from "@/core/store/derive"
 import { habitTileState, type Tone } from "@/habits/habit-tile-state"
 import { displayAmount, displayTarget, unit } from "@/habits/habits"
 import type { Habit, HabitKind, HabitMetric, HabitPeriod } from "@/core/types/database"
@@ -22,8 +22,15 @@ export type WidgetHabitItem = {
   compactValueText: string
 }
 
+export type WidgetNotebookItem = {
+  id: string
+  name: string
+  icon: string | null
+  rounds: number
+}
+
 // Resumen de widget (ADR 0029): cache de solo lectura para los widgets nativos.
-// Tickets 05 (stats), 06 (review) y 10 (notebooks) extienden este shape.
+// Tickets 05 (stats) y 06 (review) extienden este shape.
 export type WidgetSummary = {
   day: string
   updatedAt: string
@@ -32,6 +39,16 @@ export type WidgetSummary = {
     total: number
     items: WidgetHabitItem[]
   }
+  notebooks: WidgetNotebookItem[]
+}
+
+const NOTEBOOKS_LIMIT = 6
+
+function byLastReadDesc(a: { last_read: string | null }, b: { last_read: string | null }): number {
+  if (a.last_read === b.last_read) return 0
+  if (a.last_read === null) return 1
+  if (b.last_read === null) return -1
+  return b.last_read.localeCompare(a.last_read)
 }
 
 const STATUS_BY_TONE: Record<Tone, WidgetHabitStatus> = {
@@ -112,9 +129,21 @@ export function buildWidgetSummary(snap: Snapshot, now = new Date()): WidgetSumm
     })
     .toSorted((a, b) => IS_DONE[a.status] - IS_DONE[b.status])
 
+  const notebooks: WidgetNotebookItem[] = notebooksPage(snap, {
+    q: "",
+    status: "active",
+    sort: "recientes",
+    page: 1,
+    pageSize: 1000,
+  })
+    .rows.toSorted(byLastReadDesc)
+    .slice(0, NOTEBOOKS_LIMIT)
+    .map(({ id, name, icon, rounds }) => ({ id, name, icon, rounds }))
+
   return {
     day: dayKey(now),
     updatedAt: now.toISOString(),
     habits: { met, total, items },
+    notebooks,
   }
 }

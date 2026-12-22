@@ -2,7 +2,9 @@ package app.octa.mobile
 
 import androidx.glance.appwidget.updateAll
 import app.octa.mobile.widget.HabitsWidget
+import app.octa.mobile.widget.NotebooksWidget
 import app.octa.mobile.widget.WidgetStore
+import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
@@ -29,7 +31,20 @@ class WidgetBridgePlugin : Plugin() {
 
         scope.launch {
             runCatching { HabitsWidget().updateAll(ctx) }
+            runCatching { NotebooksWidget().updateAll(ctx) }
             call.resolve()
         }
+    }
+
+    @PluginMethod
+    fun consumePendingRoute(call: PluginCall) {
+        val route = WidgetStore.consumePendingRoute(context.applicationContext)
+        val result = JSObject()
+        if (route != null) {
+            result.put("route", route)
+        } else {
+            result.put("route", JSObject.NULL)
+        }
+        call.resolve(result)
     }
 }
