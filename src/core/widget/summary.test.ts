@@ -42,6 +42,20 @@ describe("buildWidgetSummary", () => {
         total: 0,
         items: [],
       },
+      stats: {
+        days: Array.from({ length: 14 }, () => ({
+          met: 0,
+          total: 0,
+          progress: 0,
+          full: false,
+        })),
+        fullDays: 0,
+        totalDays: 14,
+        avgPct: 0,
+        todayPct: 0,
+        todayMet: 0,
+        todayTotal: 0,
+      },
     })
   })
 
@@ -294,5 +308,66 @@ describe("buildWidgetSummary", () => {
       target: 3,
       valueText: "2/3",
     })
+  })
+
+  it("arma stats de 14 días coherente con dailyCompliance y el header de Hoy", () => {
+    const snap = emptySnap({
+      habits: [
+        makeHabit({
+          id: "h1",
+          name: "Meditar",
+          metric: "check",
+          target: 1,
+          created_at: "2026-12-01T01:00:00.000Z",
+        }),
+        makeHabit({
+          id: "h2",
+          name: "Agua",
+          metric: "count",
+          target: 4,
+          created_at: "2026-12-01T02:00:00.000Z",
+        }),
+      ],
+      habitLog: [
+        // 2026-12-20: completo (2/2)
+        { habit_id: "h1", day: "2026-12-20", amount: 1, target: 1 },
+        { habit_id: "h2", day: "2026-12-20", amount: 4, target: 4 },
+        // 2026-12-21: completo (2/2)
+        { habit_id: "h1", day: "2026-12-21", amount: 1, target: 1 },
+        { habit_id: "h2", day: "2026-12-21", amount: 4, target: 4 },
+        // 2026-12-22 (hoy): parcial (1/2)
+        { habit_id: "h1", day: "2026-12-22", amount: 1, target: 1 },
+        { habit_id: "h2", day: "2026-12-22", amount: 2, target: 4 },
+      ],
+    })
+
+    const summary = buildWidgetSummary(snap, NOW)
+    const compliance = dailyCompliance(snap, NOW)
+    const today = compliance.at(-1)!
+    const expectedFullDays = compliance.filter((d) => d.total > 0 && d.met === d.total).length
+    const expectedAvgPct = Math.round(
+      (compliance.reduce((a, x) => a + x.progress, 0) / compliance.length) * 100,
+    )
+
+    expect(summary.stats.days).toHaveLength(14)
+    expect(summary.stats.days).toEqual(
+      compliance.map((d) => ({
+        met: d.met,
+        total: d.total,
+        progress: d.progress,
+        full: d.total > 0 && d.met === d.total,
+      })),
+    )
+    expect(summary.stats.fullDays).toBe(expectedFullDays)
+    expect(summary.stats.fullDays).toBe(2)
+    expect(summary.stats.totalDays).toBe(14)
+    expect(summary.stats.avgPct).toBe(expectedAvgPct)
+    expect(summary.stats.todayPct).toBe(Math.round(today.progress * 100))
+    expect(summary.stats.todayMet).toBe(today.met)
+    expect(summary.stats.todayTotal).toBe(today.total)
+    expect(summary.stats.todayMet).toBe(1)
+    expect(summary.stats.todayTotal).toBe(2)
+    expect(summary.stats.days.at(-1)?.full).toBe(false)
+    expect(summary.stats.days.at(-2)?.full).toBe(true)
   })
 })

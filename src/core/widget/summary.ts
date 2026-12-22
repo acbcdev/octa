@@ -22,8 +22,25 @@ export type WidgetHabitItem = {
   compactValueText: string
 }
 
+export type WidgetStatsDay = {
+  met: number
+  total: number
+  progress: number
+  full: boolean
+}
+
+export type WidgetStats = {
+  days: WidgetStatsDay[]
+  fullDays: number
+  totalDays: number
+  avgPct: number
+  todayPct: number
+  todayMet: number
+  todayTotal: number
+}
+
 // Resumen de widget (ADR 0029): cache de solo lectura para los widgets nativos.
-// Tickets 05 (stats), 06 (review) y 10 (notebooks) extienden este shape.
+// Tickets 06 (review) y 10 (notebooks) extienden este shape.
 export type WidgetSummary = {
   day: string
   updatedAt: string
@@ -32,6 +49,7 @@ export type WidgetSummary = {
     total: number
     items: WidgetHabitItem[]
   }
+  stats: WidgetStats
 }
 
 const STATUS_BY_TONE: Record<Tone, WidgetHabitStatus> = {
@@ -75,9 +93,22 @@ function formatValueText(
 }
 
 export function buildWidgetSummary(snap: Snapshot, now = new Date()): WidgetSummary {
-  const compliance = dailyCompliance(snap, now).at(-1)
+  const complianceDays = dailyCompliance(snap, now)
+  const compliance = complianceDays.at(-1)
   const met = compliance?.met ?? 0
   const total = compliance?.total ?? 0
+
+  const days: WidgetStatsDay[] = complianceDays.map((d) => ({
+    met: d.met,
+    total: d.total,
+    progress: d.progress,
+    full: d.total > 0 && d.met === d.total,
+  }))
+  const fullDays = days.filter((d) => d.full).length
+  const totalDays = days.length
+  const avgPct =
+    totalDays > 0 ? Math.round((days.reduce((a, x) => a + x.progress, 0) / totalDays) * 100) : 0
+  const todayPct = Math.round((compliance?.progress ?? 0) * 100)
 
   const items: WidgetHabitItem[] = snap.habits
     .toSorted((a, b) => a.created_at.localeCompare(b.created_at))
@@ -116,5 +147,14 @@ export function buildWidgetSummary(snap: Snapshot, now = new Date()): WidgetSumm
     day: dayKey(now),
     updatedAt: now.toISOString(),
     habits: { met, total, items },
+    stats: {
+      days,
+      fullDays,
+      totalDays,
+      avgPct,
+      todayPct,
+      todayMet: met,
+      todayTotal: total,
+    },
   }
 }

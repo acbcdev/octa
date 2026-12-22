@@ -30,6 +30,24 @@ data class HabitsSummary(
     val icons: JSONObject?,
 )
 
+data class WidgetStatsDay(
+    val met: Int,
+    val total: Int,
+    val progress: Float,
+    val full: Boolean,
+)
+
+data class StatsSummary(
+    val day: String,
+    val days: List<WidgetStatsDay>,
+    val fullDays: Int,
+    val totalDays: Int,
+    val avgPct: Int,
+    val todayPct: Int,
+    val todayMet: Int,
+    val todayTotal: Int,
+)
+
 object WidgetStore {
     const val PREFS_NAME = "octa_widgets"
     const val KEY_SUMMARY = "summary"
@@ -83,6 +101,40 @@ object WidgetStore {
                 }
             }
             HabitsSummary(day = day, met = met, total = total, items = items, icons = icons)
+        }.getOrNull()
+    }
+
+    fun parseStats(json: String?): StatsSummary? {
+        if (json.isNullOrBlank()) return null
+        return runCatching {
+            val root = JSONObject(json)
+            val day = root.optString("day", "")
+            val statsObj = root.optJSONObject("stats") ?: return null
+            val array = statsObj.optJSONArray("days")
+            val days = mutableListOf<WidgetStatsDay>()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    days.add(
+                        WidgetStatsDay(
+                            met = obj.optInt("met", 0),
+                            total = obj.optInt("total", 0),
+                            progress = obj.optDouble("progress", 0.0).toFloat().coerceIn(0f, 1f),
+                            full = obj.optBoolean("full", false),
+                        )
+                    )
+                }
+            }
+            StatsSummary(
+                day = day,
+                days = days,
+                fullDays = statsObj.optInt("fullDays", 0),
+                totalDays = statsObj.optInt("totalDays", days.size),
+                avgPct = statsObj.optInt("avgPct", 0),
+                todayPct = statsObj.optInt("todayPct", 0),
+                todayMet = statsObj.optInt("todayMet", 0),
+                todayTotal = statsObj.optInt("todayTotal", 0),
+            )
         }.getOrNull()
     }
 

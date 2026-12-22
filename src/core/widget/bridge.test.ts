@@ -16,6 +16,15 @@ const sampleSummary: WidgetSummary = {
   day: "2026-12-22",
   updatedAt: "2026-12-22T10:00:00.000Z",
   habits: { met: 1, total: 2, items: [] },
+  stats: {
+    days: [],
+    fullDays: 0,
+    totalDays: 14,
+    avgPct: 0,
+    todayPct: 0,
+    todayMet: 1,
+    todayTotal: 2,
+  },
 }
 
 describe("setWidgetSummary", () => {
