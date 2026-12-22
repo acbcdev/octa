@@ -204,7 +204,10 @@ export function localStore(): Store {
         return () => {}
       },
       async signIn() {
-        // No hay a dónde mandar un magic link. En modo local nunca se llega al Login.
+        // No hay a dónde mandar un código OTP. En modo local nunca se llega al Login.
+      },
+      async verifyOtp() {
+        // No-op: en modo local nunca se llega al Login.
       },
       async signOut() {
         // "Cerrar sesión" en local no cierra nada: lo único que puede significar es volver a

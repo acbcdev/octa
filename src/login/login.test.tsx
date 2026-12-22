@@ -3,9 +3,10 @@ import { MemoryRouter } from "react-router-dom"
 import { beforeEach, expect, test, vi } from "vitest"
 
 const signIn = vi.hoisted(() => vi.fn())
+const verifyOtp = vi.hoisted(() => vi.fn())
 
 vi.mock("@/core/store", () => ({
-  store: { auth: { signIn } },
+  store: { auth: { signIn, verifyOtp } },
 }))
 
 import { Login } from "@/login/login"
@@ -13,19 +14,20 @@ import { Login } from "@/login/login"
 beforeEach(() => {
   vi.clearAllMocks()
   signIn.mockResolvedValue(undefined)
+  verifyOtp.mockResolvedValue(undefined)
 })
 
-test("renders magic link form", () => {
+test("renders OTP email form", () => {
   render(
     <MemoryRouter>
       <Login />
     </MemoryRouter>,
   )
   expect(screen.getByPlaceholderText("tu@email.com")).toBeInTheDocument()
-  expect(screen.getByRole("button", { name: /magic link/i })).toBeInTheDocument()
+  expect(screen.getByRole("button", { name: /enviar código/i })).toBeInTheDocument()
 })
 
-test("submitting magic link form forwards next query param to signIn", async () => {
+test("submitting email calls signIn without next and advances to 6-digit code step", async () => {
   render(
     <MemoryRouter initialEntries={["/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dabc"]}>
       <Login />
@@ -35,16 +37,21 @@ test("submitting magic link form forwards next query param to signIn", async () 
   fireEvent.change(screen.getByPlaceholderText("tu@email.com"), {
     target: { value: "ana@example.com" },
   })
-  fireEvent.click(screen.getByRole("button", { name: /magic link/i }))
+  fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
 
   await waitFor(() => {
-    expect(signIn).toHaveBeenCalledWith("ana@example.com", "/oauth/consent?authorization_id=abc")
+    expect(signIn).toHaveBeenCalledWith("ana@example.com")
   })
+
+  const codeInput = await screen.findByLabelText(/código/i)
+  expect(codeInput).toHaveAttribute("inputmode", "numeric")
+  expect(codeInput).toHaveAttribute("autocomplete", "one-time-code")
+  expect(codeInput).toHaveAttribute("maxlength", "6")
 })
 
-test("submitting magic link form without next passes undefined", async () => {
+test("submitting 6-digit code calls verifyOtp with email and code", async () => {
   render(
-    <MemoryRouter initialEntries={["/login"]}>
+    <MemoryRouter>
       <Login />
     </MemoryRouter>,
   )
@@ -52,9 +59,47 @@ test("submitting magic link form without next passes undefined", async () => {
   fireEvent.change(screen.getByPlaceholderText("tu@email.com"), {
     target: { value: "ana@example.com" },
   })
-  fireEvent.click(screen.getByRole("button", { name: /magic link/i }))
+  fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
+
+  const codeInput = await screen.findByLabelText(/código/i)
+  fireEvent.change(codeInput, { target: { value: "12a3456" } })
+  expect(codeInput).toHaveValue("123456")
+
+  fireEvent.click(screen.getByRole("button", { name: /^entrar$/i }))
 
   await waitFor(() => {
-    expect(signIn).toHaveBeenCalledWith("ana@example.com", undefined)
+    expect(verifyOtp).toHaveBeenCalledWith("ana@example.com", "123456")
   })
+})
+
+test("invalid or expired code shows error with resend and change-email exits", async () => {
+  verifyOtp.mockRejectedValueOnce(new Error("Token has expired or is invalid"))
+
+  render(
+    <MemoryRouter>
+      <Login />
+    </MemoryRouter>,
+  )
+
+  fireEvent.change(screen.getByPlaceholderText("tu@email.com"), {
+    target: { value: "ana@example.com" },
+  })
+  fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
+
+  const codeInput = await screen.findByLabelText(/código/i)
+  fireEvent.change(codeInput, { target: { value: "000000" } })
+  fireEvent.click(screen.getByRole("button", { name: /^entrar$/i }))
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(/inválido o vencido/i)
+
+  // Resend exit
+  fireEvent.click(screen.getByRole("button", { name: /pedir otro código/i }))
+  await waitFor(() => {
+    expect(signIn).toHaveBeenCalledTimes(2)
+  })
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+  // Change email exit
+  fireEvent.click(screen.getByRole("button", { name: /usar otro email/i }))
+  expect(await screen.findByPlaceholderText("tu@email.com")).toBeInTheDocument()
 })

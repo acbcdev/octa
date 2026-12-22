@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import type { AuthUser, OAuthAuthorizationRequest, StorageMode } from "@/core/store/types"
 
@@ -16,6 +16,7 @@ const mockStore = vi.hoisted(() => {
         }
       }),
       signIn: vi.fn(),
+      verifyOtp: vi.fn(),
       signOut: vi.fn(),
     },
     oauth: {
@@ -84,6 +85,11 @@ test("sin sesión, /oauth/consent?authorization_id=abc redirige a /login?next=..
   mockStore.auth.getUser.mockResolvedValue(null)
   mockStore.oauth.getAuthorizationDetails.mockResolvedValue(SAMPLE_REQUEST)
 
+  mockStore.auth.signIn.mockResolvedValue(undefined)
+  mockStore.auth.verifyOtp.mockImplementation(async () => {
+    mockStore.emitAuth({ email: "ana@example.com" })
+  })
+
   render(
     <MemoryRouter initialEntries={["/oauth/consent?authorization_id=abc"]}>
       <LocationProbe />
@@ -96,14 +102,18 @@ test("sin sesión, /oauth/consent?authorization_id=abc redirige a /login?next=..
       "/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dabc",
     )
   })
-  expect(await screen.findByRole("button", { name: /magic link/i })).toBeInTheDocument()
 
-  // Simula completar el login: App navega de vuelta con returnTo(search) preservando el query param.
-  act(() => {
-    mockStore.emitAuth({ email: "ana@example.com" })
+  fireEvent.change(await screen.findByPlaceholderText("tu@email.com"), {
+    target: { value: "ana@example.com" },
   })
+  fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
+
+  const codeInput = await screen.findByLabelText(/código/i)
+  fireEvent.change(codeInput, { target: { value: "123456" } })
+  fireEvent.click(screen.getByRole("button", { name: /^entrar$/i }))
 
   await waitFor(() => {
+    expect(mockStore.auth.verifyOtp).toHaveBeenCalledWith("ana@example.com", "123456")
     expect(screen.getByTestId("location")).toHaveTextContent("/oauth/consent?authorization_id=abc")
   })
   expect(await screen.findByText("Claude Desktop")).toBeInTheDocument()

@@ -158,7 +158,8 @@ export type Store = {
     getUser(): Promise<AuthUser | null>
     // Devuelve el unsubscribe. En local no hay nada que escuchar: no-op.
     onChange(cb: (user: AuthUser | null) => void): () => void
-    signIn(email: string, next?: string): Promise<void>
+    signIn(email: string): Promise<void>
+    verifyOtp(email: string, token: string): Promise<void>
     // Devuelve true si efectivamente se salió. En local sin env de Supabase no hay a dónde ir.
     signOut(): Promise<boolean>
   }

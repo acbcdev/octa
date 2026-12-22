@@ -1,5 +1,4 @@
 import { getSupabase } from "@/core/lib/supabase"
-import { returnTo } from "@/login/return-to"
 import type { Note } from "@/core/types/database"
 import type {
   OAuthClient,
@@ -47,18 +46,14 @@ export function supabaseStore(): Store {
         )
         return () => data.subscription.unsubscribe()
       },
-      async signIn(email, next) {
-        // emailRedirectTo al origin actual (o al `next` validado por returnTo): el magic link
-        // vuelve a donde la app corre y preserva el deep link (p. ej. /oauth/consent?authorization_id=…).
-        const target = next ? returnTo(`?next=${encodeURIComponent(next)}`) : "/"
-        const path =
-          typeof target === "string" ? target : `${target.pathname}${target.search}${target.hash}`
-        const emailRedirectTo =
-          path === "/" ? window.location.origin : `${window.location.origin}${path}`
-        const { error } = await getSupabase().auth.signInWithOtp({
-          email,
-          options: { emailRedirectTo },
-        })
+      async signIn(email) {
+        // Sin emailRedirectTo: login por código OTP de 6 dígitos (no magic link). El `next`
+        // (p. ej. /oauth/consent?authorization_id=…) vive en la URL y App navega al verificar.
+        const { error } = await getSupabase().auth.signInWithOtp({ email })
+        if (error) throw error
+      },
+      async verifyOtp(email, token) {
+        const { error } = await getSupabase().auth.verifyOtp({ email, token, type: "email" })
         if (error) throw error
       },
       async signOut() {

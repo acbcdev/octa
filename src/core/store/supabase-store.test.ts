@@ -3,6 +3,7 @@ import { supabaseStore } from "@/core/store/supabase-store"
 
 const auth = {
   signInWithOtp: vi.fn(),
+  verifyOtp: vi.fn(),
   oauth: {
     getAuthorizationDetails: vi.fn(),
     approveAuthorization: vi.fn(),
@@ -153,40 +154,31 @@ test("propaga errores de supabase.auth.oauth", async () => {
   await expect(store.oauth.revokeGrant("x")).rejects.toThrow("expired")
 })
 
-test("signIn usa window.location.origin por defecto y con next='/'", async () => {
+test("signIn envía el código OTP sin emailRedirectTo y propaga errores", async () => {
   auth.signInWithOtp.mockResolvedValue({ data: {}, error: null })
 
   await store.auth.signIn("ana@example.com")
-  expect(auth.signInWithOtp).toHaveBeenLastCalledWith({
-    email: "ana@example.com",
-    options: { emailRedirectTo: window.location.origin },
-  })
+  expect(auth.signInWithOtp).toHaveBeenCalledWith({ email: "ana@example.com" })
 
-  await store.auth.signIn("ana@example.com", "/")
-  expect(auth.signInWithOtp).toHaveBeenLastCalledWith({
-    email: "ana@example.com",
-    options: { emailRedirectTo: window.location.origin },
-  })
+  auth.signInWithOtp.mockResolvedValue({ data: {}, error: new Error("rate limit") })
+  await expect(store.auth.signIn("ana@example.com")).rejects.toThrow("rate limit")
 })
 
-test("signIn preserva next válido (authorization_id) en emailRedirectTo", async () => {
-  auth.signInWithOtp.mockResolvedValue({ data: {}, error: null })
+test("verifyOtp verifica el código con type 'email' y propaga errores", async () => {
+  auth.verifyOtp.mockResolvedValue({ data: {}, error: null })
 
-  await store.auth.signIn("ana@example.com", "/oauth/consent?authorization_id=abc")
-  expect(auth.signInWithOtp).toHaveBeenCalledWith({
+  await store.auth.verifyOtp("ana@example.com", "123456")
+  expect(auth.verifyOtp).toHaveBeenCalledWith({
     email: "ana@example.com",
-    options: { emailRedirectTo: `${window.location.origin}/oauth/consent?authorization_id=abc` },
+    token: "123456",
+    type: "email",
   })
-})
 
-test("signIn rechaza next cross-origin o protocol-relative y cae a origin", async () => {
-  auth.signInWithOtp.mockResolvedValue({ data: {}, error: null })
-
-  for (const bad of ["https://evil.example/phish", "//evil.example/phish", "/login?next=/foo"]) {
-    await store.auth.signIn("ana@example.com", bad)
-    expect(auth.signInWithOtp).toHaveBeenLastCalledWith({
-      email: "ana@example.com",
-      options: { emailRedirectTo: window.location.origin },
-    })
-  }
+  auth.verifyOtp.mockResolvedValue({
+    data: {},
+    error: new Error("Token has expired or is invalid"),
+  })
+  await expect(store.auth.verifyOtp("ana@example.com", "000000")).rejects.toThrow(
+    "Token has expired or is invalid",
+  )
 })
