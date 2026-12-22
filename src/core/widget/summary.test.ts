@@ -56,6 +56,13 @@ describe("buildWidgetSummary", () => {
         todayMet: 0,
         todayTotal: 0,
       },
+      review: {
+        today: 0,
+        goal: null,
+        streak: 0,
+        met: false,
+        pct: 0,
+      },
     })
   })
 
@@ -369,5 +376,91 @@ describe("buildWidgetSummary", () => {
     expect(summary.stats.todayTotal).toBe(2)
     expect(summary.stats.days.at(-1)?.full).toBe(false)
     expect(summary.stats.days.at(-2)?.full).toBe(true)
+  })
+
+  describe("review", () => {
+    it("calcula repaso pendiente con meta de lectura", () => {
+      const snap = emptySnap({
+        habits: [
+          makeHabit({
+            id: "r1",
+            name: "Leer notas",
+            tracks: "reads",
+            metric: "count",
+            target: 3,
+            created_at: "2026-12-20T00:00:00.000Z",
+          }),
+        ],
+        reads: [
+          { note_id: "n1", read_at: new Date(2026, 11, 20, 9, 0).toISOString(), grade: null },
+          { note_id: "n2", read_at: new Date(2026, 11, 20, 10, 0).toISOString(), grade: null },
+          { note_id: "n3", read_at: new Date(2026, 11, 20, 11, 0).toISOString(), grade: null },
+          { note_id: "n1", read_at: new Date(2026, 11, 21, 9, 0).toISOString(), grade: null },
+          { note_id: "n2", read_at: new Date(2026, 11, 21, 10, 0).toISOString(), grade: null },
+          { note_id: "n3", read_at: new Date(2026, 11, 21, 11, 0).toISOString(), grade: null },
+          { note_id: "n1", read_at: new Date(2026, 11, 22, 8, 0).toISOString(), grade: null },
+          { note_id: "n2", read_at: new Date(2026, 11, 22, 9, 0).toISOString(), grade: null },
+        ],
+      })
+
+      const summary = buildWidgetSummary(snap, NOW)
+      expect(summary.review).toEqual({
+        today: 2,
+        goal: 3,
+        streak: 2,
+        met: false,
+        pct: 67,
+      })
+    })
+
+    it("marca meta cumplida y topa pct en 100%", () => {
+      const snap = emptySnap({
+        habits: [
+          makeHabit({
+            id: "r1",
+            name: "Leer notas",
+            tracks: "reads",
+            metric: "count",
+            target: 2,
+            created_at: "2026-12-21T00:00:00.000Z",
+          }),
+        ],
+        reads: [
+          { note_id: "n1", read_at: new Date(2026, 11, 21, 9, 0).toISOString(), grade: null },
+          { note_id: "n2", read_at: new Date(2026, 11, 21, 10, 0).toISOString(), grade: null },
+          { note_id: "n1", read_at: new Date(2026, 11, 22, 8, 0).toISOString(), grade: null },
+          { note_id: "n2", read_at: new Date(2026, 11, 22, 9, 0).toISOString(), grade: null },
+          { note_id: "n3", read_at: new Date(2026, 11, 22, 10, 0).toISOString(), grade: null },
+        ],
+      })
+
+      const summary = buildWidgetSummary(snap, NOW)
+      expect(summary.review).toEqual({
+        today: 3,
+        goal: 2,
+        streak: 2,
+        met: true,
+        pct: 100,
+      })
+    })
+
+    it("sin meta de lectura informa today y deja goal en null, streak en 0, met en false y pct en 0", () => {
+      const snap = emptySnap({
+        reads: [
+          { note_id: "n1", read_at: new Date(2026, 11, 22, 8, 0).toISOString(), grade: null },
+          { note_id: "n2", read_at: new Date(2026, 11, 22, 9, 0).toISOString(), grade: null },
+          { note_id: "n3", read_at: new Date(2026, 11, 21, 9, 0).toISOString(), grade: null },
+        ],
+      })
+
+      const summary = buildWidgetSummary(snap, NOW)
+      expect(summary.review).toEqual({
+        today: 2,
+        goal: null,
+        streak: 0,
+        met: false,
+        pct: 0,
+      })
+    })
   })
 })

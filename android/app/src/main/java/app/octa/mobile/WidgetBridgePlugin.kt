@@ -3,6 +3,7 @@ package app.octa.mobile
 import androidx.glance.appwidget.updateAll
 import app.octa.mobile.widget.HabitsWidget
 import app.octa.mobile.widget.StatsWidget
+import app.octa.mobile.widget.ReviewWidget
 import app.octa.mobile.widget.WidgetStore
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -31,6 +32,7 @@ class WidgetBridgePlugin : Plugin() {
         scope.launch {
             runCatching { HabitsWidget().updateAll(ctx) }
             runCatching { StatsWidget().updateAll(ctx) }
+            runCatching { ReviewWidget().updateAll(ctx) }
             call.resolve()
         }
     }

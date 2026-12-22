@@ -8,4 +8,6 @@
     <string name="widget_habits_description">Progreso de hábitos de hoy</string>
     <string name="widget_stats_label">Stats</string>
     <string name="widget_stats_description">Cumplimiento de hábitos de los últimos 14 días</string>
+    <string name="widget_review_label">Repaso</string>
+    <string name="widget_review_description">Notas leídas hoy y racha de lectura</string>
 </resources>

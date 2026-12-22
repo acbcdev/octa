@@ -1,5 +1,5 @@
 import { dayKey } from "@/core/lib/day"
-import { dailyCompliance, habitState } from "@/core/store/derive"
+import { dailyCompliance, habitState, readGoal, readStats } from "@/core/store/derive"
 import { habitTileState, type Tone } from "@/habits/habit-tile-state"
 import { displayAmount, displayTarget, unit } from "@/habits/habits"
 import type { Habit, HabitKind, HabitMetric, HabitPeriod } from "@/core/types/database"
@@ -39,8 +39,16 @@ export type WidgetStats = {
   todayTotal: number
 }
 
+export type WidgetReviewSummary = {
+  today: number
+  goal: number | null
+  streak: number
+  met: boolean
+  pct: number
+}
+
 // Resumen de widget (ADR 0029): cache de solo lectura para los widgets nativos.
-// Tickets 06 (review) y 10 (notebooks) extienden este shape.
+// Ticket 10 (notebooks) extiende este shape.
 export type WidgetSummary = {
   day: string
   updatedAt: string
@@ -50,6 +58,7 @@ export type WidgetSummary = {
     items: WidgetHabitItem[]
   }
   stats: WidgetStats
+  review: WidgetReviewSummary
 }
 
 const STATUS_BY_TONE: Record<Tone, WidgetHabitStatus> = {
@@ -143,6 +152,18 @@ export function buildWidgetSummary(snap: Snapshot, now = new Date()): WidgetSumm
     })
     .toSorted((a, b) => IS_DONE[a.status] - IS_DONE[b.status])
 
+  const todayReads = readStats(snap, now).today
+  const goalInfo = readGoal(snap, now)
+  const goal = goalInfo?.target ?? null
+  const streak = goalInfo?.streak ?? 0
+  const review: WidgetReviewSummary = {
+    today: todayReads,
+    goal,
+    streak,
+    met: goal !== null && todayReads >= goal,
+    pct: goal !== null && goal > 0 ? Math.min(100, Math.round((todayReads / goal) * 100)) : 0,
+  }
+
   return {
     day: dayKey(now),
     updatedAt: now.toISOString(),
@@ -156,5 +177,6 @@ export function buildWidgetSummary(snap: Snapshot, now = new Date()): WidgetSumm
       todayMet: met,
       todayTotal: total,
     },
+    review,
   }
 }
