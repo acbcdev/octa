@@ -25,6 +25,7 @@ import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost } from "@/habits/habit-timer"
+import { ReminderSync } from "@/core/notifications/reminder-sync"
 import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
 import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
@@ -205,6 +206,7 @@ function ShellContent({
         />
       )}
       <HabitTimerHost />
+      <ReminderSync />
       {jumps.map(([n, c]) => (
         <NotebookHotkey key={n} n={n} id={c.id} />
       ))}

@@ -1,5 +1,13 @@
+import { useState } from "react"
+import { isNative } from "@/core/lib/native"
 import { useSnapshot } from "@/core/lib/snapshot"
+import {
+  requestReminderPermission,
+  useReminderSettings,
+} from "@/core/notifications/reminder-scheduler"
 import { dailyCompliance, readGoal } from "@/core/store/derive"
+import { Input } from "@/core/ui/input"
+import { Switch } from "@/core/ui/switch"
 import { ReadGoalForm } from "@/review/read-goal-form"
 import { SoundPicker } from "@/settings/controls"
 import { Block, Group, Page, Row } from "@/settings/ui"
@@ -51,6 +59,7 @@ export function HabitsPage() {
           <SoundPicker />
         </Row>
       </Group>
+      {isNative() && <DailyReminderGroup />}
       <Group
         title="Cómo se cuenta"
         desc="El cumplimiento diario pondera por período (ADR 0026): un día es una fracción chica de una semana o un mes."
@@ -66,5 +75,61 @@ export function HabitsPage() {
         </Row>
       </Group>
     </Page>
+  )
+}
+
+function DailyReminderGroup() {
+  const [settings, setSettings] = useReminderSettings()
+  const [denied, setDenied] = useState(false)
+
+  async function onToggle(next: boolean) {
+    if (!next) {
+      setDenied(false)
+      setSettings((prev) => ({ ...prev, enabled: false }))
+      return
+    }
+    const perm = await requestReminderPermission()
+    if (perm === "granted") {
+      setDenied(false)
+      setSettings((prev) => ({ ...prev, enabled: true }))
+    } else {
+      setDenied(perm === "denied")
+      setSettings((prev) => ({ ...prev, enabled: false }))
+    }
+  }
+
+  return (
+    <Group title="Recordatorio diario">
+      <Row
+        label="Activar recordatorio"
+        desc="Te avisa una vez al día si te queda algún hábito diario pendiente."
+      >
+        <Switch
+          checked={settings.enabled}
+          onCheckedChange={(checked) => void onToggle(checked)}
+          aria-label="Activar recordatorio diario"
+        />
+      </Row>
+      {denied && (
+        <Block className="pt-0">
+          <p className="text-sm text-destructive">
+            El permiso de notificaciones está desactivado. Habilitalo en los ajustes de Android para
+            recibir el recordatorio.
+          </p>
+        </Block>
+      )}
+      <Row label="Hora" desc="Hora local en la que querés recibir el aviso.">
+        <Input
+          type="time"
+          value={settings.time}
+          aria-label="Hora del recordatorio"
+          className="w-28 tabular-nums"
+          onChange={(e) => {
+            const next = e.target.value
+            if (next) setSettings((prev) => ({ ...prev, time: next }))
+          }}
+        />
+      </Row>
+    </Group>
   )
 }
