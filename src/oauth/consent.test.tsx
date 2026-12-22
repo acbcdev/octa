@@ -168,6 +168,20 @@ test("muestra cliente, origen de redirect_uri, scopes y explicación; Autorizar 
   })
 })
 
+test('con redirect_uri de esquema custom muestra la URI como destino, no "null"', async () => {
+  mockStore.oauth.getAuthorizationDetails.mockResolvedValue({
+    ...SAMPLE_REQUEST,
+    redirectUri: "cursor://oauth/callback",
+  })
+
+  renderConsent("/oauth/consent?authorization_id=abc")
+
+  await screen.findByText("Claude Desktop")
+  expect(screen.getByText("Te redirige a").nextElementSibling).toHaveTextContent(
+    "cursor://oauth/callback",
+  )
+})
+
 test("si Autorizar falla, muestra alerta y mantiene la pantalla para reintentar", async () => {
   mockStore.oauth.getAuthorizationDetails.mockResolvedValue(SAMPLE_REQUEST)
   mockStore.oauth.approveAuthorization.mockRejectedValueOnce(new Error("server down"))
