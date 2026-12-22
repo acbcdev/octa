@@ -271,6 +271,9 @@ export function useAiEdit(editor: Editor, runnerOverride?: EditSkillRunner) {
   const actions = useLatest<Actions>({ accept, discard, retry, settings: openSettings })
 
   useEffect(() => {
+    // Montaje lento: useEditor ya destruyó esta instancia y va a crear otra (el effect re-corre).
+    // Registrar acá duplica el plugin en StrictMode: unregisterPlugin es no-op si está destruido.
+    if (editor.isDestroyed) return
     const plugin = new Plugin<AiState | null>({
       key,
       state: {
