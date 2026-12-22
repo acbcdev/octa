@@ -10,6 +10,7 @@ import { notebookJumps, sidebarNotebookGroups } from "@/core/components/sidebar-
 import { SidebarProvider, SidebarTrigger } from "@/core/ui/sidebar"
 import { Toaster } from "@/core/ui/sonner"
 import { TooltipProvider } from "@/core/ui/tooltip"
+import { isNative } from "@/core/lib/native"
 import { forceLoading } from "@/core/lib/sample"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
@@ -24,7 +25,8 @@ import { NoteSkeleton } from "@/core/components/skeletons"
 import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
-import { HabitTimerHost } from "@/habits/habit-timer"
+import { HabitTimerHost, TimerEffectsContext, webTimerEffects } from "@/habits/habit-timer"
+import { nativeTimerEffects } from "@/habits/native-timer-effects"
 import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
 import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
@@ -97,16 +99,19 @@ function Shell({ user }: { user: AuthUser }) {
     [],
   )
   const habitOverlay = useMemo(() => ({ openZoom, openHabits }), [openZoom, openHabits])
+  const timerEffects = isNative() ? nativeTimerEffects : webTimerEffects
 
   return (
     // Un solo TooltipProvider para toda la app: los tooltips del sidebar y los de los botones de
     // icono de las pantallas cuelgan de acá.
     <TooltipProvider>
-      <HabitOverlayContext.Provider value={habitOverlay}>
-        <AgentSurface onOpenSettings={openSettings}>
-          <ShellContent user={user} overlay={overlay} setOverlay={setOverlay} />
-        </AgentSurface>
-      </HabitOverlayContext.Provider>
+      <TimerEffectsContext.Provider value={timerEffects}>
+        <HabitOverlayContext.Provider value={habitOverlay}>
+          <AgentSurface onOpenSettings={openSettings}>
+            <ShellContent user={user} overlay={overlay} setOverlay={setOverlay} />
+          </AgentSurface>
+        </HabitOverlayContext.Provider>
+      </TimerEffectsContext.Provider>
     </TooltipProvider>
   )
 }

@@ -21,6 +21,7 @@
     "@ai-sdk/anthropic": "^4.0.105",
     "@ai-sdk/openai-compatible": "^3.0.92",
     "@capacitor/core": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.1",
     "@fontsource-variable/inter-tight": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@sentry/react": "^11.28.0",

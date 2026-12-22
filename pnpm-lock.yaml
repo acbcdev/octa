@@ -219,6 +219,9 @@ importers:
       '@capacitor/core':
         specifier: ^9.2.0
         version: 9.2.0
+      '@capacitor/local-notifications':
+        specifier: ^9.0.1
+        version: 9.0.1(@capacitor/core@9.2.0)
       '@fontsource-variable/inter-tight':
         specifier: ^5.3.1
         version: 5.3.1
@@ -1026,6 +1029,11 @@ packages:
 
   '@capacitor/core@9.2.0':
     resolution: {integrity: sha512-9vQsUqeDrHHhfZPcqbgcg2X/0QEy3rzIlt6UxL2ozgSnET3ELJBDxJedMl9bHyfeCrOnEmdYBLDyuGPgEVUiWA==}
+
+  '@capacitor/local-notifications@9.0.1':
+    resolution: {integrity: sha512-21n+SrtB7Oh19QYFgmQg3fIYhBlCqYyav2HnCNxqdpovIv4JYxAeEQK+OrXOXLLbcXuo8g2bFeZvxsAqFaY+5A==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
 
   '@csstools/color-helpers@6.1.0':
     resolution: {integrity: sha512-064IFJdjTfUqnjpCVpMOdbr8FLQBhinbZj6yRv2An2E41O/pLEXqfFRWqGq/SxlE5PEUYTlvWsG2r8MswAVvkg==}
@@ -7200,6 +7208,10 @@ snapshots:
   '@capacitor/core@9.2.0':
     dependencies:
       tslib: 2.8.1
+
+  '@capacitor/local-notifications@9.0.1(@capacitor/core@9.2.0)':
+    dependencies:
+      '@capacitor/core': 9.2.0
 
   '@csstools/color-helpers@6.1.0': {}
 

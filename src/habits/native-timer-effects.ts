@@ -1,0 +1,101 @@
+import { toast } from "sonner"
+import { isNative } from "@/core/lib/native"
+import type { LocalNotificationsPlugin } from "@capacitor/local-notifications"
+import type { TimerEffects } from "@/habits/habit-timer"
+
+// ID fijo y canal propio para la Alarma del Cronómetro (ADR 0029).
+// Un solo timer a la vez → un solo ID, distinto de los IDs del Recordatorio diario.
+export const TIMER_ALARM_ID = 9001
+export const TIMER_ALARM_CHANNEL_ID = "timer"
+
+export type NativeTimerPlugin = Pick<
+  LocalNotificationsPlugin,
+  "createChannel" | "checkPermissions" | "requestPermissions" | "schedule" | "cancel"
+>
+
+export type NativeTimerDeps = {
+  loadPlugin: () => Promise<NativeTimerPlugin | null>
+  notify: (message: string) => void
+}
+
+async function defaultLoadPlugin(): Promise<NativeTimerPlugin | null> {
+  if (!isNative()) return null
+  try {
+    const { LocalNotifications } = await import("@capacitor/local-notifications")
+    return LocalNotifications
+  } catch {
+    return null
+  }
+}
+
+export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): TimerEffects {
+  const loadPlugin = deps.loadPlugin ?? defaultLoadPlugin
+  const notify = deps.notify ?? ((message: string) => toast.success(message))
+
+  // Cola secuencial: TimerEffects es síncrono, así garantizamos que cancelar siempre corre antes
+  // de programar el siguiente timer y un cancel posterior nunca queda pisado por un schedule lento.
+  let queue: Promise<void> = Promise.resolve()
+
+  const enqueue = (task: (plugin: NativeTimerPlugin) => Promise<void>) => {
+    queue = queue.then(async () => {
+      try {
+        const plugin = await loadPlugin()
+        if (!plugin) return
+        await task(plugin)
+      } catch {
+        // Un APK viejo sin el plugin o un error de permiso no debe romper el flujo del cronómetro.
+      }
+    })
+  }
+
+  return {
+    onStart(habit, deadline) {
+      enqueue(async (plugin) => {
+        await plugin.cancel({ notifications: [{ id: TIMER_ALARM_ID }] })
+        if (deadline === null) return
+
+        await plugin.createChannel({
+          id: TIMER_ALARM_CHANNEL_ID,
+          name: "Timer",
+          description: "Alarma cuando termina un cronómetro",
+          importance: 4,
+        })
+
+        const perm = await plugin.checkPermissions()
+        const display =
+          perm.display === "granted" ? "granted" : (await plugin.requestPermissions()).display
+        if (display !== "granted") return
+
+        await plugin.schedule({
+          notifications: [
+            {
+              id: TIMER_ALARM_ID,
+              title: "Octa",
+              body: `Terminó el cronómetro de ${habit.name}.`,
+              channelId: TIMER_ALARM_CHANNEL_ID,
+              schedule: {
+                at: new Date(deadline),
+                allowWhileIdle: true,
+              },
+            },
+          ],
+        })
+      })
+    },
+
+    onCancel() {
+      enqueue(async (plugin) => {
+        await plugin.cancel({ notifications: [{ id: TIMER_ALARM_ID }] })
+      })
+    },
+
+    onFinish(habit, totalSeconds) {
+      // En nativo el sonido y la notificación ya los dispara la alarma local una sola vez.
+      // Al llegar al finish (o si la app se abre tarde), sólo mostramos el toast.
+      const mins = Math.round(totalSeconds / 60)
+      notify(`${habit.name} — ${mins} min listos`)
+    },
+  }
+}
+
+export const nativeTimerEffects: TimerEffects = createNativeTimerEffects()
