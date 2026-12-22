@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   appName: "Octa",
   webDir: "dist",
   server: {
-    url: process.env.CAPACITOR_SERVER_URL || "https://octa.example.com",
+    url: process.env.CAPACITOR_SERVER_URL || "https://octa.acbc.dev/",
     cleartext: false,
   },
 }
