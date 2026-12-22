@@ -27,6 +27,7 @@ import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost, TimerEffectsContext, webTimerEffects } from "@/habits/habit-timer"
 import { nativeTimerEffects } from "@/habits/native-timer-effects"
+import { ReminderSync } from "@/core/notifications/reminder-sync"
 import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
 import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
@@ -210,6 +211,7 @@ function ShellContent({
         />
       )}
       <HabitTimerHost />
+      <ReminderSync />
       {jumps.map(([n, c]) => (
         <NotebookHotkey key={n} n={n} id={c.id} />
       ))}
