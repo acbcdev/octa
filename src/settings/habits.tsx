@@ -55,9 +55,11 @@ export function HabitsPage() {
         <Row label="Meta de lectura" desc="Notas por día. La racha cuenta los días que llegás.">
           <ReadGoalForm />
         </Row>
-        <Row label="Sonido de hábitos" desc="Suena al completar tu meta de tiempo.">
-          <SoundPicker />
-        </Row>
+        {!isNative() && (
+          <Row label="Sonido de hábitos" desc="Suena al completar tu meta de tiempo.">
+            <SoundPicker />
+          </Row>
+        )}
       </Group>
       {isNative() && (
         <Suspense fallback={<Skeleton className="h-32 w-full" />}>
