@@ -5,6 +5,8 @@ import type { EditorHandle } from "@/core/components/editor"
 import { useTypeToFocus } from "@/notes/use-type-to-focus"
 import type { useNoteDraft } from "@/notes/notes.api"
 
+const defaultTitleWrap = (el: ReactElement) => el
+
 // Cuerpo editable de una nota: título + editor + el pegamento (paste smart, paste global,
 // type-to-focus). Lo comparten NoteEditor y NoteDialog (ADR 0021): solo cambia el chrome.
 // `titleWrap` deja al diálogo envolver el textarea en su DialogTitle (título accesible de Radix).
@@ -12,7 +14,7 @@ export function NoteBody({
   draft,
   large = false,
   titleSize = "text-2xl xl:text-3xl 2xl:text-4xl leading-tight",
-  titleWrap = (el) => el,
+  titleWrap = defaultTitleWrap,
   autoFocusTitle = false,
   touchBlocks = false,
   caption,
