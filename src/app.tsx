@@ -11,7 +11,8 @@ import { SidebarProvider, SidebarTrigger } from "@/core/ui/sidebar"
 import { Toaster } from "@/core/ui/sonner"
 import { TooltipProvider } from "@/core/ui/tooltip"
 import { isNative } from "@/core/lib/native"
-import { closeAllOverlays } from "@/core/lib/overlay-stack"
+import { minimizeNativeApp, onNativeBack } from "@/core/lib/native-shell"
+import { closeAllOverlays, closeTopOverlay } from "@/core/lib/overlay-stack"
 import { forceLoading } from "@/core/lib/sample"
 import { consumePendingWidgetRoute } from "@/core/widget/bridge"
 import { useNotebooks } from "@/notebooks/notebooks.api"
@@ -208,6 +209,7 @@ function ShellContent({
   const { focus, enter, exit } = useFocusMode()
 
   useShellHotkeys(toggleOverlay)
+  useNativeBackNavigation(focus, exit)
 
   // G luego 1..9 salta a un notebook del sidebar, en el mismo orden que se ve ahí.
   const { pinned, active, recent } = sidebarNotebookGroups(notebooks, pinnedIds)
@@ -290,6 +292,36 @@ function ShellContent({
       />
     </SidebarProvider>
   )
+}
+
+function useNativeBackNavigation(focus: boolean, exitFocus: () => void) {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const stateRef = useRef({ focus, exitFocus, pathname, navigate })
+  stateRef.current = { focus, exitFocus, pathname, navigate }
+
+  useEffect(() => {
+    return onNativeBack(() => {
+      if (closeTopOverlay()) return
+      const {
+        focus: inFocus,
+        exitFocus: leaveFocus,
+        pathname: path,
+        navigate: nav,
+      } = stateRef.current
+      if (inFocus) {
+        leaveFocus()
+        return
+      }
+      if (path !== "/") {
+        const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+        if (idx > 0) nav(-1)
+        else nav("/", { replace: true })
+        return
+      }
+      void minimizeNativeApp()
+    })
+  }, [])
 }
 
 function useShellHotkeys(toggleOverlay: (overlay: NonNullable<Overlay>) => void) {

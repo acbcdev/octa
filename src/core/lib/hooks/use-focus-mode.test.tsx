@@ -36,13 +36,15 @@ function Probe() {
       </button>
       {/* Navegar de verdad vía router (MemoryRouter no mira window.history). */}
       <button onClick={() => navigate("/notebooks")} aria-label="nav" />
+      <button onClick={() => navigate(-1)} aria-label="back" />
     </>
   )
 }
 
-function renderAt(route = "/note/n1") {
+function renderAt(route: string | string[] = "/note/n1") {
+  const initialEntries = Array.isArray(route) ? route : [route]
   return render(
-    <MemoryRouter initialEntries={[route]}>
+    <MemoryRouter initialEntries={initialEntries}>
       <Routes>
         <Route path="*" element={<Probe />} />
       </Routes>
@@ -114,4 +116,19 @@ test("focusHref construye la URL que el hook lee de vuelta como focus", () => {
   expect(focusHref("/notebook/c1/n2")).toBe("/notebook/c1/n2?focus=1")
   const c = renderAt(focusHref("/notebook/c1/n2"))
   expect(label(c)).toBe("true|/notebook/c1/n2?focus=1")
+})
+
+test("enter() y exit() reemplazan la entrada del historial para que Atrás no reingrese a ?focus=1", () => {
+  const c = renderAt(["/", "/note/n1"])
+  expect(label(c)).toBe("false|/note/n1")
+
+  act(() => c.getByRole("button", { name: "toggle" }).click())
+  expect(label(c)).toBe("true|/note/n1?focus=1")
+
+  act(() => c.getByRole("button", { name: "toggle" }).click())
+  expect(label(c)).toBe("false|/note/n1")
+
+  // Retroceder después de salir de focus vuelve a la pantalla anterior sin reentrar a ?focus=1.
+  act(() => c.getByRole("button", { name: "back" }).click())
+  expect(label(c)).toBe("false|/")
 })
