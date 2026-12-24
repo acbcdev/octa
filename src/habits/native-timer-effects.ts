@@ -1,5 +1,6 @@
 import { toast } from "sonner"
 import { isNative } from "@/core/lib/native"
+import { checkExactAlarmWith } from "@/core/notifications/exact-alarm"
 import type { LocalNotificationsPlugin } from "@capacitor/local-notifications"
 import type { TimerEffects } from "@/habits/habit-timer"
 
@@ -80,15 +81,7 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
 
         // En Capacitor 9+, `isExactNotification` es true por defecto y abre Ajustes si falta el
         // permiso. Solo se marca true cuando ya está concedido; sino degrada en silencio.
-        let isExactNotification = false
-        if (typeof plugin.checkExactNotificationSetting === "function") {
-          try {
-            const exact = await plugin.checkExactNotificationSetting()
-            isExactNotification = exact?.exact_alarm === "granted"
-          } catch {
-            isExactNotification = false
-          }
-        }
+        const isExactNotification = (await checkExactAlarmWith(plugin)) === "granted"
 
         await plugin.schedule({
           notifications: [
