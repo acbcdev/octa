@@ -56,4 +56,4 @@ Notas técnicas:
 - `find_notes.query` rechaza valores no-string y permite omitirlo o pasar string vacío/espacios para mantener el modo listado definido en el ticket 01.
 - En el primer deploy real conviene confirmar si el bundler de Supabase sigue los imports `../../../src/*.ts` fuera de `supabase/functions/`; si no, agregar un paso `deno bundle` previo al deploy (documentado en `supabase/functions/mcp/README.md`).
 
-2026-12-23: el usuario confirma que usó el MCP remoto y funciona (verificación manual en vivo).
+2026-12-23: el usuario confirma que probó `find_notes` y `create` en vivo contra el MCP remoto (OAuth) y ambas funcionan.
