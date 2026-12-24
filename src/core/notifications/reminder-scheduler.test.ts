@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { Habit } from "@/core/types/database"
+import type { Snapshot } from "@/core/store/types"
+
+const pluginMocks = {
+  checkPermissions: vi.fn(),
+  cancel: vi.fn(),
+  createChannel: vi.fn(),
+  deleteChannel: vi.fn(),
+  schedule: vi.fn(),
+}
+
+const loadPluginFactory = vi.fn(() => ({ LocalNotifications: pluginMocks }))
+
+vi.mock("@capacitor/local-notifications", () => loadPluginFactory())
+
+const habit = (overrides: Partial<Habit> = {}): Habit => ({
+  id: "h1",
+  user_id: "u1",
+  name: "Estudiar",
+  icon: null,
+  kind: "good",
+  metric: "check",
+  target: 1,
+  period: "day",
+  days: null,
+  tracks: null,
+  deleted_at: null,
+  created_at: "2026-01-01T10:00:00.000Z",
+  ...overrides,
+})
+
+const snapshot: Snapshot = {
+  notebooks: [],
+  notes: [],
+  reads: [],
+  habits: [habit()],
+  habitLog: [],
+}
+
+function setNative(native: boolean) {
+  const win = window as Window & { Capacitor?: { isNativePlatform: () => boolean } }
+  if (native) {
+    win.Capacitor = { isNativePlatform: () => true }
+  } else {
+    delete win.Capacitor
+  }
+}
+
+describe("syncDailyReminders", () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.clearAllMocks()
+    pluginMocks.checkPermissions.mockResolvedValue({ display: "granted" })
+    pluginMocks.cancel.mockResolvedValue(undefined)
+    pluginMocks.createChannel.mockResolvedValue(undefined)
+    pluginMocks.deleteChannel.mockResolvedValue(undefined)
+    pluginMocks.schedule.mockResolvedValue({ notifications: [] })
+    setNative(true)
+  })
+
+  afterEach(() => {
+    setNative(false)
+  })
+
+  it("creates reminders_v2 with octa_reminder.wav, deletes legacy reminders, and schedules inexact notifications", async () => {
+    const { syncDailyReminders } = await import("./reminder-scheduler")
+    const now = new Date(2026, 11, 22, 10, 0)
+
+    await syncDailyReminders(snapshot, { enabled: true, time: "20:00" }, now)
+
+    expect(pluginMocks.deleteChannel).toHaveBeenCalledWith({ id: "reminders" })
+    expect(pluginMocks.createChannel).toHaveBeenCalledWith({
+      id: "reminders_v2",
+      name: "Recordatorios",
+      importance: 4,
+      vibration: true,
+      sound: "octa_reminder.wav",
+    })
+    expect(pluginMocks.schedule).toHaveBeenCalledTimes(1)
+    const { notifications } = pluginMocks.schedule.mock.calls[0][0]
+    expect(notifications).toHaveLength(7)
+    expect(
+      notifications.every(
+        (n: { channelId: string; isExactNotification?: boolean }) =>
+          n.channelId === "reminders_v2" && n.isExactNotification === false,
+      ),
+    ).toBe(true)
+  })
+
+  it("tolerates deleteChannel rejection when migrating from v1", async () => {
+    pluginMocks.deleteChannel.mockRejectedValueOnce(new Error("channel not found"))
+    const { syncDailyReminders } = await import("./reminder-scheduler")
+    const now = new Date(2026, 11, 22, 10, 0)
+
+    await syncDailyReminders(snapshot, { enabled: true, time: "20:00" }, now)
+
+    expect(pluginMocks.deleteChannel).toHaveBeenCalledWith({ id: "reminders" })
+    expect(pluginMocks.createChannel).toHaveBeenCalledTimes(1)
+    expect(pluginMocks.schedule).toHaveBeenCalledTimes(1)
+  })
+
+  it("tolerates missing deleteChannel on older APKs", async () => {
+    const original = pluginMocks.deleteChannel
+    ;(pluginMocks as { deleteChannel?: typeof pluginMocks.deleteChannel }).deleteChannel = undefined
+    try {
+      const { syncDailyReminders } = await import("./reminder-scheduler")
+      const now = new Date(2026, 11, 22, 10, 0)
+
+      await syncDailyReminders(snapshot, { enabled: true, time: "20:00" }, now)
+
+      expect(pluginMocks.createChannel).toHaveBeenCalledTimes(1)
+      expect(pluginMocks.schedule).toHaveBeenCalledTimes(1)
+    } finally {
+      pluginMocks.deleteChannel = original
+    }
+  })
+
+  it("cancels existing reminder IDs before scheduling replacements without duplicating", async () => {
+    const { syncDailyReminders } = await import("./reminder-scheduler")
+    const now = new Date(2026, 11, 22, 10, 0)
+
+    await syncDailyReminders(snapshot, { enabled: true, time: "20:00" }, now)
+    await syncDailyReminders(snapshot, { enabled: true, time: "21:00" }, now)
+
+    const expectedCancel = {
+      notifications: [2000, 2001, 2002, 2003, 2004, 2005, 2006].map((id) => ({ id })),
+    }
+    expect(pluginMocks.cancel).toHaveBeenNthCalledWith(1, expectedCancel)
+    expect(pluginMocks.cancel).toHaveBeenNthCalledWith(2, expectedCancel)
+    expect(pluginMocks.schedule).toHaveBeenCalledTimes(2)
+    expect(pluginMocks.createChannel).toHaveBeenCalledTimes(1)
+  })
+
+  it("cancels all reminders and does not schedule when disabled", async () => {
+    const { syncDailyReminders } = await import("./reminder-scheduler")
+    const now = new Date(2026, 11, 22, 10, 0)
+
+    await syncDailyReminders(snapshot, { enabled: false, time: "20:00" }, now)
+
+    expect(pluginMocks.cancel).toHaveBeenCalledWith({
+      notifications: [2000, 2001, 2002, 2003, 2004, 2005, 2006].map((id) => ({ id })),
+    })
+    expect(pluginMocks.createChannel).not.toHaveBeenCalled()
+    expect(pluginMocks.schedule).not.toHaveBeenCalled()
+  })
+
+  it("is a no-op on web without loading the plugin", async () => {
+    setNative(false)
+    const { syncDailyReminders } = await import("./reminder-scheduler")
+    const now = new Date(2026, 11, 22, 10, 0)
+
+    await syncDailyReminders(snapshot, { enabled: true, time: "20:00" }, now)
+
+    expect(loadPluginFactory).not.toHaveBeenCalled()
+    expect(pluginMocks.cancel).not.toHaveBeenCalled()
+    expect(pluginMocks.createChannel).not.toHaveBeenCalled()
+    expect(pluginMocks.schedule).not.toHaveBeenCalled()
+  })
+})

@@ -6,7 +6,9 @@ import {
   planNotifications,
   REMINDER_CHANNEL_ID,
   REMINDER_CHANNEL_NAME,
+  REMINDER_LEGACY_CHANNEL_ID,
   REMINDER_SETTINGS_KEY,
+  REMINDER_SOUND,
   reminderSettingsCodec,
   type ReminderSettings,
 } from "./reminder-plan"
@@ -48,11 +50,17 @@ export async function requestReminderPermission(): Promise<"granted" | "denied" 
 
 async function ensureChannel(plugin: LocalNotificationsPlugin) {
   if (channelReady) return
+  try {
+    await plugin.deleteChannel?.({ id: REMINDER_LEGACY_CHANNEL_ID })
+  } catch {
+    // Missing channel or unsupported method on an older APK → safe to ignore.
+  }
   await plugin.createChannel({
     id: REMINDER_CHANNEL_ID,
     name: REMINDER_CHANNEL_NAME,
     importance: 4,
     vibration: true,
+    sound: REMINDER_SOUND,
   })
   channelReady = true
 }
@@ -88,6 +96,7 @@ export function syncDailyReminders(
           body: n.body,
           channelId: n.channelId,
           schedule: { at: n.at, allowWhileIdle: true },
+          isExactNotification: false,
         })),
       })
     } catch {

@@ -10,6 +10,11 @@ const config: CapacitorConfig = {
     url: process.env.CAPACITOR_SERVER_URL || "https://octa.acbc.dev/",
     cleartext: false,
   },
+  plugins: {
+    LocalNotifications: {
+      smallIcon: "ic_stat_octa",
+    },
+  },
 }
 
 export default config
