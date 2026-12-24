@@ -6,9 +6,13 @@
 
 **Status:** ready-for-agent
 
-- [ ] Tanto el consumo de ruta pendiente en cold start como el listener de navegación nativa en warm start operan por encima del gate de autenticación y no descartan eventos recibidos mientras `loading` está activo.
-- [ ] Test: sin sesión activa, un deep link en warm start redirige a `/login?next=<ruta>` preservando la ruta solicitada.
-- [ ] Test: sin sesión activa, una ruta pendiente en cold start redirige a `/login?next=<ruta>` y tras iniciar sesión aterriza directo en ese destino sin pasar por **Hoy**.
-- [ ] Test: con sesión activa, un deep link en warm start o cold start navega directamente a la ruta solicitada y cierra cualquier overlay abierto para que el destino quede visible al instante.
-- [ ] Test: en web no se registra ni dispara consumo de rutas nativas; rutas inválidas (que no empiezan con `/`) se ignoran de forma segura.
+- [x] Tanto el consumo de ruta pendiente en cold start como el listener de navegación nativa en warm start operan por encima del gate de autenticación y no descartan eventos recibidos mientras `loading` está activo. — MET src/app.tsx:74-116, src/core/widget/sync.tsx:1-39
+- [x] Test: sin sesión activa, un deep link en warm start redirige a `/login?next=<ruta>` preservando la ruta solicitada. — MET src/app.deep-links.test.tsx:52-104
+- [x] Test: sin sesión activa, una ruta pendiente en cold start redirige a `/login?next=<ruta>` y tras iniciar sesión aterriza directo en ese destino sin pasar por **Hoy**. — MET src/app.deep-links.test.tsx:106-143
+- [x] Test: con sesión activa, un deep link en warm start o cold start navega directamente a la ruta solicitada y cierra cualquier overlay abierto para que el destino quede visible al instante. — MET src/app.deep-links.test.tsx:145-192
+- [x] Test: en web no se registra ni dispara consumo de rutas nativas; rutas inválidas (que no empiezan con `/`) se ignoran de forma segura. — MET src/app.deep-links.test.tsx:194-235
 - [ ] Verificación en dispositivo real (Galaxy A37 5G): tocar un tile del widget de **Notebooks** en cold start y en warm start (con sesión activa y deslogueado) aterriza en el notebook correspondiente.
+
+## Comments
+
+- `PARTIAL` — Todos los checkboxes de código y tests están `MET` (`pnpm vitest run` verde). Queda pendiente únicamente la verificación en dispositivo real (Galaxy A37 5G). Ticket permanece abierto.
