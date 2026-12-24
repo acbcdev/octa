@@ -11,12 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with: { version: 11 }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint && scripts/check-standards.sh && pnpm typecheck && pnpm test
+      - run: pnpm format:check && pnpm lint && scripts/check-standards.sh && pnpm typecheck && pnpm test
+      - run: pnpm supabase:config:validate
       # Dummy env so Sentry and supabase-js aren't tree-shaken: budget must measure the prod build.
       - run: pnpm build && scripts/bundle-budget.sh
         env:
@@ -30,3 +33,61 @@ jobs:
             printf 'Source maps in the deployment output:\n%s\n' "$maps" >&2
             exit 1
           fi
+
+  mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: deno check --config supabase/functions/mcp/deno.json supabase/functions/mcp/index.ts && deno test --config supabase/functions/mcp/deno.json supabase/functions/mcp/mcp.test.ts
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check if Android files changed
+        id: changes
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            BASE="origin/${GITHUB_BASE_REF}"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            BASE="HEAD~1"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE"...HEAD -- android/ capacitor.config.ts | grep -q .; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: pnpm/action-setup@v4
+        if: steps.changes.outputs.run == 'true'
+        with: { version: 11 }
+      - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v4
+        if: steps.changes.outputs.run == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        if: steps.changes.outputs.run == 'true'
+      - name: Install dependencies and sync Capacitor Android
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          mkdir -p dist
+          [ -f dist/index.html ] || printf '<!doctype html><html><body></body></html>\n' > dist/index.html
+          pnpm exec cap sync android
+      - name: Compile Kotlin and run Android unit tests
+        if: steps.changes.outputs.run == 'true'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew compileDebugKotlin testDebugUnitTest --no-daemon
