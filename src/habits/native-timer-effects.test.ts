@@ -1,7 +1,10 @@
+import { allReminderIds } from "@/core/notifications/reminder-plan"
 import {
   createNativeTimerEffects,
   TIMER_ALARM_CHANNEL_ID,
   TIMER_ALARM_ID,
+  TIMER_ALARM_LEGACY_CHANNEL_ID,
+  TIMER_ALARM_SOUND,
   type NativeTimerPlugin,
 } from "@/habits/native-timer-effects"
 import { habit } from "@/test/harness"
@@ -25,11 +28,15 @@ function fakePlugin(
   over: Partial<{
     display: "granted" | "denied" | "prompt"
     requestDisplay: "granted" | "denied" | "prompt"
+    exactAlarm: "granted" | "denied" | "prompt"
+    omitDeleteChannel: boolean
+    omitCheckExact: boolean
   }> = {},
 ) {
   const calls: string[] = []
   const display = over.display ?? "granted"
   const requestDisplay = over.requestDisplay ?? "granted"
+  const exactAlarm = over.exactAlarm ?? "granted"
 
   const plugin: NativeTimerPlugin = {
     createChannel: vi.fn(async () => {
@@ -52,6 +59,19 @@ function fakePlugin(
     }),
   }
 
+  if (!over.omitDeleteChannel) {
+    plugin.deleteChannel = vi.fn(async () => {
+      calls.push("deleteChannel")
+    })
+  }
+
+  if (!over.omitCheckExact) {
+    plugin.checkExactNotificationSetting = vi.fn(async () => {
+      calls.push("checkExactNotificationSetting")
+      return { exact_alarm: exactAlarm }
+    })
+  }
+
   return { plugin, calls }
 }
 
@@ -61,8 +81,8 @@ async function flush() {
   await new Promise((r) => setTimeout(r, 0))
 }
 
-test("onStart con deadline cancela la alarma previa, crea canal Timer y programa en ese instante exacto", async () => {
-  const { plugin, calls } = fakePlugin({ display: "granted" })
+test("onStart con deadline cancela la alarma previa, limpia canal v1, crea timer_v2 con sonido y programa exacta cuando está concedida", async () => {
+  const { plugin, calls } = fakePlugin({ display: "granted", exactAlarm: "granted" })
   const notify = vi.fn()
   const fx = createNativeTimerEffects({ loadPlugin: async () => plugin, notify })
   const deadline = NOW + 13 * 60 * 1000
@@ -70,10 +90,26 @@ test("onStart con deadline cancela la alarma previa, crea canal Timer y programa
   fx.onStart(timeHabit({ name: "Meditar" }), deadline)
   await flush()
 
-  expect(calls).toEqual(["cancel", "createChannel", "checkPermissions", "schedule"])
+  expect(TIMER_ALARM_CHANNEL_ID).toBe("timer_v2")
+  expect(TIMER_ALARM_LEGACY_CHANNEL_ID).toBe("timer")
+  expect(TIMER_ALARM_SOUND).toBe("octa_timer.wav")
+  expect(allReminderIds()).not.toContain(TIMER_ALARM_ID)
+  expect(calls).toEqual([
+    "cancel",
+    "deleteChannel",
+    "createChannel",
+    "checkPermissions",
+    "checkExactNotificationSetting",
+    "schedule",
+  ])
   expect(plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: TIMER_ALARM_ID }] })
+  expect(plugin.deleteChannel).toHaveBeenCalledWith({ id: "timer" })
   expect(plugin.createChannel).toHaveBeenCalledWith(
-    expect.objectContaining({ id: TIMER_ALARM_CHANNEL_ID, name: "Timer" }),
+    expect.objectContaining({
+      id: "timer_v2",
+      name: "Timer",
+      sound: "octa_timer.wav",
+    }),
   )
   expect(plugin.requestPermissions).not.toHaveBeenCalled()
   expect(plugin.schedule).toHaveBeenCalledWith({
@@ -82,12 +118,64 @@ test("onStart con deadline cancela la alarma previa, crea canal Timer y programa
         id: TIMER_ALARM_ID,
         title: "Octa",
         body: expect.stringContaining("Meditar"),
-        channelId: TIMER_ALARM_CHANNEL_ID,
+        channelId: "timer_v2",
+        isExactNotification: true,
         schedule: { at: new Date(deadline), allowWhileIdle: true },
       }),
     ],
   })
   expect(notify).not.toHaveBeenCalled()
+})
+
+test("onStart degrada a isExactNotification=false cuando el permiso está denied, unavailable o falla", async () => {
+  const deadline = NOW + 60_000
+
+  const denied = fakePlugin({ exactAlarm: "denied" })
+  createNativeTimerEffects({ loadPlugin: async () => denied.plugin, notify: vi.fn() }).onStart(
+    timeHabit(),
+    deadline,
+  )
+  await flush()
+  expect(denied.plugin.schedule).toHaveBeenCalledWith({
+    notifications: [expect.objectContaining({ isExactNotification: false, channelId: "timer_v2" })],
+  })
+
+  const unexpected = fakePlugin({ exactAlarm: "prompt" })
+  createNativeTimerEffects({ loadPlugin: async () => unexpected.plugin, notify: vi.fn() }).onStart(
+    timeHabit(),
+    deadline,
+  )
+  await flush()
+  expect(unexpected.plugin.schedule).toHaveBeenCalledWith({
+    notifications: [expect.objectContaining({ isExactNotification: false, channelId: "timer_v2" })],
+  })
+
+  const missing = fakePlugin({ omitCheckExact: true, omitDeleteChannel: true })
+  createNativeTimerEffects({ loadPlugin: async () => missing.plugin, notify: vi.fn() }).onStart(
+    timeHabit(),
+    deadline,
+  )
+  await flush()
+  expect(missing.plugin.schedule).toHaveBeenCalledWith({
+    notifications: [expect.objectContaining({ isExactNotification: false, channelId: "timer_v2" })],
+  })
+
+  const failing = fakePlugin()
+  failing.plugin.deleteChannel = vi.fn(async () => {
+    throw new Error("no legacy channel")
+  })
+  failing.plugin.checkExactNotificationSetting = vi.fn(async () => {
+    throw new Error("unsupported")
+  })
+  createNativeTimerEffects({ loadPlugin: async () => failing.plugin, notify: vi.fn() }).onStart(
+    timeHabit(),
+    deadline,
+  )
+  await flush()
+  expect(failing.plugin.createChannel).toHaveBeenCalledTimes(1)
+  expect(failing.plugin.schedule).toHaveBeenCalledWith({
+    notifications: [expect.objectContaining({ isExactNotification: false, channelId: "timer_v2" })],
+  })
 })
 
 test("onStart con deadline=null cancela cualquier alarma previa y no programa nada", async () => {
@@ -114,12 +202,16 @@ test("arrancar otro hábito cancela la alarma del anterior antes de programar la
 
   expect(calls).toEqual([
     "cancel",
+    "deleteChannel",
     "createChannel",
     "checkPermissions",
+    "checkExactNotificationSetting",
     "schedule",
     "cancel",
+    "deleteChannel",
     "createChannel",
     "checkPermissions",
+    "checkExactNotificationSetting",
     "schedule",
   ])
   expect(plugin.schedule).toHaveBeenLastCalledWith({
