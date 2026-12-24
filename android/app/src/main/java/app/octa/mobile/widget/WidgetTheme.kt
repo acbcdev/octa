@@ -7,7 +7,10 @@ import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import org.json.JSONObject
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -172,6 +175,35 @@ object WidgetTheme {
             wrapped.draw(canvas)
         }
         return bitmap
+    }
+
+    fun tintBitmap(source: Bitmap, colorArgb: Int): Bitmap {
+        val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(colorArgb, PorterDuff.Mode.SRC_IN)
+        }
+        canvas.drawBitmap(source, 0f, 0f, paint)
+        return out
+    }
+
+    fun resolveIconBitmap(
+        context: Context,
+        icons: JSONObject?,
+        key: String?,
+        @DrawableRes fallbackRes: Int,
+        iconColor: Int,
+        sizeDp: Float,
+    ): Bitmap {
+        val decoded = WidgetStore.decodeIcon(icons, key)
+        if (decoded != null) {
+            return if (WidgetStore.shouldTintIcon(key)) {
+                tintBitmap(decoded, iconColor)
+            } else {
+                decoded
+            }
+        }
+        return tintedIconBitmap(context, fallbackRes, iconColor, sizeDp)
     }
 
     fun bigNumberSizeSp(met: Int, total: Int): Float {

@@ -186,8 +186,14 @@ private fun MediumHabits(context: Context, summary: HabitsSummary, onClick: Acti
                     verticalFill = true,
                     fillCardBase = false,
                 )
-                val iconBitmap = WidgetStore.decodeIcon(summary.icons, item.icon)
-                    ?: WidgetTheme.tintedIconBitmap(context, R.drawable.ic_widget_target, iconColor, 22f)
+                val iconBitmap = WidgetTheme.resolveIconBitmap(
+                    context = context,
+                    icons = summary.icons,
+                    key = item.icon,
+                    fallbackRes = R.drawable.ic_widget_target,
+                    iconColor = iconColor,
+                    sizeDp = 22f,
+                )
 
                 Box(
                     modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
@@ -336,8 +342,14 @@ private fun HabitRow(
         verticalFill = false,
         fillCardBase = false,
     )
-    val iconBitmap = WidgetStore.decodeIcon(summary.icons, item.icon)
-        ?: WidgetTheme.tintedIconBitmap(context, R.drawable.ic_widget_target, iconColor, 20f)
+    val iconBitmap = WidgetTheme.resolveIconBitmap(
+        context = context,
+        icons = summary.icons,
+        key = item.icon,
+        fallbackRes = R.drawable.ic_widget_target,
+        iconColor = iconColor,
+        sizeDp = 20f,
+    )
 
     Box(
         modifier = modifier,
