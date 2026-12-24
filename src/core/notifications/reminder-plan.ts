@@ -17,8 +17,10 @@ export type PlannedNotification = {
 }
 
 export const REMINDER_SETTINGS_KEY = "octa:daily-reminder"
-export const REMINDER_CHANNEL_ID = "reminders"
+export const REMINDER_CHANNEL_ID = "reminders_v2"
+export const REMINDER_LEGACY_CHANNEL_ID = "reminders"
 export const REMINDER_CHANNEL_NAME = "Recordatorios"
+export const REMINDER_SOUND = "octa_reminder.wav"
 /** Fixed range 2000..2006 so rescheduling never collides with timer alarm IDs. */
 export const REMINDER_ID_BASE = 2000
 export const REMINDER_DAYS = 7

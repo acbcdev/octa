@@ -45,7 +45,7 @@ describe("planNotifications", () => {
     expect(plan.map((n) => n.at)).toEqual(
       Array.from({ length: 7 }, (_, i) => new Date(2026, 11, 22 + i, 20, 0, 0, 0)),
     )
-    expect(plan.every((n) => n.channelId === "reminders")).toBe(true)
+    expect(plan.every((n) => n.channelId === "reminders_v2")).toBe(true)
     expect(new Set(plan.map((n) => n.id)).size).toBe(7)
     expect(plan.every((n) => (REMINDER_MESSAGES as readonly string[]).includes(n.body))).toBe(true)
   })
