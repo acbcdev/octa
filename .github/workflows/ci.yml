@@ -76,7 +76,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         if: steps.changes.outputs.run == 'true'
       - name: Install dependencies and sync Capacitor Android
         if: steps.changes.outputs.run == 'true'
