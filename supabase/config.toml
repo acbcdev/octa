@@ -223,7 +223,7 @@ web3 = 30
 
 [auth.email]
 # Allow/disallow new user signups via email to your project.
-enable_signup = true
+enabled = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
@@ -234,9 +234,9 @@ secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1s"
 # Number of characters used in the email OTP.
-otp_length = 6
-# Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+otp_length = 8
+# Number of seconds before the email OTP expires (10 minutes).
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -248,10 +248,29 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+[auth.email.template.magic_link]
+subject = "{{ .Token }} es tu código para entrar a Octa"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "{{ .Token }} es tu código para empezar en Octa"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.invite]
+subject = "Te invitaron a Octa"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.email_change]
+subject = "Confirmá tu nuevo email en Octa"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.recovery]
+subject = "Recuperá el acceso a tu cuenta de Octa"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.reauthentication]
+subject = "{{ .Token }} es tu código de verificación en Octa"
+content_path = "./supabase/templates/reauthentication.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
@@ -261,7 +280,7 @@ otp_expiry = 3600
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
-enable_signup = false
+enabled = false
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 # Template for sending OTP to users
@@ -422,3 +441,35 @@ enabled = true
 # declarative_schema_path = "./database"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+[remotes.production]
+project_id = "sudgmyjhbwowuuexwstb"
+
+[remotes.production.auth]
+additional_redirect_urls = ["http://localhost:5173/", "https://bitacoras.acbc.dev/", "https://octa.acbc.dev"]
+enable_signup = false
+site_url = "https://octa.acbc.dev"
+
+[remotes.production.auth.email]
+enable_confirmations = true
+
+[remotes.production.auth.rate_limit]
+email_sent = 25
+
+[remotes.production.auth.sms]
+enable_confirmations = true
+template = "Your code is {{ .Code }}"
+
+[remotes.production.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.production.storage.vector]
+enabled = false
+
+[remotes.production.auth.mfa.phone]
+template = "Your code is {{ .Code }}"
+
+[remotes.production.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
