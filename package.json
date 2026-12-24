@@ -15,6 +15,10 @@
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt src",
     "format:check": "oxfmt --check src",
+    "supabase:config:validate": "supabase config validate",
+    "supabase:config:diff": "supabase config diff",
+    "supabase:config:pull": "supabase config pull --remote-label production",
+    "supabase:config:push": "supabase config push",
     "prepare": "husky"
   },
   "dependencies": {
