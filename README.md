@@ -89,7 +89,7 @@ pnpm exec supabase functions deploy mcp --no-verify-jwt
 
 The `--no-verify-jwt` flag is required so RFC 9728 discovery, `OPTIONS` CORS preflight, and `401` responses with `WWW-Authenticate` reach the function (which validates each Bearer JWT internally). To revoke connected clients, go to **Ajustes → Conexiones MCP** in octa.
 
-> Supabase Dashboard OAuth 2.1 checklist, external skill (`SKILL.md`), and legacy `stdio` notes (`scripts/mcp.ts`): see [`skills/octa-mcp/README.md`](./skills/octa-mcp/README.md) (Spanish).
+> Supabase Dashboard OAuth 2.1 checklist and external skill (`SKILL.md`): see [`skills/octa-mcp/README.md`](./skills/octa-mcp/README.md) (Spanish).
 
 ## Docs
 

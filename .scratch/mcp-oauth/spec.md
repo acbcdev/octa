@@ -116,9 +116,9 @@ Una vez desplegado y probado el MCP remoto con un cliente real:
 
 ## Tickets
 
-1. [01-find-notes-tool.md](issues/01-find-notes-tool.md) — Fusionar `list_notes` + `search_notes` en `find_notes` (7 tools).
+1. Fusionar `list_notes` + `search_notes` en `find_notes` (7 tools). (resolved)
 2. [02-supabase-oauth-server-config.md](issues/02-supabase-oauth-server-config.md) — Configurar `[auth.oauth_server]` + DCR en Supabase.
-3. [03-oauth-consent-route.md](issues/03-oauth-consent-route.md) — Pantalla `/oauth/consent` en la app React.
-4. [04-settings-mcp-connections.md](issues/04-settings-mcp-connections.md) — Sección Conexiones MCP en Ajustes (`listGrants` / `revokeGrant`).
+3. Pantalla `/oauth/consent` en la app React. (resolved)
+4. Sección Conexiones MCP en Ajustes (`listGrants` / `revokeGrant`). (resolved)
 5. [05-remote-mcp-edge-function.md](issues/05-remote-mcp-edge-function.md) — Edge Function `supabase/functions/mcp` con OAuth/RFC 9728, RLS y validación estricta.
 6. [06-external-skill-and-retire-stdio.md](issues/06-external-skill-and-retire-stdio.md) — Crear `skills/octa-mcp/SKILL.md` + README y retirar `scripts/mcp.ts`.

@@ -1,7 +1,7 @@
 # 06 — Crear `skills/octa-mcp/SKILL.md` y retirar `scripts/mcp.ts`
 
-Status: ready-for-agent
-Blocked by: 03, 05
+Status: resolved
+Blocked by: 05
 
 ## Contexto
 
@@ -34,9 +34,11 @@ gitignored y de los **Skill** del chat en ADR 0028) y retira el script `stdio` l
 
 - [x] `skills/octa-mcp/SKILL.md` existe, está trackeado en git (fuera de `.agents/`), refleja las 7 tools finales (incluyendo `find_notes`) y exige confirmación explícita antes de cada escritura. — MET skills/octa-mcp/SKILL.md:1, skills/octa-mcp/SKILL.md:16, skills/octa-mcp/SKILL.md:26, skills/octa-mcp/SKILL.md:74, skills/octa-mcp/SKILL.md:83
 - [x] `skills/octa-mcp/README.md` documenta la conexión OAuth remota y la instalación del skill. — MET skills/octa-mcp/README.md:11, skills/octa-mcp/README.md:24, skills/octa-mcp/README.md:35, skills/octa-mcp/README.md:57, skills/octa-mcp/README.md:74
-- [ ] `scripts/mcp.ts` eliminado y sin referencias rotas en el repo.
+- [x] `scripts/mcp.ts` eliminado y sin referencias rotas en el repo. — MET package.json:1, skills/octa-mcp/README.md:1, CONTEXT.md:84
 - [x] `pnpm typecheck`, `pnpm lint` y `pnpm test` pasan. — MET package.json:9, package.json:11, package.json:13
 
 ## Comments
 
 `PARTIAL` (2026-12-21, commit `b2056bc` + fix `600a57c` en `feat/mcp-oauth`): `skills/octa-mcp/SKILL.md` y `skills/octa-mcp/README.md` creados y trackeados en git (fuera de `.agents/`). `scripts/mcp.ts` (y el comentario de advertencia sobre `SUPABASE_SERVICE_ROLE_KEY` en `.env.example`) se conservan deliberadamente porque el ticket exige verificar primero el MCP remoto en vivo contra Supabase antes de retirarlo. En el tip `600a57c` de `feat/mcp-oauth` pasaron `typecheck`, `lint` (0 warnings), `check:mcp` (14/14 Deno), `format`, `check-standards.sh` y `test` (107/107 archivos, 793/793 tests).
+
+2026-12-23: el usuario confirma que usó el MCP remoto y funciona (verificación manual en vivo).

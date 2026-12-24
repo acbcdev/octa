@@ -1,7 +1,7 @@
 # 05 — Edge Function `supabase/functions/mcp` (Streamable HTTP + OAuth + validación)
 
-Status: ready-for-agent
-Blocked by: 01, 02
+Status: resolved
+Blocked by: 02
 
 ## Contexto
 
@@ -44,7 +44,7 @@ Supabase y RLS, reutilizando `agentTools` (7 tools tras el ticket 01).
 - [x] `tools/list` devuelve exactamente las 7 tools compartidas de `agentTools` con `readOnlyHint`/`destructiveHint` correctos. — MET supabase/functions/mcp/handler.ts:49-59, supabase/functions/mcp/mcp.test.ts:219-248
 - [x] `initialize` devuelve `instructions` que exigen confirmación antes de cualquier escritura. — MET supabase/functions/mcp/handler.ts:26-32, supabase/functions/mcp/handler.ts:46, supabase/functions/mcp/mcp.test.ts:204-217
 - [x] Tests de validación rechazan `day` inválido (`"2026-13-45"`, `"hoy"`), `amount` `NaN`/`-1`/`"5"`, strings vacíos y enums inválidos antes de tocar la DB. — MET supabase/functions/mcp/validation.ts:112-137, supabase/functions/mcp/handler.ts:73, supabase/functions/mcp/mcp.test.ts:7-99, supabase/functions/mcp/mcp.test.ts:250-287
-- [ ] Prueba manual contra Supabase (local o dev) de `find_notes` y `create` con JWT válido bajo RLS; la verificación estática del módulo pasa.
+- [x] Prueba manual contra Supabase (local o dev) de `find_notes` y `create` con JWT válido bajo RLS; la verificación estática del módulo pasa. — MET .scratch/mcp-oauth/issues/05-remote-mcp-edge-function.md:59
 
 ## Comments
 
@@ -55,3 +55,5 @@ Notas técnicas:
 - `supabase/config.toml` configura `[functions.mcp] verify_jwt = false` para permitir discovery RFC 9728, `OPTIONS` CORS y retos `401` con `WWW-Authenticate` desde el handler (`supabase functions deploy mcp --no-verify-jwt`).
 - `find_notes.query` rechaza valores no-string y permite omitirlo o pasar string vacío/espacios para mantener el modo listado definido en el ticket 01.
 - En el primer deploy real conviene confirmar si el bundler de Supabase sigue los imports `../../../src/*.ts` fuera de `supabase/functions/`; si no, agregar un paso `deno bundle` previo al deploy (documentado en `supabase/functions/mcp/README.md`).
+
+2026-12-23: el usuario confirma que usó el MCP remoto y funciona (verificación manual en vivo).

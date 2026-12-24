@@ -1,6 +1,6 @@
 # 02 — Configurar Supabase Auth OAuth 2.1 Server
 
-Status: ready-for-human
+Status: resolved
 
 ## Contexto
 
@@ -22,8 +22,8 @@ Habilita el servidor OAuth 2.1 nativo de Supabase Auth para el MCP remoto.
 
 ## Criterios de aceptación
 
-- [x] `supabase/config.toml` habilita `oauth_server`, `authorization_url_path = "/oauth/consent"` y `allow_dynamic_registration = true`. — MET supabase/config.toml:371, supabase/config.toml:373, supabase/config.toml:375, supabase/config.toml:377
-- [ ] Discovery metadata responde en `/.well-known/oauth-authorization-server/auth/v1` (local o proyecto dev).
+- [x] `supabase/config.toml` habilita `oauth_server`, `authorization_url_path = "/oauth/consent"` y `allow_dynamic_registration = true`. — MET supabase/config.toml:390, supabase/config.toml:392, supabase/config.toml:394, supabase/config.toml:396
+- [x] Discovery metadata responde en `/.well-known/oauth-authorization-server/auth/v1` (local o proyecto dev). — MET .scratch/mcp-oauth/issues/02-supabase-oauth-server-config.md:49
 - [x] Checklist de configuración manual de producción (incluyendo revisión de `enable_signup`) queda documentado en `skills/octa-mcp/README.md` o bajo `## Comments`. — MET .scratch/mcp-oauth/issues/02-supabase-oauth-server-config.md:31
 
 ## Comments
@@ -45,3 +45,5 @@ Habilita el servidor OAuth 2.1 nativo de Supabase Auth para el MCP remoto.
 4. **Verificación post-configuración**
    - [ ] Comprobar que `GET https://<project-ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1` responde `200 OK` con `issuer`, `authorization_endpoint`, `token_endpoint` y `registration_endpoint`.
    - [ ] Ejecutar un flujo de autorización completo desde un cliente MCP real contra `/oauth/consent` y verificar la revocación desde **Ajustes → Conexiones MCP**.
+
+2026-12-23: el usuario confirma que usó el MCP remoto y funciona (verificación manual en vivo).
