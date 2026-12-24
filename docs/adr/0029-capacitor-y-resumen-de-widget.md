@@ -36,15 +36,21 @@ con números del día muestran "abrí la app" en vez de números viejos. Es cach
   cambios hechos desde desktop aparecen cuando se abre la app.
 - Login por **OTP de 6 dígitos** (`verifyOtp`) en vez de magic link: el link del mail abriría el
   navegador, y la sesión quedaría ahí y no en la app.
-- Notificaciones **solo locales**. Un sonido custom por canal, dos canales. Solo dos momentos:
+- Notificaciones **solo locales**. Un sonido custom por canal, dos canales. En nativo se oculta el
+  selector de sonidos Web Audio (`SoundPicker` en Ajustes → Hábitos) porque los tonos viven fijos en
+  cada canal Android. Solo dos momentos:
   1. **Alarma del Cronómetro**: adapter nativo del port `TimerEffects`, programada en el `deadline`
-     al dar play, cancelada al pausar. Solo hábitos `good` por debajo de la meta. Suena una vez, no es
-     un despertador a pantalla completa. Si la app se abre tarde, el auto-finish acredita **todo** lo
-     transcurrido hasta abrir, no hasta el `deadline` (decisión explícita, igual que en web).
+     al dar play, cancelada al pausar. Solo hábitos `good` por debajo de la meta. Usa alarma exacta
+     (`isExactNotification: true`) solo cuando `SCHEDULE_EXACT_ALARM` ya está concedido; si no,
+     degrada a inexacta sin abrir Ajustes por sorpresa (habilitar exactas es opt-in desde Ajustes).
+     Suena una vez, no es un despertador a pantalla completa. Si la app se abre tarde, el
+     auto-finish acredita **todo** lo transcurrido hasta abrir, no hasta el `deadline` (decisión
+     explícita, igual que en web).
   2. **Recordatorio diario**: switch y hora en Ajustes (`localStorage`), apagado por default. Se
-     programan 7 días en cada apertura y se omite hoy si ya no queda ningún hábito `good` diario sin
-     cumplir. No usa `Habit.days`, que siempre es `null`. Cuerpo genérico de un pool rotativo en
-     voseo (el texto queda congelado al programar, así que sin nombres ni conteos).
+     programan 7 días en cada apertura como notificaciones inexactas (`isExactNotification: false`)
+     y se omite hoy si ya no queda ningún hábito `good` diario sin cumplir. No usa `Habit.days`, que
+     siempre es `null`. Cuerpo genérico de un pool rotativo en voseo (el texto queda congelado al
+     programar, así que sin nombres ni conteos).
   Hora por hábito, segundo aviso y "racha en peligro" quedan fuera hasta que un caso real los pida.
 - Cumplir desde desktop sin abrir la app en el celu no cancela el recordatorio de hoy.
 - Puente nativo propio mínimo: `WidgetBridge.setSummary(json)` guarda y recarga los widgets.
