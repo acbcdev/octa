@@ -12,6 +12,19 @@
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
     "unicorn/consistent-function-scoping": "off",
-    "no-console": ["error", { "allow": ["error", "warn"] }]
-  }
+    "no-console": ["error", { "allow": ["error", "warn"] }],
+    "oxc/no-accumulating-spread": "error",
+    "unicorn/prefer-set-has": "error",
+    "react/jsx-no-constructed-context-values": "error",
+    "react/no-object-type-as-default-prop": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.*", "**/*.spec.*"],
+      "rules": {
+        "react/jsx-no-constructed-context-values": "off",
+        "react/no-object-type-as-default-prop": "off"
+      }
+    }
+  ]
 }
