@@ -1,17 +1,21 @@
 import { toast } from "sonner"
 import { isNative } from "@/core/lib/native"
+import { checkExactAlarmWith } from "@/core/notifications/exact-alarm"
 import type { LocalNotificationsPlugin } from "@capacitor/local-notifications"
 import type { TimerEffects } from "@/habits/habit-timer"
 
 // ID fijo y canal propio para la Alarma del Cronómetro (ADR 0029).
-// Un solo timer a la vez → un solo ID, distinto de los IDs del Recordatorio diario.
+// Un solo timer a la vez → un solo ID, distinto de los IDs del Recordatorio diario (2000..2006).
 export const TIMER_ALARM_ID = 9001
-export const TIMER_ALARM_CHANNEL_ID = "timer"
+export const TIMER_ALARM_CHANNEL_ID = "timer_v2"
+export const TIMER_ALARM_LEGACY_CHANNEL_ID = "timer"
+export const TIMER_ALARM_SOUND = "octa_timer.wav"
 
 export type NativeTimerPlugin = Pick<
   LocalNotificationsPlugin,
   "createChannel" | "checkPermissions" | "requestPermissions" | "schedule" | "cancel"
->
+> &
+  Partial<Pick<LocalNotificationsPlugin, "deleteChannel" | "checkExactNotificationSetting">>
 
 export type NativeTimerDeps = {
   loadPlugin: () => Promise<NativeTimerPlugin | null>
@@ -54,17 +58,30 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
         await plugin.cancel({ notifications: [{ id: TIMER_ALARM_ID }] })
         if (deadline === null) return
 
+        if (typeof plugin.deleteChannel === "function") {
+          try {
+            await plugin.deleteChannel({ id: TIMER_ALARM_LEGACY_CHANNEL_ID })
+          } catch {
+            // Canal v1 inexistente o APK sin soporte: no debe impedir crear el canal v2.
+          }
+        }
+
         await plugin.createChannel({
           id: TIMER_ALARM_CHANNEL_ID,
           name: "Timer",
           description: "Alarma cuando termina un cronómetro",
           importance: 4,
+          sound: TIMER_ALARM_SOUND,
         })
 
         const perm = await plugin.checkPermissions()
         const display =
           perm.display === "granted" ? "granted" : (await plugin.requestPermissions()).display
         if (display !== "granted") return
+
+        // En Capacitor 9+, `isExactNotification` es true por defecto y abre Ajustes si falta el
+        // permiso. Solo se marca true cuando ya está concedido; sino degrada en silencio.
+        const isExactNotification = (await checkExactAlarmWith(plugin)) === "granted"
 
         await plugin.schedule({
           notifications: [
@@ -73,6 +90,7 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
               title: "Octa",
               body: `Terminó el cronómetro de ${habit.name}.`,
               channelId: TIMER_ALARM_CHANNEL_ID,
+              isExactNotification,
               schedule: {
                 at: new Date(deadline),
                 allowWhileIdle: true,

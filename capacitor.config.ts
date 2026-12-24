@@ -17,6 +17,9 @@ const config: CapacitorConfig = {
       // Evita el salto inicial de safe-area antes de que SystemBars lea el meta viewport.
       initialViewportFitValueHint: "cover",
     },
+    LocalNotifications: {
+      smallIcon: "ic_stat_octa",
+    },
   },
 }
 

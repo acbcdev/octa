@@ -154,8 +154,14 @@ class NotebooksWidget : GlanceAppWidget() {
     ) {
         val isDark = WidgetTheme.isDark(context)
         val iconColor = if (isDark) 0xFFF2F2F2.toInt() else 0xFF111113.toInt()
-        val iconBitmap = WidgetStore.decodeIcon(icons, item.icon)
-            ?: WidgetTheme.tintedIconBitmap(context, R.drawable.ic_widget_book_open, iconColor, 22f)
+        val iconBitmap = WidgetTheme.resolveIconBitmap(
+            context = context,
+            icons = icons,
+            key = item.icon,
+            fallbackRes = R.drawable.ic_widget_book_open,
+            iconColor = iconColor,
+            sizeDp = 22f,
+        )
         val roundsLabel = if (item.rounds == 1) "1 ronda" else "${item.rounds} rondas"
 
         Column(

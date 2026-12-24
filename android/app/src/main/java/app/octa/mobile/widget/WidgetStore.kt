@@ -3,9 +3,9 @@ package app.octa.mobile.widget
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.util.Base64
 import org.json.JSONObject
 import java.time.LocalDate
+import java.util.Base64
 
 data class WidgetHabitItem(
     val id: String,
@@ -221,12 +221,24 @@ object WidgetStore {
         }.getOrNull()
     }
 
+    fun shouldTintIcon(key: String?): Boolean {
+        if (key.isNullOrBlank()) return false
+        return key.startsWith("lucide:") && !key.contains('|')
+    }
+
+    fun decodeIconBytes(raw: String?): ByteArray? {
+        if (raw.isNullOrBlank()) return null
+        val base64 = raw.substringAfter("base64,", raw).replace(Regex("\\s+"), "")
+        if (base64.isEmpty()) return null
+        return runCatching {
+            Base64.getDecoder().decode(base64)
+        }.getOrNull()
+    }
+
     fun decodeIcon(icons: JSONObject?, key: String?): Bitmap? {
         if (icons == null || key.isNullOrBlank()) return null
-        val raw = icons.optString(key, "").ifBlank { return null }
-        val base64 = raw.substringAfter("base64,", raw)
+        val bytes = decodeIconBytes(icons.optString(key, "")) ?: return null
         return runCatching {
-            val bytes = Base64.decode(base64, Base64.DEFAULT)
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
         }.getOrNull()
     }
