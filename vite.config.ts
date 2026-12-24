@@ -12,7 +12,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      workbox: { sourcemap: false },
+      // Retira el service worker de quien ya lo tiene (ADR 0031). No borrar el plugin sin más:
+      // los navegadores con el viejo quedarían clavados en la versión precacheada.
+      selfDestroying: true,
       manifest: {
         name: "Octa",
         short_name: "Octa",

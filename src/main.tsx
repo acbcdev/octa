@@ -4,6 +4,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react
 import { BrowserRouter } from "react-router-dom"
 import { LucideProvider } from "lucide-react"
 import * as Sentry from "@sentry/react"
+import { toast } from "sonner"
 import { App } from "@/app"
 import { ErrorBoundary } from "@/core/components/error-boundary"
 import { initSentry, initWebAnalytics, onMutationError } from "@/core/lib/report"
@@ -11,6 +12,15 @@ import "@/index.css"
 
 initSentry()
 initWebAnalytics()
+
+// Un deploy borra los chunks viejos: una pestaña abierta puede pedir uno que ya no existe. Se avisa
+// en vez de recargar solo porque también pasa sin red o con una nota a medio guardar.
+window.addEventListener("vite:preloadError", () => {
+  toast.error("No se pudo cargar una parte de la app", {
+    id: "preload-error",
+    action: { label: "Recargar", onClick: () => location.reload() },
+  })
+})
 
 // Tooltip nativo (title) para cualquier texto cortado con truncate/line-clamp, en toda la app.
 // Un listener acá y no `title` en cada span: solo aparece cuando el texto REALMENTE no entra.

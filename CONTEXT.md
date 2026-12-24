@@ -26,7 +26,7 @@ Notion sirve para **escribir**, pero no para:
 ## Stack (cerrado)
 
 Vite + React + **Tiptap** (editor WYSIWYG, licencia MIT) + **Supabase** (Postgres + Auth + RLS)
-→ **PWA** en Vercel, empaquetada con **Capacitor** para Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Única excepción server-side planificada: el **MCP remoto** en Supabase Edge Function con OAuth 2.1 nativo (ADR 0030).
+→ SPA instalable (manifest, sin service worker: ADR 0031) en **Cloudflare Workers** (solo assets), empaquetada con **Capacitor** para Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Única excepción server-side planificada: el **MCP remoto** en Supabase Edge Function con OAuth 2.1 nativo (ADR 0030).
 
 Terceros que reciben datos: **Sentry**, solo errores (sin Replay, sin PII), y **Cloudflare Web
 Analytics** (vitals, sin cookies, vía snippet JS). Analytics de uso (PostHog o similar) recién con un segundo
@@ -35,7 +35,7 @@ usuario real. Ver `.scratch/web-metrics/spec.md`.
 Nivel medio (ver `docs/adr/0005-frontend-stack.md`):
 
 - **Routing:** React Router · **Data/estado servidor:** TanStack Query · **Styling:** Tailwind +
-  Radix vía **shadcn/ui** · **PWA:** `vite-plugin-pwa` · **Testing:** Vitest · **pm:** pnpm.
+  Radix vía **shadcn/ui** · **Manifest:** `vite-plugin-pwa` · **Testing:** Vitest · **pm:** pnpm.
 - **Acceso a datos:** el seam **`Store`** (`src/core/store/`) — seis métodos: `snapshot`, `note`,
   `save`, `softDelete`, `uploadCourseIcon`. Dos adapters detrás:
   `supabaseStore` (default, `supabase-js` + tipos generados) y `localStore` (todo en el

@@ -15,7 +15,7 @@ solo-dev, felt-need = **rápida y keyboard-first** (no un component library puli
 | **Routing** | React Router | Deep-link a nota/curso + botón atrás en la PWA. Un state-switch para 3 pantallas se rompe al querer bookmarkear una nota. |
 | **Data / estado servidor** | **TanStack Query** | Ver abajo — la arquitectura derive-everything lo justifica, no es especulativo. |
 | **Styling** | Tailwind + **Radix** (vía **shadcn/ui**) | Componentes accesibles con **nav por teclado gratis** (encaja con keyboard-first). shadcn copia los componentes al repo — se editan, no son una dep opaca. |
-| **PWA** | `vite-plugin-pwa` | Una línea de config. |
+| **PWA** | `vite-plugin-pwa` | Una línea de config. _Service worker retirado por ADR 0031._ |
 | **Testing** | Vitest | Nativo de Vite. |
 | **Package manager** | pnpm | Rápido. Sin impacto en el código. |
 

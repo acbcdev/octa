@@ -52,13 +52,12 @@ export const webTimerEffects: TimerEffects = {
     toast.success(`${habit.name} — ${mins} min listos`)
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
       const body = `Terminaste tus ${mins} min de ${habit.name}.`
-      // Chrome Android tira "Illegal constructor" con `new Notification` — ahí sólo vale vía SW.
-      // Sin SW registrado (dev en desktop) cae al constructor, que en desktop sí anda.
-      void navigator.serviceWorker?.getRegistration().then((reg) => {
-        if (reg) return reg.showNotification("Octa", { body })
+      try {
         // oxlint-disable-next-line no-new -- la notificación es puro efecto, no hay nada que guardar
         new Notification("Octa", { body })
-      })
+      } catch {
+        // Chrome Android tira "Illegal constructor": ahí avisa el APK (ADR 0031), acá queda el toast.
+      }
     }
   },
 }
