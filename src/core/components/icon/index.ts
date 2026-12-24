@@ -7,4 +7,4 @@ export {
   type ParsedIcon,
 } from "./icon-format"
 export { ItemIcon } from "./item-icon"
-export { IconPicker } from "./icon-picker"
+export { IconPicker } from "./lazy-icon-picker"

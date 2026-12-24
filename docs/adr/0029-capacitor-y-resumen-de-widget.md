@@ -6,7 +6,8 @@ embebido, cuatro widgets, recordatorio sin `days`. No reabre ADR 0004: la app si
 La app se empaqueta en **Android** con **Capacitor** para tener notificaciones con la app cerrada,
 sonido propio y widgets, que la PWA no da. El APK carga la **URL de producción** (`server.url`): un
 deploy web actualiza la app sola, y solo un cambio nativo (plugin, widget) pide un APK nuevo. Los
-plugins se cargan con `import()` detrás de `Capacitor.isNativePlatform()`, así la web no los descarga.
+plugins se cargan con `import()` detrás de `isNative()`, y todo lo exclusivo del APK entra por
+`src/native-shell.tsx` con `lazy()`, así la web no los descarga.
 
 Los widgets, uno por módulo (Hábitos, Stats, Repaso, Notebooks), son Kotlin **sin lógica de
 dominio**: leen un **Resumen de widget**, JSON que la app arma con `buildWidgetSummary(snapshot, now)`

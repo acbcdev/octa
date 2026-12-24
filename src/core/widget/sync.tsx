@@ -1,7 +1,6 @@
 import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { useQueryClient } from "@tanstack/react-query"
-import { isNative } from "@/core/lib/native"
 import { SNAPSHOT_KEY } from "@/core/lib/snapshot"
 import type { Snapshot } from "@/core/store/types"
 import { buildWidgetSummary } from "./summary"
@@ -17,8 +16,6 @@ export function WidgetSync() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (!isNative()) return
-
     pushCurrentSummary(qc.getQueryData<Snapshot>(SNAPSHOT_KEY))
 
     void consumePendingWidgetRoute().then((route) => {

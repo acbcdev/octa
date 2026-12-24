@@ -1,6 +1,5 @@
 import { useEffect } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { isNative } from "@/core/lib/native"
 import { SNAPSHOT_KEY } from "@/core/lib/snapshot"
 import type { Snapshot } from "@/core/store/types"
 import { REMINDER_SETTINGS_KEY } from "./reminder-plan"
@@ -11,8 +10,6 @@ export function ReminderSync() {
   const qc = useQueryClient()
 
   useEffect(() => {
-    if (!isNative()) return
-
     const sync = () => {
       void syncDailyReminders(qc.getQueryData<Snapshot>(SNAPSHOT_KEY))
     }

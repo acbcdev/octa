@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Image as ImageIcon, Loader2, Search, Shuffle, Smile } from "lucide-react"
+import { Image as ImageIcon, Loader2, Search, Shuffle } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { Dropover, DropoverContent, DropoverTrigger } from "@/core/ui/dropover"
 import { Kbd } from "@/core/ui/kbd"
@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/core/ui/tabs"
 import { cn, MOD } from "@/core/lib/utils"
 import { EMOJI_GROUPS, EMOJI_KEYWORDS, EMOJIS, TONES, TONEABLE } from "./emojis"
 import { formatIcon, ICON_TINTS, parseIcon, TINT_DOTS, withIconTint } from "./icon-format"
+import { IconPickerTrigger } from "./icon-picker-trigger"
 import { ItemIcon } from "./item-icon"
 import { PRESET_GROUPS, type PresetIcon } from "./preset-icons"
 import { PRESET_KEYWORDS } from "./preset-keywords"
@@ -463,19 +464,7 @@ export function IconPicker({
       }}
     >
       <DropoverTrigger asChild>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          aria-label="Icono del notebook"
-          className={cn("size-10 text-muted-foreground", className)}
-        >
-          {icon ? (
-            <ItemIcon icon={icon} className="size-6.5 text-2xl leading-none" />
-          ) : (
-            <Smile className="size-5.5" />
-          )}
-        </Button>
+        <IconPickerTrigger icon={icon} className={className} />
       </DropoverTrigger>
 
       {/* Pegar cuelga del popover/drawer entero, no del tab: el foco queda adentro al abrir, así

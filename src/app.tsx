@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
-import { PanelLeft } from "lucide-react"
+import { Loader2, PanelLeft } from "lucide-react"
 import { CommandPalette, type PaletteOverlay } from "@/core/components/command-palette"
 import { Cheatsheet } from "@/core/components/cheatsheet"
 import { Logo, Sidebar } from "@/core/components/sidebar"
@@ -25,13 +25,10 @@ import { NoteSkeleton } from "@/core/components/skeletons"
 import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
-import { HabitTimerHost, TimerEffectsContext, webTimerEffects } from "@/habits/habit-timer"
-import { nativeTimerEffects } from "@/habits/native-timer-effects"
-import { ReminderSync } from "@/core/notifications/reminder-sync"
+import { HabitTimerHost } from "@/habits/habit-timer"
 import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
 import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
-import { WidgetSync } from "@/core/widget/sync"
 import { returnTo } from "@/login/return-to"
 
 // Code splitting por ruta: tiptap/lowlight (el grueso del bundle) solo baja al abrir un notebook/nota.
@@ -44,6 +41,8 @@ const OAuthConsent = lazy(() =>
   import("@/oauth/consent").then((m) => ({ default: m.OAuthConsent })),
 )
 const Settings = lazy(() => import("@/settings/settings").then((m) => ({ default: m.Settings })))
+// Solo Android: la web nunca descarga este chunk.
+const NativeShell = lazy(() => import("@/native-shell").then((m) => ({ default: m.NativeShell })))
 
 type Overlay = "palette" | PaletteOverlay | { kind: "habit-zoom"; habitId: string } | null
 
@@ -85,7 +84,21 @@ export function App() {
       </Suspense>
     )
   }
-  return <Shell user={user} />
+  if (!isNative()) return <Shell user={user} />
+  // La app espera al adapter: un play antes de que cargue no programaría la alarma nativa.
+  return (
+    <Suspense
+      fallback={
+        <div role="status" aria-label="Cargando" className="grid h-dvh place-items-center">
+          <Loader2 className="size-5 animate-spin text-muted-foreground" />
+        </div>
+      }
+    >
+      <NativeShell>
+        <Shell user={user} />
+      </NativeShell>
+    </Suspense>
+  )
 }
 
 // Shell del diseño: sidebar + main scrolleable + overlays (⌘K, ⌘/). En focus mode (⌘⇧F)
@@ -101,19 +114,16 @@ function Shell({ user }: { user: AuthUser }) {
     [],
   )
   const habitOverlay = useMemo(() => ({ openZoom, openHabits }), [openZoom, openHabits])
-  const timerEffects = isNative() ? nativeTimerEffects : webTimerEffects
 
   return (
     // Un solo TooltipProvider para toda la app: los tooltips del sidebar y los de los botones de
     // icono de las pantallas cuelgan de acá.
     <TooltipProvider>
-      <TimerEffectsContext.Provider value={timerEffects}>
-        <HabitOverlayContext.Provider value={habitOverlay}>
-          <AgentSurface onOpenSettings={openSettings}>
-            <ShellContent user={user} overlay={overlay} setOverlay={setOverlay} />
-          </AgentSurface>
-        </HabitOverlayContext.Provider>
-      </TimerEffectsContext.Provider>
+      <HabitOverlayContext.Provider value={habitOverlay}>
+        <AgentSurface onOpenSettings={openSettings}>
+          <ShellContent user={user} overlay={overlay} setOverlay={setOverlay} />
+        </AgentSurface>
+      </HabitOverlayContext.Provider>
     </TooltipProvider>
   )
 }
@@ -212,8 +222,6 @@ function ShellContent({
         />
       )}
       <HabitTimerHost />
-      <ReminderSync />
-      <WidgetSync />
       {jumps.map(([n, c]) => (
         <NotebookHotkey key={n} n={n} id={c.id} />
       ))}

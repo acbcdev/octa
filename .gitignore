@@ -40,3 +40,6 @@ playwright-report/
 
 # backups de sed -i sin "" en macOS
 *-E
+
+# Un gitignore global de macOS con `Icon` ignora esta carpeta donde el filesystem no distingue mayúsculas.
+!src/core/components/icon/

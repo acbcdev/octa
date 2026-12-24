@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { fireEvent, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner"
-import { IconPicker, ItemIcon } from "@/core/components/icon"
+import { ItemIcon } from "@/core/components/icon"
+import { IconPicker } from "@/core/components/icon/icon-picker"
 import { renderApp } from "@/test/harness"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }))
