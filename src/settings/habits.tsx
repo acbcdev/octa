@@ -11,6 +11,9 @@ import { Block, Group, Page, Row } from "@/settings/ui"
 const DailyReminderGroup = lazy(() =>
   import("@/settings/daily-reminder").then((m) => ({ default: m.DailyReminderGroup })),
 )
+const ExactAlarmGroup = lazy(() =>
+  import("@/settings/exact-alarm").then((m) => ({ default: m.ExactAlarmGroup })),
+)
 
 export function HabitsPage() {
   const { data: goal } = useSnapshot((s) => readGoal(s))
@@ -64,6 +67,7 @@ export function HabitsPage() {
       {isNative() && (
         <Suspense fallback={<Skeleton className="h-32 w-full" />}>
           <DailyReminderGroup />
+          <ExactAlarmGroup />
         </Suspense>
       )}
     </Page>
