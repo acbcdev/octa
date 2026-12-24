@@ -34,7 +34,7 @@ export function AppearancePage() {
   const [dark, toggleTheme] = useTheme()
   const [collapsed, setCollapsed] = useSidebarCollapsed()
   return (
-    <Page title="Apariencia" desc="Cómo se ve la app. Los cambios se aplican al instante.">
+    <Page title="Apariencia">
       <Group title="Vista previa">
         <Block>
           <Preview />

@@ -105,10 +105,7 @@ export function ModelPage({ go }: { go: (page: SettingsPage) => void }) {
   const sm = settings.skillModel
   const skillValue = sm ? encodeModelKey(sm) : CHAT
   return (
-    <Page
-      title="Modelo y aprobaciones"
-      desc="Con qué modelo habla el Agente y cuánto te pregunta antes de tocar tus notas."
-    >
+    <Page title="Modelo y aprobaciones">
       <Group title="Modelo por defecto">
         {all.length === 0 ? (
           <Row label="Sin modelos" desc="Agregá un Proveedor para elegir modelo.">

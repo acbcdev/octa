@@ -16,7 +16,7 @@ export function HabitsPage() {
   const { data: goal } = useSnapshot((s) => readGoal(s))
   const { data: days } = useSnapshot((s) => dailyCompliance(s))
   return (
-    <Page title="Hábitos" desc="Tu meta de lectura y cómo se mide el cumplimiento.">
+    <Page title="Hábitos">
       <Group title="Últimos 14 días">
         <Block>
           <div className="flex items-end justify-between gap-6">
@@ -60,20 +60,6 @@ export function HabitsPage() {
         </Row>
       </Group>
       {isNative() && <DailyReminderGroup />}
-      <Group
-        title="Cómo se cuenta"
-        desc="El cumplimiento diario pondera por período (ADR 0026): un día es una fracción chica de una semana o un mes."
-      >
-        <Row label="Hábito diario">
-          <span className="mono-dim">peso 1</span>
-        </Row>
-        <Row label="Hábito semanal">
-          <span className="mono-dim">peso 0.5</span>
-        </Row>
-        <Row label="Hábito mensual">
-          <span className="mono-dim">peso 0.25</span>
-        </Row>
-      </Group>
     </Page>
   )
 }

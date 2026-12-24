@@ -5,10 +5,7 @@ import { Group, Page, Row } from "@/settings/ui"
 
 export function ShortcutsPage() {
   return (
-    <Page
-      title="Atajos de teclado"
-      desc="Las letras escriben, mod+ manda. Ver docs/ui-principles.md."
-    >
+    <Page title="Atajos de teclado">
       <div className="gap-x-10 sm:columns-2">
         {GROUPS.map(([group, items]) => (
           <div key={group} className="break-inside-avoid pb-7">
@@ -37,7 +34,7 @@ export function AboutPage() {
   })
   const standalone = matchMedia("(display-mode: standalone)").matches
   return (
-    <Page title="Acerca de" desc="Estado de la app y qué sale de tu navegador.">
+    <Page title="Acerca de">
       <Group title="App">
         <Row label="Instalación">
           <span className="mono-dim">{standalone ? "PWA instalada" : "En el navegador"}</span>

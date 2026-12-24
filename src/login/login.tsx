@@ -21,7 +21,7 @@ const OTP_LENGTH = 8
 
 const CODE_INVALID = {
   title: "Código inválido o vencido",
-  hint: `Revisá los ${OTP_LENGTH} dígitos o pedí otro código.`,
+  hint: "Revisá el código o pedí otro.",
 }
 const CODE_FALLBACK = {
   title: "No pudimos verificar el código",
@@ -94,33 +94,20 @@ export function Login() {
     <div className="fade-in group flex min-h-dvh flex-col lg:grid lg:grid-cols-2">
       <section className="flex flex-1 flex-col justify-between gap-8 p-6 sm:p-12 lg:bg-hero lg:p-16">
         <img src="/favicon.svg" alt="" className="size-12 sm:size-24" />
-        <div>
-          <h1 className="text-4xl font-semibold tracking-tighter sm:text-8xl">Octa</h1>
-          {/* Se oculta al enfocar el input (mobile) para dejarle aire al teclado. */}
-          <p className="mt-3 max-w-md text-lg text-muted-foreground transition-opacity duration-200 group-has-[input:focus]:opacity-0 sm:mt-6 sm:text-xl lg:group-has-[input:focus]:opacity-100">
-            Tu registro de estudio. Repasá, trackeá, avanzá.
-          </p>
-        </div>
+        <h1 className="text-4xl font-semibold tracking-tighter sm:text-8xl">Octa</h1>
       </section>
 
       <section className="flex flex-col gap-3 border-t border-border p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-12 lg:justify-center lg:gap-10 lg:border-t-0 lg:p-20">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tighter sm:text-5xl">Entrá.</h2>
-          <p className="mt-1 text-base text-muted-foreground sm:mt-3 sm:text-lg">
-            Te mandamos un código de {OTP_LENGTH} dígitos al mail. Sin contraseña.
-          </p>
-        </div>
+        <h2 className="text-xl font-semibold tracking-tighter sm:text-5xl">Entrá.</h2>
 
         <div className="max-w-lg">
           {step === "code" ? (
             <div className="fade-in flex flex-col gap-3">
-              <p className="flex items-center gap-2 text-lg font-medium text-signal">
-                <Check className="size-5" />
-                Código enviado
-              </p>
-              <p className="text-base text-fg-secondary">
-                Ingresá el código de {OTP_LENGTH} dígitos que mandamos a{" "}
-                <span className="break-all text-foreground">{email}</span>.
+              <p className="flex items-start gap-2 text-lg font-medium text-signal">
+                <Check className="mt-1 size-5 shrink-0" />
+                <span>
+                  Código enviado a <span className="break-all text-foreground">{email}</span>
+                </span>
               </p>
               <form onSubmit={verifyCode}>
                 <FieldGroup className="gap-3">
@@ -241,7 +228,7 @@ export function Login() {
                       Enviando…
                     </>
                   ) : (
-                    "Enviar código"
+                    "Continuar"
                   )}
                 </Button>
               </FieldGroup>

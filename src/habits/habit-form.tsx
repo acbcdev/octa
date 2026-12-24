@@ -39,10 +39,6 @@ const UNIT: Record<HabitMetric, [string, string]> = {
   time: ["min", "min"],
 }
 
-// El único hint que sobrevive, y sólo cuando aplica: un lun/mié/vie NO se marca en un calendario,
-// se modela como cupo (ADR 0009). Sin esta línea el usuario busca dónde elegir los días.
-const CUPO = "Es un cupo: no importa qué día lo hagas."
-
 const PILL =
   "inline-flex h-8 items-center gap-1.5 rounded-pill border border-input pr-3 pl-2.5 text-sm text-fg-secondary"
 
@@ -260,8 +256,6 @@ export function HabitForm({
             onChange={set("period")}
           />
         </div>
-
-        {period !== "day" && <p className="mt-3 text-xs text-muted-foreground">{CUPO}</p>}
 
         {/* La historia es la del hábito GUARDADO: un draft a medio editar no re-dibuja 26 semanas. */}
         {habit && <HabitGraph habit={habit} log={log} />}

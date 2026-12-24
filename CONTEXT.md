@@ -160,7 +160,7 @@ habit_log(id, user_id, habit_id, day, amount, target)
    retención.
 3. **Nota** — editor Tiptap.
 
-**Auth:** OTP de 6 dígitos por email (`signInWithOtp` + `verifyOtp`, sin magic link — ADR 0029). En **modo local** no hay auth: el Login
+**Auth:** OTP de 8 dígitos por email (`signInWithOtp` + `verifyOtp`, sin magic link — ADR 0029). En **modo local** no hay auth: el Login
 no se ve y `store.auth.getUser()` resuelve con el usuario del navegador. La app nunca ve el
 `Session` de `supabase-js` — el seam devuelve `AuthUser` (`{ email }`), ADR 0011. Para clientes
 externos, `/oauth/consent` actúa como puerta de autorización OAuth 2.1 (igual que `/login`, no es

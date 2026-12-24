@@ -24,7 +24,7 @@ test("renders OTP email form", () => {
     </MemoryRouter>,
   )
   expect(screen.getByPlaceholderText("tu@email.com")).toBeInTheDocument()
-  expect(screen.getByRole("button", { name: /enviar código/i })).toBeInTheDocument()
+  expect(screen.getByRole("button", { name: /continuar/i })).toBeInTheDocument()
 })
 
 test("submitting email calls signIn without next and advances to 8-digit code step", async () => {
@@ -37,7 +37,7 @@ test("submitting email calls signIn without next and advances to 8-digit code st
   fireEvent.change(screen.getByPlaceholderText("tu@email.com"), {
     target: { value: "ana@example.com" },
   })
-  fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
+  fireEvent.click(screen.getByRole("button", { name: /continuar/i }))
 
   await waitFor(() => {
     expect(signIn).toHaveBeenCalledWith("ana@example.com")
@@ -59,7 +59,7 @@ test("submitting 8-digit code calls verifyOtp with email and code", async () => 
   fireEvent.change(screen.getByPlaceholderText("tu@email.com"), {
     target: { value: "ana@example.com" },
   })
-  fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
+  fireEvent.click(screen.getByRole("button", { name: /continuar/i }))
 
   const codeInput = await screen.findByLabelText(/código/i)
   fireEvent.change(codeInput, { target: { value: "12a345678" } })
@@ -84,7 +84,7 @@ test("invalid or expired code shows error with resend and change-email exits", a
   fireEvent.change(screen.getByPlaceholderText("tu@email.com"), {
     target: { value: "ana@example.com" },
   })
-  fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
+  fireEvent.click(screen.getByRole("button", { name: /continuar/i }))
 
   const codeInput = await screen.findByLabelText(/código/i)
   fireEvent.change(codeInput, { target: { value: "00000000" } })

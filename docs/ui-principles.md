@@ -20,6 +20,9 @@ interacción, no decoración.
    la cola sin esperar el round-trip). TanStack Query cachea; no re-fetch innecesario.
 5. **Accesibilidad gratis.** Usar los primitives de Radix (vía shadcn/ui) para dialogs, menús,
    dropdowns — traen focus management y nav por teclado correctos. No reinventar eso a mano.
+6. **Sin texto de relleno.** Un texto se queda solo si al borrarlo el usuario puede equivocarse
+   o perder algo. No repetir el título o el botón, ni exponer detalles internos (ADRs, rutas del
+   repo, jerga del modelo).
 
 ## Convención de teclas
 

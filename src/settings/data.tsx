@@ -93,7 +93,7 @@ export function StoragePage() {
   const [usage, setUsage] = useState(() => inspectStorage(localStorage))
   const [confirm, setConfirm] = useState(false)
   return (
-    <Page title="Almacenamiento" desc="Dónde viven tus datos y cuánto ocupa este navegador.">
+    <Page title="Almacenamiento">
       <Group
         title="Dónde se guardan los datos"
         desc="Los dos modos son excluyentes: no hay sync entre ellos. Cambiar recarga la app."
