@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner"
 import { useEventListener } from "@/core/lib/hooks/use-event-listener"
 import { useKey } from "@/core/lib/hooks/use-key"
+import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import type { TiptapDoc } from "@/core/types/database"
 import { Button } from "@/core/ui/button"
 import { Kbd } from "@/core/ui/kbd"
@@ -390,6 +391,8 @@ export function ImageLightbox({
     if (delta < 0) goNext()
     else goPrev()
   }
+
+  useOverlayBackHandler(open && Boolean(current), () => handleOpenChange(false))
 
   if (!current) return null
 
