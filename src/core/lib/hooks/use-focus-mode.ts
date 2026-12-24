@@ -32,9 +32,12 @@ export function useFocusMode() {
     if (!document.fullscreenElement) setFocus(false)
   })
 
-  const enter = useCallback(() => navigate({ pathname, search: "?focus=1" }), [navigate, pathname])
+  const enter = useCallback(
+    () => navigate({ pathname, search: "?focus=1" }, { replace: true }),
+    [navigate, pathname],
+  )
   const exit = useCallback(() => {
-    navigate({ pathname, search: "" })
+    navigate({ pathname, search: "" }, { replace: true })
   }, [navigate, pathname])
 
   return { focus, enter, exit }
