@@ -67,16 +67,7 @@ jobs:
         env:
           CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL || 'https://octa.acbc.dev/' }}
         run: |
-          mkdir -p dist
-          if [ ! -f dist/index.html ]; then
-            cat > dist/index.html <<'HTML'
-          <!doctype html>
-          <html lang="es">
-            <head><meta charset="utf-8"><title>Octa</title></head>
-            <body><p>Abrí Octa con conexión a internet.</p></body>
-          </html>
-          HTML
-          fi
+          node scripts/prepare-android-offline.mjs
           pnpm exec cap sync android
 
       - name: Decode Android release keystore
