@@ -12,6 +12,12 @@ const config: CapacitorConfig = {
     cleartext: false,
     errorPath: "offline.html",
   },
+  plugins: {
+    SystemBars: {
+      // Evita el salto inicial de safe-area antes de que SystemBars lea el meta viewport.
+      initialViewportFitValueHint: "cover",
+    },
+  },
 }
 
 export default config
