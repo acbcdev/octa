@@ -10,6 +10,12 @@ const config: CapacitorConfig = {
     url: process.env.CAPACITOR_SERVER_URL || "https://octa.acbc.dev/",
     cleartext: false,
   },
+  plugins: {
+    SystemBars: {
+      // Evita el salto inicial de safe-area antes de que SystemBars lea el meta viewport.
+      initialViewportFitValueHint: "cover",
+    },
+  },
 }
 
 export default config

@@ -1,8 +1,24 @@
 import { act, render, renderHook, screen } from "@testing-library/react"
 import { useTheme } from "@/core/lib/hooks/use-theme"
 
+const { isNativeMock, setSystemBarStyleMock } = vi.hoisted(() => ({
+  isNativeMock: vi.fn(() => false),
+  setSystemBarStyleMock: vi.fn(),
+}))
+
+vi.mock("@/core/lib/native", () => ({
+  isNative: () => isNativeMock(),
+}))
+
+vi.mock("@/core/lib/native-shell", () => ({
+  setSystemBarStyle: (...args: unknown[]) => setSystemBarStyleMock(...args),
+}))
+
 let meta: HTMLMetaElement
 beforeEach(() => {
+  isNativeMock.mockReset()
+  isNativeMock.mockReturnValue(false)
+  setSystemBarStyleMock.mockReset()
   localStorage.clear()
   document.documentElement.className = "dark"
   meta = document.createElement("meta")
@@ -89,4 +105,73 @@ test("un clear() desde otra pestaña (key null) vuelve al default oscuro", () =>
   expect(result.current[0]).toBe(true)
   expect(document.documentElement).toHaveClass("dark")
   expect(meta.content).toBe("#131315")
+})
+
+test("en web no invoca el puerto nativo al montar, alternar ni recibir storage", () => {
+  isNativeMock.mockReturnValue(false)
+  const { result } = renderHook(() => useTheme())
+  act(() => result.current[1]())
+  act(() => {
+    localStorage.setItem("bita-theme", "dark")
+    window.dispatchEvent(new StorageEvent("storage", { key: "bita-theme", newValue: "dark" }))
+  })
+  expect(setSystemBarStyleMock).not.toHaveBeenCalled()
+})
+
+test("en nativo sincroniza las barras del sistema al montar con el tema guardado", () => {
+  isNativeMock.mockReturnValue(true)
+  renderHook(() => useTheme())
+  expect(setSystemBarStyleMock).toHaveBeenCalledWith(true)
+
+  setSystemBarStyleMock.mockClear()
+  localStorage.setItem("bita-theme", "light")
+  renderHook(() => useTheme())
+  expect(setSystemBarStyleMock).toHaveBeenCalledWith(false)
+})
+
+test("en nativo sincroniza las barras del sistema al alternar oscuro <-> claro", () => {
+  isNativeMock.mockReturnValue(true)
+  const { result } = renderHook(() => useTheme())
+  setSystemBarStyleMock.mockClear()
+
+  act(() => result.current[1]())
+  expect(setSystemBarStyleMock).toHaveBeenCalledTimes(1)
+  expect(setSystemBarStyleMock).toHaveBeenCalledWith(false)
+  expect(meta.content).toBe("#f3f3f0")
+
+  act(() => result.current[1]())
+  expect(setSystemBarStyleMock).toHaveBeenCalledTimes(2)
+  expect(setSystemBarStyleMock).toHaveBeenLastCalledWith(true)
+  expect(meta.content).toBe("#131315")
+})
+
+test("en nativo sincroniza las barras del sistema ante eventos de storage", () => {
+  isNativeMock.mockReturnValue(true)
+  renderHook(() => useTheme())
+  setSystemBarStyleMock.mockClear()
+
+  act(() => {
+    localStorage.setItem("bita-theme", "light")
+    window.dispatchEvent(new StorageEvent("storage", { key: "bita-theme", newValue: "light" }))
+  })
+  expect(setSystemBarStyleMock).toHaveBeenCalledTimes(1)
+  expect(setSystemBarStyleMock).toHaveBeenCalledWith(false)
+
+  act(() => {
+    localStorage.clear()
+    window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null }))
+  })
+  expect(setSystemBarStyleMock).toHaveBeenCalledTimes(2)
+  expect(setSystemBarStyleMock).toHaveBeenLastCalledWith(true)
+})
+
+test("en nativo sincroniza las barras del sistema al arrancar el módulo antes de montar useTheme", async () => {
+  vi.resetModules()
+  isNativeMock.mockReturnValue(true)
+  localStorage.setItem("bita-theme", "light")
+
+  await import("@/core/lib/hooks/use-theme")
+
+  expect(setSystemBarStyleMock).toHaveBeenCalledTimes(1)
+  expect(setSystemBarStyleMock).toHaveBeenCalledWith(false)
 })

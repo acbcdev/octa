@@ -12,9 +12,11 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Habilita edge-to-edge antes de super.onCreate para que SystemBars de Capacitor 9
+        // sea el único responsable final de WindowInsets y estilos de barras sin sobreescrituras.
+        EdgeToEdge.enable(this);
         registerPlugin(WidgetBridgePlugin.class);
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
         saveDeepLinkIfPresent(getIntent());
     }
 
