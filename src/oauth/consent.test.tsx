@@ -109,11 +109,11 @@ test("sin sesión, /oauth/consent?authorization_id=abc redirige a /login?next=..
   fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
 
   const codeInput = await screen.findByLabelText(/código/i)
-  fireEvent.change(codeInput, { target: { value: "123456" } })
+  fireEvent.change(codeInput, { target: { value: "12345678" } })
   fireEvent.click(screen.getByRole("button", { name: /^entrar$/i }))
 
   await waitFor(() => {
-    expect(mockStore.auth.verifyOtp).toHaveBeenCalledWith("ana@example.com", "123456")
+    expect(mockStore.auth.verifyOtp).toHaveBeenCalledWith("ana@example.com", "12345678")
     expect(screen.getByTestId("location")).toHaveTextContent("/oauth/consent?authorization_id=abc")
   })
   expect(await screen.findByText("Claude Desktop")).toBeInTheDocument()

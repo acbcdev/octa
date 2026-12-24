@@ -27,7 +27,7 @@ test("renders OTP email form", () => {
   expect(screen.getByRole("button", { name: /enviar código/i })).toBeInTheDocument()
 })
 
-test("submitting email calls signIn without next and advances to 6-digit code step", async () => {
+test("submitting email calls signIn without next and advances to 8-digit code step", async () => {
   render(
     <MemoryRouter initialEntries={["/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dabc"]}>
       <Login />
@@ -46,10 +46,10 @@ test("submitting email calls signIn without next and advances to 6-digit code st
   const codeInput = await screen.findByLabelText(/código/i)
   expect(codeInput).toHaveAttribute("inputmode", "numeric")
   expect(codeInput).toHaveAttribute("autocomplete", "one-time-code")
-  expect(codeInput).toHaveAttribute("maxlength", "6")
+  expect(codeInput).toHaveAttribute("maxlength", "8")
 })
 
-test("submitting 6-digit code calls verifyOtp with email and code", async () => {
+test("submitting 8-digit code calls verifyOtp with email and code", async () => {
   render(
     <MemoryRouter>
       <Login />
@@ -62,13 +62,13 @@ test("submitting 6-digit code calls verifyOtp with email and code", async () => 
   fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
 
   const codeInput = await screen.findByLabelText(/código/i)
-  fireEvent.change(codeInput, { target: { value: "12a3456" } })
-  expect(codeInput).toHaveValue("123456")
+  fireEvent.change(codeInput, { target: { value: "12a345678" } })
+  expect(codeInput).toHaveValue("12345678")
 
   fireEvent.click(screen.getByRole("button", { name: /^entrar$/i }))
 
   await waitFor(() => {
-    expect(verifyOtp).toHaveBeenCalledWith("ana@example.com", "123456")
+    expect(verifyOtp).toHaveBeenCalledWith("ana@example.com", "12345678")
   })
 })
 
@@ -87,7 +87,7 @@ test("invalid or expired code shows error with resend and change-email exits", a
   fireEvent.click(screen.getByRole("button", { name: /enviar código/i }))
 
   const codeInput = await screen.findByLabelText(/código/i)
-  fireEvent.change(codeInput, { target: { value: "000000" } })
+  fireEvent.change(codeInput, { target: { value: "00000000" } })
   fireEvent.click(screen.getByRole("button", { name: /^entrar$/i }))
 
   expect(await screen.findByRole("alert")).toHaveTextContent(/inválido o vencido/i)

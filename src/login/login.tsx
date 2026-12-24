@@ -17,9 +17,11 @@ const EMAIL_FALLBACK = {
   title: "No pudimos enviar el código",
   hint: "Revisá tu conexión e intentá de nuevo.",
 }
+const OTP_LENGTH = 8
+
 const CODE_INVALID = {
   title: "Código inválido o vencido",
-  hint: "Revisá los 6 dígitos o pedí otro código.",
+  hint: `Revisá los ${OTP_LENGTH} dígitos o pedí otro código.`,
 }
 const CODE_FALLBACK = {
   title: "No pudimos verificar el código",
@@ -105,7 +107,7 @@ export function Login() {
         <div>
           <h2 className="text-xl font-semibold tracking-tighter sm:text-5xl">Entrá.</h2>
           <p className="mt-1 text-base text-muted-foreground sm:mt-3 sm:text-lg">
-            Te mandamos un código de 6 dígitos al mail. Sin contraseña.
+            Te mandamos un código de {OTP_LENGTH} dígitos al mail. Sin contraseña.
           </p>
         </div>
 
@@ -117,7 +119,7 @@ export function Login() {
                 Código enviado
               </p>
               <p className="text-base text-fg-secondary">
-                Ingresá el código de 6 dígitos que mandamos a{" "}
+                Ingresá el código de {OTP_LENGTH} dígitos que mandamos a{" "}
                 <span className="break-all text-foreground">{email}</span>.
               </p>
               <form onSubmit={verifyCode}>
@@ -132,12 +134,14 @@ export function Login() {
                       required
                       inputMode="numeric"
                       autoComplete="one-time-code"
-                      maxLength={6}
+                      maxLength={OTP_LENGTH}
                       enterKeyHint="go"
                       aria-invalid={!!error}
-                      placeholder="123456"
+                      placeholder="12345678"
                       value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      onChange={(e) =>
+                        setCode(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH))
+                      }
                       // text-lg (20px): iOS Safari hace auto-zoom sobre cualquier input < 16px.
                       className="h-14 rounded-pill px-6 font-mono text-lg tracking-widest"
                     />
@@ -157,7 +161,7 @@ export function Login() {
                   <Button
                     type="submit"
                     size="lg"
-                    disabled={loading || code.length !== 6}
+                    disabled={loading || code.length !== OTP_LENGTH}
                     className="h-14 px-8 text-base max-md:w-full"
                   >
                     {loading ? (

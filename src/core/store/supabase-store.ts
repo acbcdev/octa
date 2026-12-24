@@ -47,7 +47,7 @@ export function supabaseStore(): Store {
         return () => data.subscription.unsubscribe()
       },
       async signIn(email) {
-        // Sin emailRedirectTo: login por código OTP de 6 dígitos (no magic link). El `next`
+        // Sin emailRedirectTo: login por código OTP de 8 dígitos (no magic link). El `next`
         // (p. ej. /oauth/consent?authorization_id=…) vive en la URL y App navega al verificar.
         const { error } = await getSupabase().auth.signInWithOtp({ email })
         if (error) throw error

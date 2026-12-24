@@ -167,10 +167,10 @@ test("signIn envía el código OTP sin emailRedirectTo y propaga errores", async
 test("verifyOtp verifica el código con type 'email' y propaga errores", async () => {
   auth.verifyOtp.mockResolvedValue({ data: {}, error: null })
 
-  await store.auth.verifyOtp("ana@example.com", "123456")
+  await store.auth.verifyOtp("ana@example.com", "12345678")
   expect(auth.verifyOtp).toHaveBeenCalledWith({
     email: "ana@example.com",
-    token: "123456",
+    token: "12345678",
     type: "email",
   })
 
@@ -178,7 +178,7 @@ test("verifyOtp verifica el código con type 'email' y propaga errores", async (
     data: {},
     error: new Error("Token has expired or is invalid"),
   })
-  await expect(store.auth.verifyOtp("ana@example.com", "000000")).rejects.toThrow(
+  await expect(store.auth.verifyOtp("ana@example.com", "00000000")).rejects.toThrow(
     "Token has expired or is invalid",
   )
 })
