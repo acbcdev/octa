@@ -23,6 +23,7 @@ import { toggleNotebookDone, useUpdateNotebook } from "@/notebooks/notebooks.api
 import { togglePinnedNotebook, usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { useAllNoteRefs } from "@/notes/notes.api"
 import { useSidebar } from "@/core/ui/sidebar"
+import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import { useTheme } from "@/core/lib/hooks/use-theme"
 import {
   DropdownMenu,
@@ -53,6 +54,7 @@ export function MobileDrawer({
   // Navegar cierra el drawer. Por `key` y no pathname: "Nuevo notebook" (/?new=1) desde el home
   // no cambia el pathname.
   useEffect(() => setOpenMobile(false), [location.key, setOpenMobile])
+  useOverlayBackHandler(openMobile, () => setOpenMobile(false))
 
   const pinnedIds = usePinnedNotebookIds()
   const { pinned, active, recent } = sidebarNotebookGroups(notebooks, pinnedIds)

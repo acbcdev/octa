@@ -7,6 +7,7 @@ import {
   DrawerTitle,
 } from "@/core/ui/drawer"
 import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import { Sidebar, SidebarProvider } from "@/core/ui/sidebar"
 import { PanelRight } from "lucide-react"
 import { Button } from "@/core/ui/button"
@@ -62,6 +63,7 @@ export function AgentSidebar() {
   const { open, setOpen } = useAgentUi()
   const isMobile = useIsMobile()
   const { width, dragging, resizeHandle } = useSidebarWidth("agent-sidebar-width", 384)
+  useOverlayBackHandler(!isMobile && open, () => setOpen(false))
   // Fuera de notebooks no hay pestañas: solo Agente.
   if (isMobile)
     return (

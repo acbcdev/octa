@@ -11,7 +11,9 @@ import { SidebarProvider, SidebarTrigger } from "@/core/ui/sidebar"
 import { Toaster } from "@/core/ui/sonner"
 import { TooltipProvider } from "@/core/ui/tooltip"
 import { isNative } from "@/core/lib/native"
+import { closeAllOverlays } from "@/core/lib/overlay-stack"
 import { forceLoading } from "@/core/lib/sample"
+import { consumePendingWidgetRoute } from "@/core/widget/bridge"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { store } from "@/core/store"
@@ -46,10 +48,16 @@ const NativeShell = lazy(() => import("@/native-shell").then((m) => ({ default: 
 
 type Overlay = "palette" | PaletteOverlay | { kind: "habit-zoom"; habitId: string } | null
 
+function isValidDeepLink(route: unknown): route is string {
+  return typeof route === "string" && route.startsWith("/") && !route.startsWith("//")
+}
+
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
+  const [pendingRoute, setPendingRoute] = useState<string | null>(null)
   const { pathname, search } = useLocation()
+  const navigate = useNavigate()
 
   // El seam de auth es del Store, no de Supabase: en modo local `getUser()` resuelve enseguida con
   // el usuario del navegador y nunca se ve el Login.
@@ -61,13 +69,58 @@ export function App() {
     return store.auth.onChange(setUser)
   }, [])
 
+  // Deep links de widgets nativos (cold start + warm start): viven por encima del gate de auth
+  // para que un tap sin sesión o mientras `loading` está activo preserve el destino en `?next=`.
+  useEffect(() => {
+    if (!isNative()) return
+    let active = true
+
+    void consumePendingWidgetRoute().then((route) => {
+      if (active && isValidDeepLink(route)) {
+        setPendingRoute(route)
+      }
+    })
+
+    const onNavigate = (event: Event) => {
+      const route = (event as CustomEvent<unknown>).detail
+      if (isValidDeepLink(route)) {
+        setPendingRoute(route)
+      }
+    }
+    window.addEventListener("octa:navigate", onNavigate)
+
+    return () => {
+      active = false
+      window.removeEventListener("octa:navigate", onNavigate)
+    }
+  }, [])
+
+  const onLogin = pathname === "/login"
+
+  useEffect(() => {
+    if (loading || !pendingRoute) return
+    if (!user) {
+      const target = `/login?next=${encodeURIComponent(pendingRoute)}`
+      if (pathname + search === target) {
+        setPendingRoute(null)
+      } else if (onLogin) {
+        navigate(target, { replace: true })
+      }
+      return
+    }
+    setPendingRoute(null)
+    closeAllOverlays()
+    navigate(pendingRoute)
+  }, [loading, user, pendingRoute, onLogin, pathname, search, navigate])
+
   if (loading) return null
   // /login es la puerta: sin sesión todo cae ahí con ?next=<adónde iba>; con sesión, /login
   // devuelve a ese destino. Así el deep link sobrevive al login.
-  const onLogin = pathname === "/login"
   if (!user) {
-    if (!onLogin)
-      return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />
+    if (!onLogin) {
+      const next = pendingRoute ?? pathname + search
+      return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
+    }
     return (
       <Suspense fallback={null}>
         <Login />

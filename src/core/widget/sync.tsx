@@ -1,10 +1,9 @@
 import { useEffect } from "react"
-import { useNavigate } from "react-router-dom"
 import { useQueryClient } from "@tanstack/react-query"
 import { SNAPSHOT_KEY } from "@/core/lib/snapshot"
 import type { Snapshot } from "@/core/store/types"
 import { buildWidgetSummary } from "./summary"
-import { consumePendingWidgetRoute, setWidgetSummary } from "./bridge"
+import { setWidgetSummary } from "./bridge"
 
 function pushCurrentSummary(snap: Snapshot | undefined) {
   if (!snap) return
@@ -13,22 +12,9 @@ function pushCurrentSummary(snap: Snapshot | undefined) {
 
 export function WidgetSync() {
   const qc = useQueryClient()
-  const navigate = useNavigate()
 
   useEffect(() => {
     pushCurrentSummary(qc.getQueryData<Snapshot>(SNAPSHOT_KEY))
-
-    void consumePendingWidgetRoute().then((route) => {
-      if (route) navigate(route)
-    })
-
-    const onNavigate = (event: Event) => {
-      const route = (event as CustomEvent<string>).detail
-      if (typeof route === "string" && route.startsWith("/")) {
-        navigate(route)
-      }
-    }
-    window.addEventListener("octa:navigate", onNavigate)
 
     const unsubscribe = qc.getQueryCache().subscribe((event) => {
       if (event.type !== "updated") return
@@ -44,11 +30,10 @@ export function WidgetSync() {
     document.addEventListener("visibilitychange", onVisibilityChange)
 
     return () => {
-      window.removeEventListener("octa:navigate", onNavigate)
       unsubscribe()
       document.removeEventListener("visibilitychange", onVisibilityChange)
     }
-  }, [qc, navigate])
+  }, [qc])
 
   return null
 }

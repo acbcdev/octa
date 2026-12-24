@@ -1,6 +1,7 @@
 import { Sparkles } from "lucide-react"
 import { LazyAgentPanel } from "@/agent/agent-sidebar"
 import { useAgentUi } from "@/agent/agent-ui"
+import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import { cn } from "@/core/lib/utils"
 
 // Agente dentro de NoteDialog: card flotante sobre la nota (el modal deja inerte el sidebar).
@@ -8,6 +9,7 @@ import { cn } from "@/core/lib/utils"
 // `data-vaul-no-drag`: scrollear el chat no debe arrastrar el Drawer.
 export function AgentDialogCard() {
   const { minimized, expanded, toggleMinimize } = useAgentUi()
+  useOverlayBackHandler(!minimized, toggleMinimize)
   if (minimized)
     return (
       // Desktop: invisible hasta pasar el mouse por la esquina (zona de 64px); mobile no tiene hover.

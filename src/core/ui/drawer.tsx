@@ -2,15 +2,42 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 import { cn } from "@/core/lib/utils"
+import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 
-function Drawer({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) {
-  return <DrawerPrimitive.Root data-slot="drawer" handleOnly repositionInputs={false} {...props} />
+function Drawer({
+  open,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.Root>) {
+  useOverlayBackHandler(Boolean(open && onOpenChange), () => onOpenChange?.(false))
+  return (
+    <DrawerPrimitive.Root
+      data-slot="drawer"
+      handleOnly
+      repositionInputs={false}
+      open={open}
+      onOpenChange={onOpenChange}
+      {...props}
+    />
+  )
 }
 
 // Drawer dentro de otro Drawer (vaul escala el de abajo en vez de cerrarlo).
-function DrawerNested({ ...props }: React.ComponentProps<typeof DrawerPrimitive.NestedRoot>) {
+function DrawerNested({
+  open,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.NestedRoot>) {
+  useOverlayBackHandler(Boolean(open && onOpenChange), () => onOpenChange?.(false))
   return (
-    <DrawerPrimitive.NestedRoot data-slot="drawer" handleOnly repositionInputs={false} {...props} />
+    <DrawerPrimitive.NestedRoot
+      data-slot="drawer"
+      handleOnly
+      repositionInputs={false}
+      open={open}
+      onOpenChange={onOpenChange}
+      {...props}
+    />
   )
 }
 
