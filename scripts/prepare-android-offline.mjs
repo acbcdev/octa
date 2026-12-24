@@ -23,7 +23,7 @@ function resolveServerUrl(serverUrl) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error(`Unsupported CAPACITOR_SERVER_URL protocol: ${parsed.protocol}`)
   }
-  return raw
+  return parsed.href
 }
 
 export async function prepareAndroidOffline({
@@ -33,11 +33,13 @@ export async function prepareAndroidOffline({
 } = {}) {
   const url = resolveServerUrl(serverUrl)
   const template = await readFile(templatePath, "utf8")
-  if (!template.includes(URL_PLACEHOLDER)) {
-    throw new Error(`Offline template is missing ${URL_PLACEHOLDER} placeholder`)
+  const quotedPlaceholder = `"${URL_PLACEHOLDER}"`
+  if (!template.includes(quotedPlaceholder)) {
+    throw new Error(`Offline template is missing ${quotedPlaceholder} placeholder`)
   }
 
-  const html = template.replaceAll(URL_PLACEHOLDER, url)
+  const escapedUrlLiteral = JSON.stringify(url).replaceAll("<", "\\u003c")
+  const html = template.replaceAll(quotedPlaceholder, escapedUrlLiteral)
   await mkdir(outDir, { recursive: true })
 
   const offlinePath = path.join(outDir, "offline.html")

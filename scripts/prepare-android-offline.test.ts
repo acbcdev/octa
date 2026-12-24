@@ -79,4 +79,19 @@ describe("prepareAndroidOffline", () => {
     expect(html).not.toMatch(/@import\s+/i)
     expect(html).not.toMatch(/url\(\s*["']?https?:\/\//i)
   })
+
+  it("escapes special characters so a URL cannot break out of the inline script string", async () => {
+    const outDir = await makeTempDir()
+    const rawUrl = 'https://preview.octa.acbc.dev/?q="</script><script>alert(1)</script>\\x'
+    const { html } = await prepareAndroidOffline({
+      outDir,
+      serverUrl: rawUrl,
+    })
+
+    expect(html).not.toContain("</script><script>")
+    const match = html.match(/const configuredUrl = (".*")/)
+    expect(match).not.toBeNull()
+    const parsedLiteral = JSON.parse(match![1]) as string
+    expect(parsedLiteral).toBe(new URL(rawUrl).href)
+  })
 })
