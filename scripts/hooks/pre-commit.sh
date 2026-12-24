@@ -2,6 +2,7 @@
 # Pre-commit incremental y rápido (sin overhead de pnpm por cada paso).
 # La suite completa (vitest run + check:mcp) corre en pre-push y CI.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -60,7 +61,7 @@ if [ "$ts_changed" -eq 1 ]; then
 fi
 
 if [ "${#src_code_files[@]}" -gt 0 ]; then
-  ./node_modules/.bin/vitest related --run --passWithNoTests "${src_code_files[@]}"
+  CI=1 ./node_modules/.bin/vitest related --run --passWithNoTests --reporter=dot --silent=passed-only "${src_code_files[@]}"
 fi
 
 if [ "$mcp_changed" -eq 1 ] && command -v deno >/dev/null 2>&1; then

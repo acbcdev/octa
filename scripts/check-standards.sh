@@ -2,6 +2,7 @@
 # Reglas mecánicas del repo. Juicio → docs/coding-standards.md.
 # Soporta `--file <path>` para chequeo incremental rápido (ej. agent PostToolUse hooks).
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -80,19 +81,19 @@ if [ -n "$SINGLE_FILE" ]; then
 fi
 
 # 1. Escala de texto: sin text-[Npx] hardcodeado.
-if git grep --untracked -nE 'text-\[[0-9.]+(px|rem)\]' src; then
+if git --no-pager grep --untracked -nE 'text-\[[0-9.]+(px|rem)\]' src; then
   echo "✗ text-[Npx]: usá la escala Tailwind (text-sm, text-lg…)" >&2
   fail=1
 fi
 
 # 2. Escala de radios (docs/design-system.md): sin rounded-[Npx] sueltos.
-if git grep --untracked -nE 'rounded-\[[0-9.]+(px|rem)\]' src; then
+if git --no-pager grep --untracked -nE 'rounded-\[[0-9.]+(px|rem)\]' src; then
   echo "✗ rounded-[Npx]: usá los tokens de radio en index.css (rounded-xl, rounded-menu…)" >&2
   fail=1
 fi
 
 # 3. Soft delete (ADR 0002): la app nunca hace .delete() en notebooks/notes/habits.
-if git grep --untracked -nE '\.from\(["'\''](notebooks|notes|habits)["'\'']\)\.delete\(' src; then
+if git --no-pager grep --untracked -nE '\.from\(["'\''](notebooks|notes|habits)["'\'']\)\.delete\(' src; then
   echo "✗ hard-delete prohibido en notebooks/notes/habits (ADR 0002: soft-delete con deleted_at)" >&2
   fail=1
 fi
