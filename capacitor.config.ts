@@ -6,6 +6,7 @@ const config: CapacitorConfig = {
   appId: "app.octa.mobile",
   appName: "Octa",
   webDir: "dist",
+  backgroundColor: "#131315",
   server: {
     url: process.env.CAPACITOR_SERVER_URL || "https://octa.acbc.dev/",
     cleartext: false,

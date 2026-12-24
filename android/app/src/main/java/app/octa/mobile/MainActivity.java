@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
+import androidx.core.splashscreen.SplashScreen;
 import app.octa.mobile.widget.WidgetStore;
 import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
@@ -12,6 +13,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        SplashScreen.installSplashScreen(this);
         registerPlugin(WidgetBridgePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
