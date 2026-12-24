@@ -9,6 +9,7 @@ const config: CapacitorConfig = {
   server: {
     url: process.env.CAPACITOR_SERVER_URL || "https://octa.acbc.dev/",
     cleartext: false,
+    errorPath: "offline.html",
   },
 }
 
