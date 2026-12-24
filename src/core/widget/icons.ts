@@ -6,6 +6,7 @@ import type { WidgetSummary } from "./summary"
 
 const ICON_SIZE_PX = 64
 const IMAGE_TIMEOUT_MS = 5000
+const FAILURE_COOLDOWN_MS = 60_000
 const PNG_PREFIX = "data:image/png;base64,"
 const UNTINTED_LUCIDE_COLOR = "#ffffff"
 
@@ -104,20 +105,22 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement) {
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, ICON_SIZE_PX, ICON_SIZE_PX)
 }
 
-export async function rasterizeIcon(spec: IconRenderSpec): Promise<string | null> {
-  const target = createSquareCanvas()
-  if (!target) return null
-  const { canvas, ctx } = target
+type RasterizeTarget = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }
 
-  if (spec.kind === "emoji") {
+const RASTERIZERS: {
+  [K in IconRenderSpec["kind"]]: (
+    target: RasterizeTarget,
+    spec: Extract<IconRenderSpec, { kind: K }>,
+  ) => Promise<string | null>
+} = {
+  emoji: async ({ canvas, ctx }, spec) => {
     ctx.font = `${Math.round(ICON_SIZE_PX * 0.8)}px sans-serif`
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
     ctx.fillText(spec.value, ICON_SIZE_PX / 2, ICON_SIZE_PX / 2 + 2)
     return canvasToPngBase64(canvas)
-  }
-
-  if (spec.kind === "lucide") {
+  },
+  lucide: async ({ canvas, ctx }, spec) => {
     const Preset = PRESET_ICONS[spec.name]
     const markup = renderToStaticMarkup(
       createElement(Preset, {
@@ -137,20 +140,38 @@ export async function rasterizeIcon(spec: IconRenderSpec): Promise<string | null
     if (!img) return null
     ctx.drawImage(img, 0, 0, ICON_SIZE_PX, ICON_SIZE_PX)
     return canvasToPngBase64(canvas)
-  }
+  },
+  image: async ({ canvas, ctx }, spec) => {
+    const isDataUrl = spec.src.startsWith("data:")
+    const img = await loadImage(spec.src, !isDataUrl)
+    if (!img) return null
+    drawCover(ctx, img)
+    return canvasToPngBase64(canvas)
+  },
+}
 
-  const isDataUrl = spec.src.startsWith("data:")
-  const img = await loadImage(spec.src, !isDataUrl)
-  if (!img) return null
-  drawCover(ctx, img)
-  return canvasToPngBase64(canvas)
+export async function rasterizeIcon(spec: IconRenderSpec): Promise<string | null> {
+  const target = createSquareCanvas()
+  if (!target) return null
+  const fn = RASTERIZERS[spec.kind] as (
+    t: RasterizeTarget,
+    s: IconRenderSpec,
+  ) => Promise<string | null>
+  return fn(target, spec)
 }
 
 export async function resolveWidgetIcons(
   summary: WidgetSummary,
-  options: { cache?: Map<string, string>; rasterize?: IconRasterizer } = {},
+  options: {
+    cache?: Map<string, string>
+    failedAt?: Map<string, number>
+    now?: number
+    rasterize?: IconRasterizer
+  } = {},
 ): Promise<Record<string, string>> {
   const cache = options.cache ?? new Map<string, string>()
+  const failedAt = options.failedAt ?? new Map<string, number>()
+  const now = options.now ?? Date.now()
   const rasterize = options.rasterize ?? rasterizeIcon
   const keys = collectWidgetIconKeys(summary)
   const result: Record<string, string> = {}
@@ -162,6 +183,10 @@ export async function resolveWidgetIcons(
         result[key] = cached
         return
       }
+      const lastFailure = failedAt.get(key)
+      if (lastFailure !== undefined && now - lastFailure < FAILURE_COOLDOWN_MS) {
+        return
+      }
       const spec = classifyWidgetIcon(key)
       if (!spec) return
       let encoded: string | null = null
@@ -171,8 +196,11 @@ export async function resolveWidgetIcons(
         encoded = null
       }
       if (encoded) {
+        failedAt.delete(key)
         cache.set(key, encoded)
         result[key] = encoded
+      } else {
+        failedAt.set(key, now)
       }
     }),
   )

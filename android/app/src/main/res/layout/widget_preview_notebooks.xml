@@ -99,7 +99,7 @@
             android:layout_height="20dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_widget_flame"
-            android:tint="@color/widget_green" />
+            android:tint="@color/widget_text_primary" />
 
         <Space
             android:layout_width="match_parent"

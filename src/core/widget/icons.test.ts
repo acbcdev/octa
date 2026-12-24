@@ -132,9 +132,10 @@ describe("resolveWidgetIcons", () => {
     expect(rasterize).toHaveBeenCalledTimes(3)
   })
 
-  it("omite solo las claves que fallan y no cachea fallos transitorios", async () => {
+  it("omite solo las claves que fallan, aplica cooldown corto y reintenta luego", async () => {
     const summary = makeSummary(["lucide:Book", "https://cdn.example/flaky.png"], [])
     const cache = new Map<string, string>()
+    const failedAt = new Map<string, number>()
     let imageAttempt = 0
     const rasterize = vi.fn(async (spec: IconRenderSpec) => {
       if (spec.kind === "image") {
@@ -144,11 +145,25 @@ describe("resolveWidgetIcons", () => {
       return "book-png"
     })
 
-    const first = await resolveWidgetIcons(summary, { cache, rasterize })
+    const first = await resolveWidgetIcons(summary, { cache, failedAt, now: 1_000, rasterize })
     expect(first).toEqual({ "lucide:Book": "book-png" })
 
-    const second = await resolveWidgetIcons(summary, { cache, rasterize })
-    expect(second).toEqual({
+    const duringCooldown = await resolveWidgetIcons(summary, {
+      cache,
+      failedAt,
+      now: 10_000,
+      rasterize,
+    })
+    expect(duringCooldown).toEqual({ "lucide:Book": "book-png" })
+    expect(rasterize).toHaveBeenCalledTimes(2)
+
+    const afterCooldown = await resolveWidgetIcons(summary, {
+      cache,
+      failedAt,
+      now: 62_000,
+      rasterize,
+    })
+    expect(afterCooldown).toEqual({
       "lucide:Book": "book-png",
       "https://cdn.example/flaky.png": "recovered-png",
     })

@@ -14,13 +14,14 @@ export function WidgetSync() {
 
   useEffect(() => {
     const iconCache = new Map<string, string>()
+    const failedAt = new Map<string, number>()
     let pushSeq = 0
 
     const pushCurrentSummary = (snap: Snapshot | undefined) => {
       if (!snap || !isNative()) return
       const seq = ++pushSeq
       const summary = buildWidgetSummary(snap, new Date())
-      void resolveWidgetIcons(summary, { cache: iconCache }).then((icons) => {
+      void resolveWidgetIcons(summary, { cache: iconCache, failedAt }).then((icons) => {
         if (seq !== pushSeq) return
         void setWidgetSummary(summary, icons)
       })
@@ -54,6 +55,7 @@ export function WidgetSync() {
     document.addEventListener("visibilitychange", onVisibilityChange)
 
     return () => {
+      pushSeq += 1
       window.removeEventListener("octa:navigate", onNavigate)
       unsubscribe()
       document.removeEventListener("visibilitychange", onVisibilityChange)
