@@ -294,10 +294,10 @@
 }
 
 /* Navegación mobile, safe area incluida. `dock` es la reserva al pie del contenido (el dock mide
-   3rem, el resto es aire). `safe-screen` = alto de pantalla sin las safe areas. */
+   3.5rem, el resto es aire). `safe-screen` = alto de pantalla sin las safe areas. */
 @theme {
   --spacing-bar: calc(3.5rem + env(safe-area-inset-top));
-  --spacing-dock: calc(4rem + env(safe-area-inset-bottom));
+  --spacing-dock: calc(4.5rem + env(safe-area-inset-bottom));
   --spacing-safe-screen: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 

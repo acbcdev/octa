@@ -138,7 +138,7 @@ export function MobileBar({
 }
 
 const DOCK_ITEM =
-  "flex h-12 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground transition-[color,scale] duration-150 ease-out active:scale-95 [&_svg]:size-5 [&_svg]:stroke-[1.75]"
+  "flex h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-[color,scale] duration-150 ease-out active:scale-95 [&_svg]:size-5 [&_svg]:stroke-[1.75]"
 const DOCK_ON = "text-foreground [&_svg]:stroke-[2.25]"
 
 export function MobileDock({
@@ -160,7 +160,7 @@ export function MobileDock({
       className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/85 pr-safe-0 pb-safe-0 pl-safe-0 backdrop-blur in-data-[editing]:hidden md:hidden"
     >
       {/* El menú vive en el dock y no arriba-izq: es la esquina más lejos del pulgar. */}
-      <SidebarTrigger className={cn(DOCK_ITEM, "flex-none px-4")} aria-label="Abrir menú">
+      <SidebarTrigger className={DOCK_ITEM} aria-label="Abrir menú">
         <Menu className="size-5" />
       </SidebarTrigger>
       <Link

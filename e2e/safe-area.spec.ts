@@ -15,6 +15,6 @@ test("el chat ocupa el alto entre la barra y el dock, con safe areas", async ({ 
     const chat = el.lastElementChild!.getBoundingClientRect()
     return { top: chat.top, bottom: chat.bottom, overflow: el.scrollHeight - el.clientHeight }
   })
-  // Barra: 56 + 59. Reserva del dock: 64 + 34.
-  expect(layout).toEqual({ top: 115, bottom: 844 - 98, overflow: 0 })
+  // Barra: 56 + 59. Reserva del dock: 72 + 34.
+  expect(layout).toEqual({ top: 115, bottom: 844 - 106, overflow: 0 })
 })
