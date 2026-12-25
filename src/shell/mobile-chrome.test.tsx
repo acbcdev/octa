@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
-import { MobileDock } from "@/core/components/mobile-chrome"
+import { MobileDock } from "@/shell/mobile-chrome"
 import { SidebarProvider } from "@/core/ui/sidebar"
 
 const scroller = { current: null }

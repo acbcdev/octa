@@ -7,11 +7,11 @@ La app se empaqueta en **Android** con **Capacitor** para tener notificaciones c
 sonido propio y widgets, que la PWA no da. El APK carga la **URL de producción** (`server.url`): un
 deploy web actualiza la app sola, y solo un cambio nativo (plugin, widget) pide un APK nuevo. Los
 plugins se cargan con `import()` detrás de `isNative()`, y todo lo exclusivo del APK entra por
-`src/native-shell.tsx` con `lazy()`, así la web no los descarga.
+`src/shell/native-shell.tsx` con `lazy()`, así la web no los descarga.
 
 Los widgets, uno por módulo (Hábitos, Stats, Repaso, Notebooks), son Kotlin **sin lógica de
 dominio**: leen un **Resumen de widget**, JSON que la app arma con `buildWidgetSummary(snapshot, now)`
-(`src/core/widget/summary.ts`, función pura que **compone** `derive.ts`, sin matemática nueva) y
+(`src/core/native/widget/summary.ts`, función pura que **compone** `derive.ts`, sin matemática nueva) y
 escribe vía un puente nativo a SharedPreferences. Lleva su `day`: si no coincide con hoy, los widgets
 con números del día muestran "abrí la app" en vez de números viejos. Es cache de solo lectura,
 **no** fuente de verdad ni sync: Supabase manda.

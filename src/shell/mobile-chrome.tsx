@@ -5,7 +5,7 @@ import { cn } from "@/core/lib/utils"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { dailyCompliance } from "@/core/store/derive"
 import { SidebarTrigger } from "@/core/ui/sidebar"
-import { currentSection, switchLine, type Section } from "@/core/components/mobile-section"
+import { currentSection, switchLine, type Section } from "@/shell/mobile-section"
 import { DailyBars } from "@/review/review-stats"
 
 // Chrome de mobile (md:hidden): barra pegada arriba + tab bar pegada abajo, en la zona del pulgar. En desktop no existe.
@@ -79,7 +79,7 @@ export function MobileBar({
     <header
       ref={bar}
       className={cn(
-        "sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1 border-b bg-background/85 px-2 pt-[env(safe-area-inset-top)] backdrop-blur transition-[border-color] duration-150 md:hidden",
+        "sticky top-0 z-20 flex h-bar items-center gap-1 border-b bg-background/85 pt-safe-0 pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur transition-[border-color] duration-150 md:hidden",
         stuck ? "border-border" : "border-transparent",
       )}
     >
@@ -138,7 +138,7 @@ export function MobileBar({
 }
 
 const DOCK_ITEM =
-  "flex h-12 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground transition-[color,scale] duration-150 ease-out active:scale-95 [&_svg]:size-5 [&_svg]:stroke-[1.75]"
+  "flex h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-[color,scale] duration-150 ease-out active:scale-95 [&_svg]:size-5 [&_svg]:stroke-[1.75]"
 const DOCK_ON = "text-foreground [&_svg]:stroke-[2.25]"
 
 export function MobileDock({
@@ -157,10 +157,10 @@ export function MobileDock({
   return (
     <nav
       aria-label="Navegación"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur in-data-[editing]:hidden md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/85 pr-safe-0 pb-safe-0 pl-safe-0 backdrop-blur in-data-[editing]:hidden md:hidden"
     >
       {/* El menú vive en el dock y no arriba-izq: es la esquina más lejos del pulgar. */}
-      <SidebarTrigger className={cn(DOCK_ITEM, "flex-none px-4")} aria-label="Abrir menú">
+      <SidebarTrigger className={DOCK_ITEM} aria-label="Abrir menú">
         <Menu className="size-5" />
       </SidebarTrigger>
       <Link

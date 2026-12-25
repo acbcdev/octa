@@ -5,7 +5,7 @@ import { ChevronDown, ListTree, Bot, PanelRight, PanelRightClose, Plus } from "l
 import { ConfirmDelete } from "@/core/components/confirm-delete"
 import { NoteIndex } from "@/notebooks/note-index"
 import { NotebookHeader } from "@/notebooks/notebook-header"
-import { NotebookSkeleton } from "@/core/components/skeletons"
+import { NotebookSkeleton } from "@/shell/skeletons"
 import { Button } from "@/core/ui/button"
 import {
   DRAWER_TALL,
@@ -189,7 +189,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
         onRename={rename}
       />
 
-      <div className="shrink-0 border-t p-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="shrink-0 border-t p-3">
         <Button className="w-full max-md:h-11" onClick={create}>
           <Plus />
           Nueva nota

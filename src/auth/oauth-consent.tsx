@@ -2,10 +2,10 @@ import { useEffect, useState, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { Check, ChevronRight, CircleAlert, HardDrive, LoaderCircle, X } from "lucide-react"
 import { Button } from "@/core/ui/button"
-import { Logo } from "@/core/components/sidebar"
+import { Logo } from "@/shell/sidebar"
 import { store } from "@/core/store"
 import type { OAuthAuthorizationRequest } from "@/core/store/types"
-import { formatOrigin, ScopePills } from "@/oauth/shared"
+import { formatOrigin, ScopePills } from "@/auth/oauth-shared"
 
 type State =
   | { kind: "local" }
@@ -104,7 +104,7 @@ export function OAuthConsent({ redirect = defaultRedirect }: { redirect?: (url: 
   }
 
   return (
-    <div className="fade-in flex min-h-dvh flex-col items-center justify-center bg-background p-6 sm:p-10">
+    <div className="fade-in flex min-h-dvh flex-col items-center justify-center bg-background px-6 pt-safe-6 pb-safe-6 sm:px-10 sm:pt-safe-10 sm:pb-safe-10">
       <div className="w-full max-w-md rounded-xl bg-hero p-6 shadow-hero sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <Logo className="size-8" />

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Kbd } from "@/core/ui/kbd"
-import { GROUPS } from "@/core/components/shortcut-groups"
+import { GROUPS } from "@/shell/shortcut-groups"
 import { Group, Page, Row } from "@/settings/ui"
 
 export function ShortcutsPage() {

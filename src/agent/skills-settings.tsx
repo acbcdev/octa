@@ -56,7 +56,7 @@ export function SkillsSettings() {
       {open && (
         // `absolute inset-0` se ancla al DialogContent de Ajustes (fixed): cubre todo el diálogo.
         // Mismo radio y superficie que él, si no asoman las esquinas y el ring.
-        <div className="absolute inset-0 z-20 flex overflow-hidden rounded-xl bg-popover animate-in fade-in-0 duration-150 motion-reduce:animate-none">
+        <div className="absolute inset-0 z-20 flex overflow-hidden rounded-xl bg-popover animate-in fade-in-0 duration-150 max-md:pb-safe-0 motion-reduce:animate-none">
           <Button variant="ghost" size="sm" className="absolute top-3 left-3 z-10" onClick={close}>
             <Minimize2 /> Ajustes
           </Button>

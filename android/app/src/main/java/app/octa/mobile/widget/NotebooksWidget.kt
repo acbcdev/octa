@@ -1,9 +1,11 @@
 package app.octa.mobile.widget
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -12,10 +14,10 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -35,7 +37,6 @@ import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import app.octa.mobile.MainActivity
 import app.octa.mobile.R
 
 class NotebooksWidget : GlanceAppWidget() {
@@ -54,13 +55,14 @@ class NotebooksWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val raw = WidgetStore.readSummaryJson(context)
-        val summary = WidgetStore.parseNotebooks(raw)
+        val summaryJson = WidgetStore.summaryJson(context)
 
         // Notebooks nunca caduca por medianoche: no chequeamos WidgetStore.isStale.
         provideContent {
+            val raw by summaryJson.collectAsState()
+            val summary = remember(raw) { WidgetStore.parseNotebooks(raw) }
             val size = LocalSize.current
-            val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
+            val openApp = openRoute(context, "/")
             val isTiny = size.width < 130.dp && size.height < 130.dp
 
             when {
@@ -103,7 +105,7 @@ class NotebooksWidget : GlanceAppWidget() {
                 .cornerRadius(22.dp)
                 .background(WidgetTheme.cardBg)
                 .padding(10.dp)
-                .clickable(actionStartActivity(notebookIntent(context, item.id))),
+                .clickable(openNotebook(context, item.id)),
         ) {
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
@@ -174,7 +176,7 @@ class NotebooksWidget : GlanceAppWidget() {
                                 .cornerRadius(18.dp)
                                 .background(WidgetTheme.blockSoftBg)
                                 .padding(8.dp)
-                                .clickable(actionStartActivity(notebookIntent(context, item.id))),
+                                .clickable(openNotebook(context, item.id)),
                         ) {
                             Row(
                                 modifier = GlanceModifier.fillMaxWidth(),
@@ -337,7 +339,7 @@ class NotebooksWidget : GlanceAppWidget() {
                 .cornerRadius(18.dp)
                 .background(WidgetTheme.blockSoftBg)
                 .padding(12.dp)
-                .clickable(actionStartActivity(notebookIntent(context, item.id))),
+                .clickable(openNotebook(context, item.id)),
             horizontalAlignment = Alignment.Start,
             verticalAlignment = Alignment.Top,
         ) {
@@ -370,11 +372,6 @@ class NotebooksWidget : GlanceAppWidget() {
         }
     }
 
-    private fun notebookIntent(context: Context, id: String): Intent {
-        return Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            data = Uri.parse("octa://app/notebook/${Uri.encode(id)}")
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-    }
+    private fun openNotebook(context: Context, id: String): Action =
+        openRoute(context, "/notebook/${Uri.encode(id)}")
 }

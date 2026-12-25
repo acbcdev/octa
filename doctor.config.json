@@ -54,7 +54,7 @@
       },
       {
         // `next` solo se convierte en una ruta del mismo origen, nunca en URL externa ni en login.
-        "files": ["src/login/return-to.ts"],
+        "files": ["src/auth/return-to.ts"],
         "rules": ["react-doctor/url-prefilled-privileged-action"]
       },
       {

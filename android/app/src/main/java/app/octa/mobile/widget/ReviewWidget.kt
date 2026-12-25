@@ -2,6 +2,9 @@ package app.octa.mobile.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -11,7 +14,6 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
@@ -31,7 +33,6 @@ import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import app.octa.mobile.MainActivity
 import app.octa.mobile.R
 
 class ReviewWidget : GlanceAppWidget() {
@@ -49,13 +50,14 @@ class ReviewWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val raw = WidgetStore.readSummaryJson(context)
-        val summary = WidgetStore.parseReview(raw)
-        val isStale = summary != null && WidgetStore.isStale(summary.day)
+        val summaryJson = WidgetStore.summaryJson(context)
 
         provideContent {
+            val raw by summaryJson.collectAsState()
+            val summary = remember(raw) { WidgetStore.parseReview(raw) }
+            val isStale = summary != null && WidgetStore.isStale(summary.day)
             val size = LocalSize.current
-            val openApp = actionStartActivity<MainActivity>()
+            val openApp = openRoute(context, "/")
             val isTiny = size.width < 130.dp && size.height < 130.dp
 
             when {

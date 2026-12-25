@@ -3,6 +3,8 @@ package app.octa.mobile.widget
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.Base64
@@ -75,16 +77,34 @@ object WidgetStore {
     const val KEY_SUMMARY = "summary"
     const val KEY_PENDING_ROUTE = "pending_route"
 
+    private val summary = MutableStateFlow<String?>(null)
+
     fun saveSummaryJson(context: Context, json: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_SUMMARY, json)
-            .apply()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val merged = keepIcons(json, prefs.getString(KEY_SUMMARY, null))
+        prefs.edit().putString(KEY_SUMMARY, merged).apply()
+        summary.value = merged
     }
 
-    fun readSummaryJson(context: Context): String? {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    /** The web sends the numbers first and the icons later: without icons, keep the previous ones. */
+    fun keepIcons(json: String, previous: String?): String {
+        if (previous == null) return json
+        return runCatching {
+            val next = JSONObject(json)
+            val icons = JSONObject(previous).optJSONObject("icons")
+            if (next.has("icons") || icons == null) json else next.put("icons", icons).toString()
+        }.getOrDefault(json)
+    }
+
+    /**
+     * Collect this inside provideContent: while a Glance session is alive, updateAll() does not
+     * run provideGlance again, so a value read outside the composition stays frozen.
+     */
+    fun summaryJson(context: Context): StateFlow<String?> {
+        val saved = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_SUMMARY, null)
+        summary.compareAndSet(null, saved)
+        return summary
     }
 
     fun savePendingRoute(context: Context, route: String) {

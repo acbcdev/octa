@@ -17,7 +17,7 @@ import {
   Sun,
 } from "lucide-react"
 import { NavLink, useLocation } from "react-router-dom"
-import { SidebarGroupSkeleton } from "@/core/components/skeletons"
+import { SidebarGroupSkeleton } from "@/shell/skeletons"
 import { readSample, useSaveSample } from "@/core/lib/sample"
 import { store } from "@/core/store"
 import { CHATS_KEY, chatTitle, parseChats } from "@/core/agent/chats"
@@ -54,7 +54,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/core/ui/sidebar"
-import { MobileDrawer } from "@/core/components/mobile-drawer"
+import { MobileDrawer } from "@/shell/mobile-drawer"
 import type { Notebook } from "@/core/types/database"
 import { sidebarNotebookGroups } from "./sidebar-groups"
 

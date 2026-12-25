@@ -1,4 +1,4 @@
-import { isNative } from "@/core/lib/native"
+import { isNative } from "@/core/native/platform"
 import { useLocalStorage } from "@/core/hooks/use-stored"
 import type { Snapshot } from "@/core/store/types"
 import {

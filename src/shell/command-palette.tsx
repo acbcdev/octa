@@ -15,7 +15,7 @@ import {
 } from "lucide-react"
 import { useAgentUi } from "@/agent/agent-ui"
 import { ItemIcon } from "@/core/components/icon"
-import { notebookJumps, sidebarNotebookGroups } from "@/core/components/sidebar-groups"
+import { notebookJumps, sidebarNotebookGroups } from "@/shell/sidebar-groups"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
 import { useTheme } from "@/core/hooks/use-theme"
 import { mod } from "@/core/lib/utils"
@@ -255,7 +255,7 @@ export function CommandPalette({
           onValueChange={setQ}
           placeholder="Buscar acción, notebook o nota…"
         />
-        <CommandList className="max-h-[420px] p-1.5">
+        <CommandList className="max-h-[min(420px,calc(var(--spacing-safe-screen)-7rem))] p-1.5">
           <CommandEmpty>Sin resultados para “{q}”.</CommandEmpty>
           {[...groups].map(([group, items]) => (
             <CommandGroup key={group} heading={group}>

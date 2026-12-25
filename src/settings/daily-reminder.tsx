@@ -2,7 +2,7 @@ import { useState } from "react"
 import {
   requestReminderPermission,
   useReminderSettings,
-} from "@/core/notifications/reminder-scheduler"
+} from "@/core/native/notifications/reminder-scheduler"
 import { Input } from "@/core/ui/input"
 import { Switch } from "@/core/ui/switch"
 import { Block, Group, Row } from "@/settings/ui"

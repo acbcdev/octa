@@ -3,7 +3,7 @@ import {
   checkExactAlarmPermission,
   openExactAlarmSettings,
   type ExactAlarmStatus,
-} from "@/core/notifications/exact-alarm"
+} from "@/core/native/notifications/exact-alarm"
 import { Button } from "@/core/ui/button"
 import { Group, Row } from "@/settings/ui"
 

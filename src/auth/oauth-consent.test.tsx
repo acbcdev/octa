@@ -37,7 +37,7 @@ vi.mock("@/core/store", () => ({
 }))
 
 import { App } from "@/app"
-import { OAuthConsent } from "@/oauth/consent"
+import { OAuthConsent } from "@/auth/oauth-consent"
 
 const SAMPLE_REQUEST: OAuthAuthorizationRequest = {
   authorizationId: "abc",
@@ -106,7 +106,7 @@ test("sin sesión, /oauth/consent?authorization_id=abc redirige a /login?next=..
   fireEvent.change(await screen.findByPlaceholderText("tu@email.com"), {
     target: { value: "ana@example.com" },
   })
-  fireEvent.click(screen.getByRole("button", { name: /continuar/i }))
+  fireEvent.click(screen.getByRole("button", { name: /siguiente/i }))
 
   const codeInput = await screen.findByLabelText(/código/i)
   fireEvent.change(codeInput, { target: { value: "12345678" } })

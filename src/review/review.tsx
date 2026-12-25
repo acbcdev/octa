@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
-import { ReviewCardSkeleton, ReviewSkeleton } from "@/core/components/skeletons"
+import { ReviewCardSkeleton, ReviewSkeleton } from "@/shell/skeletons"
 import { Card } from "@/core/ui/card"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { useReviewSession } from "@/review/review-session"

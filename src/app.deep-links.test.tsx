@@ -11,16 +11,16 @@ const { isNativeMock, consumePendingWidgetRouteMock, setWidgetSummaryMock } = vi
   setWidgetSummaryMock: vi.fn<() => Promise<void>>(),
 }))
 
-vi.mock("@/core/lib/native", () => ({
+vi.mock("@/core/native/platform", () => ({
   isNative: () => isNativeMock(),
 }))
 
-vi.mock("@/core/widget/bridge", () => ({
+vi.mock("@/core/native/widget/bridge", () => ({
   consumePendingWidgetRoute: () => consumePendingWidgetRouteMock(),
   setWidgetSummary: () => setWidgetSummaryMock(),
 }))
 
-vi.mock("@/core/notifications/reminder-scheduler", () => ({
+vi.mock("@/core/native/notifications/reminder-scheduler", () => ({
   syncDailyReminders: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -186,6 +186,23 @@ test("con sesión activa, una ruta pendiente en cold start navega directamente a
   )
 
   await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/notebook/nb1"))
+})
+
+test("el deep link /habits abre el dialog de hábitos sobre Hoy", async () => {
+  consumePendingWidgetRouteMock.mockResolvedValue("/habits")
+  vi.spyOn(store.auth, "getUser").mockResolvedValue(TEST_USER)
+  vi.spyOn(store.auth, "onChange").mockReturnValue(() => {})
+
+  renderApp(
+    <>
+      <App />
+      <LocationProbe />
+    </>,
+  )
+
+  expect(await screen.findByRole("dialog", { name: "Hábitos" })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/"))
+  expect(screen.getByRole("dialog", { name: "Hábitos" })).toBeInTheDocument()
 })
 
 test("en web no registra listener ni consume ruta pendiente nativa", async () => {

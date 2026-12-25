@@ -9,8 +9,8 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 
 | Path | Component | Archivo | Notas |
 |---|---|---|---|
-| `/login` | `<Login />` | `src/login/login.tsx` | Puerta de auth (OTP 8 dígitos, lazy). Sin sesión todo redirige a `/login?next=<ruta>`. En modo local no se muestra |
-| `/oauth/consent` | `<OAuthConsent />` | `src/oauth/consent.tsx` | Consentimiento OAuth 2.1 para clientes del MCP remoto (lazy, ADR 0030) |
+| `/login` | `<Login />` | `src/auth/login.tsx` | Puerta de auth (OTP 8 dígitos, lazy). Sin sesión todo redirige a `/login?next=<ruta>`. En modo local no se muestra |
+| `/oauth/consent` | `<OAuthConsent />` | `src/auth/oauth-consent.tsx` | Consentimiento OAuth 2.1 para clientes del MCP remoto (lazy, ADR 0030) |
 
 ## Rutas del Shell
 
@@ -22,14 +22,14 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 | `/note/:id` | `<Note />` | `src/notes/note.tsx` | Solo notas sin notebook (`notebook_id` null, lazy). Con notebook, usar `/notebook/:id/:noteId` |
 | `/chat/:id` | `<ChatRoute />` | `src/agent/agent-sidebar.tsx` | Hilo del Agente con URL propia |
 
-Shell (`src/app.tsx`): sidebar (`Sidebar`) + `main` scrolleable + `AgentSidebar` (cuando no estás en focus, notebook ni `/chat/:id`) + `MobileBar`/`MobileDock` en móvil. En Android nativo envuelve con `NativeShell` (`src/native-shell.tsx`).
+Shell (`src/app.tsx` + `src/shell/`): sidebar (`Sidebar`) + `main` scrolleable + `AgentSidebar` (cuando no estás en focus, notebook ni `/chat/:id`) + `MobileBar`/`MobileDock` en móvil. En Android nativo envuelve con `NativeShell` (`src/shell/native-shell.tsx`).
 
 ## Overlays y superficies (no son rutas)
 
 | Feature | Dónde vive | Cómo se abre |
 |---|---|---|
-| Command Palette | `src/core/components/command-palette.tsx` | `⌘K` o búsqueda en sidebar / dock |
-| Cheatsheet de atajos | `src/core/components/cheatsheet.tsx` | `⌘/` |
+| Command Palette | `src/shell/command-palette.tsx` | `⌘K` o búsqueda en sidebar / dock |
+| Cheatsheet de atajos | `src/shell/cheatsheet.tsx` | `⌘/` |
 | Ajustes | `src/settings/settings.tsx` | `⌘,`, ⌘K o menú de cuenta (`Drialog`, lazy) |
 | Hábitos — tira, zoom y CRUD | `src/habits/habit-tiles.tsx`, `habit-zoom.tsx`, `habits-dialog.tsx` | Tiles en Hoy, `Dropover` / zoom y `HabitsDialog` |
 | Agente (panel lateral) | `src/agent/agent-sidebar.tsx` | Panel persistente que convive con modales; en `/notebook/:id` es pestaña del índice |

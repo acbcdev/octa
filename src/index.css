@@ -293,6 +293,40 @@
   --sidebar-ring: #8a8c90;
 }
 
+/* Navegación mobile, safe area incluida. `dock` es la reserva al pie del contenido (el dock mide
+   3.5rem, el resto es aire). `safe-screen` = alto de pantalla sin las safe areas. */
+@theme {
+  --spacing-bar: calc(3.5rem + env(safe-area-inset-top));
+  --spacing-dock: calc(4.5rem + env(safe-area-inset-bottom));
+  --spacing-safe-screen: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+/* `pt-safe-4` = `pt-4` + la safe area de ese borde; `-0` = solo la safe area. */
+@utility pt-safe-* {
+  padding-top: calc(var(--spacing) * --value(number) + env(safe-area-inset-top));
+}
+@utility pr-safe-* {
+  padding-right: calc(var(--spacing) * --value(number) + env(safe-area-inset-right));
+}
+@utility pb-safe-* {
+  padding-bottom: calc(var(--spacing) * --value(number) + env(safe-area-inset-bottom));
+}
+@utility pl-safe-* {
+  padding-left: calc(var(--spacing) * --value(number) + env(safe-area-inset-left));
+}
+@utility top-safe-* {
+  top: calc(var(--spacing) * --value(number) + env(safe-area-inset-top));
+}
+@utility right-safe-* {
+  right: calc(var(--spacing) * --value(number) + env(safe-area-inset-right));
+}
+@utility bottom-safe-* {
+  bottom: calc(var(--spacing) * --value(number) + env(safe-area-inset-bottom));
+}
+@utility left-safe-* {
+  left: calc(var(--spacing) * --value(number) + env(safe-area-inset-left));
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

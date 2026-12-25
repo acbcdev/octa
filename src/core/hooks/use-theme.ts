@@ -1,8 +1,8 @@
 import { useCallback, useEffect } from "react"
 import { flushSync } from "react-dom"
 import { useLocalStorage, type Codec } from "@/core/hooks/use-stored"
-import { isNative } from "@/core/lib/native"
-import { setSystemBarStyle } from "@/core/lib/native-shell"
+import { isNative } from "@/core/native/platform"
+import { setSystemBarStyle } from "@/core/native/shell"
 
 const KEY = "bita-theme"
 // Mismo default que el script de index.html (antes del primer paint): oscuro salvo "light".

@@ -122,7 +122,7 @@
                         class="text-ink"
                         style="display: inline-block; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 28px; font-weight: 600; line-height: 1; letter-spacing: 0.18em; padding-left: 0.18em; color: #111113; user-select: all; -webkit-user-select: all;"
                       >
-                        {{ .Token }}
+                        {{ slice .Token 0 4 }}<span style="padding-left: 0.5em;">{{ slice .Token 4 }}</span>
                       </span>
                     </td>
                   </tr>

@@ -2,19 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
 import { Loader2, PanelLeft } from "lucide-react"
-import { CommandPalette, type PaletteOverlay } from "@/core/components/command-palette"
-import { Cheatsheet } from "@/core/components/cheatsheet"
-import { Logo, Sidebar } from "@/core/components/sidebar"
-import { MobileBar, MobileDock } from "@/core/components/mobile-chrome"
-import { notebookJumps, sidebarNotebookGroups } from "@/core/components/sidebar-groups"
+import { CommandPalette, type PaletteOverlay } from "@/shell/command-palette"
+import { Cheatsheet } from "@/shell/cheatsheet"
+import { Logo, Sidebar } from "@/shell/sidebar"
+import { MobileBar, MobileDock } from "@/shell/mobile-chrome"
+import { notebookJumps, sidebarNotebookGroups } from "@/shell/sidebar-groups"
 import { SidebarProvider, SidebarTrigger } from "@/core/ui/sidebar"
 import { Toaster } from "@/core/ui/sonner"
 import { TooltipProvider } from "@/core/ui/tooltip"
-import { isNative } from "@/core/lib/native"
-import { minimizeNativeApp, onNativeBack } from "@/core/lib/native-shell"
+import { isNative } from "@/core/native/platform"
+import { minimizeNativeApp, onNativeBack } from "@/core/native/shell"
 import { closeAllOverlays, closeTopOverlay } from "@/core/lib/overlay-stack"
 import { forceLoading } from "@/core/lib/sample"
-import { consumePendingWidgetRoute } from "@/core/widget/bridge"
+import { consumePendingWidgetRoute } from "@/core/native/widget/bridge"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { store } from "@/core/store"
@@ -24,28 +24,30 @@ import { useFocusMode } from "@/core/hooks/use-focus-mode"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
 import { useTheme } from "@/core/hooks/use-theme"
 import "@/core/hooks/use-radius"
-import { NoteSkeleton } from "@/core/components/skeletons"
+import { NoteSkeleton } from "@/shell/skeletons"
 import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost } from "@/habits/habit-timer"
-import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
+import { HabitOverlayContext, HabitZoomHost, useHabitOverlay } from "@/habits/habit-zoom"
 import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
-import { returnTo } from "@/login/return-to"
+import { returnTo } from "@/auth/return-to"
 
 // Code splitting por ruta: tiptap/lowlight (el grueso del bundle) solo baja al abrir un notebook/nota.
 // Review es la home → eager. Named exports → el .then adapta a { default }.
 const Notebook = lazy(() => import("@/notebooks/notebook").then((m) => ({ default: m.Notebook })))
 const Note = lazy(() => import("@/notes/note").then((m) => ({ default: m.Note })))
 // Login también: quien ya tiene sesión nunca lo baja.
-const Login = lazy(() => import("@/login/login").then((m) => ({ default: m.Login })))
+const Login = lazy(() => import("@/auth/login").then((m) => ({ default: m.Login })))
 const OAuthConsent = lazy(() =>
-  import("@/oauth/consent").then((m) => ({ default: m.OAuthConsent })),
+  import("@/auth/oauth-consent").then((m) => ({ default: m.OAuthConsent })),
 )
 const Settings = lazy(() => import("@/settings/settings").then((m) => ({ default: m.Settings })))
 // Solo Android: la web nunca descarga este chunk.
-const NativeShell = lazy(() => import("@/native-shell").then((m) => ({ default: m.NativeShell })))
+const NativeShell = lazy(() =>
+  import("@/shell/native-shell").then((m) => ({ default: m.NativeShell })),
+)
 
 type Overlay = "palette" | PaletteOverlay | { kind: "habit-zoom"; habitId: string } | null
 
@@ -112,6 +114,8 @@ export function App() {
     setPendingRoute(null)
     closeAllOverlays()
     navigate(pendingRoute)
+    // Con Hoy ya abierto y scrolleado, navegar a "/" no mueve nada: el widget de Repaso va al tope.
+    if (pendingRoute === "/") document.querySelector("main")?.scrollTo?.({ top: 0 })
   }, [loading, user, pendingRoute, onLogin, pathname, search, navigate])
 
   if (loading) return null
@@ -241,7 +245,7 @@ function ShellContent({
       )}
       <main
         ref={scroller}
-        className={`relative min-w-0 flex-1 overflow-y-auto ${collapsedDesktop ? "md:px-11" : ""} ${focus ? "" : "max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]"}`}
+        className={`relative min-w-0 flex-1 overflow-y-auto ${collapsedDesktop ? "md:px-11" : ""} ${focus ? "[--sticky-top:calc(0.5rem+env(safe-area-inset-top))] max-md:pt-safe-0 max-md:pb-safe-0" : "[--sticky-top:calc(var(--spacing-bar)+0.5rem)] max-md:pb-dock"} ${inChat ? "flex flex-col" : ""}`}
       >
         {/* Mobile: MobileBar (sticky, en flujo: no pisa el h1 porque ocupa su propio alto) es el
           acceso al Sidebar. Desktop colapsado (offcanvas): el trigger de acá, fixed en la esquina
@@ -286,10 +290,7 @@ function ShellContent({
         onOverlay={setOverlay}
         onEnterFocus={enter}
       />
-      <Toaster
-        theme={dark ? "dark" : "light"}
-        mobileOffset={{ bottom: "calc(64px + env(safe-area-inset-bottom))" }}
-      />
+      <Toaster theme={dark ? "dark" : "light"} mobileOffset={{ bottom: "var(--spacing-dock)" }} />
     </SidebarProvider>
   )
 }
@@ -420,11 +421,19 @@ function ShellRoutes({
           es /notebook/:id/:noteId de arriba. */}
             <Route path="/note/:id" element={<Note focus={focus} onToggleFocus={onExitFocus} />} />
             <Route path="/chat/:id" element={<ChatRoute />} />
+            <Route path="/habits" element={<HabitsLink />} />
           </Routes>
         </Suspense>
       </ErrorBoundary>
     </>
   )
+}
+
+// Destino de los widgets de Hábitos y Stats: el dialog sobre Hoy, no una pantalla (ui-principles).
+function HabitsLink() {
+  const { openHabits } = useHabitOverlay()
+  useEffect(() => openHabits("list"), [openHabits])
+  return <Navigate to="/" replace />
 }
 
 function NotebookHotkey({ n, id }: { n: number; id: string }) {

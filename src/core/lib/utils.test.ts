@@ -16,3 +16,9 @@ test("cn conserva los tamaños del DS junto a un color", () => {
   expect(cn("text-2xs", "text-muted-foreground")).toBe("text-2xs text-muted-foreground")
   expect(cn("text-display", "text-sm")).toBe("text-sm")
 })
+
+test("cn resuelve los conflictos de los espacios con safe area", () => {
+  expect(cn("pt-4", "pt-safe-4")).toBe("pt-safe-4")
+  expect(cn("bottom-safe-3", "bottom-4")).toBe("bottom-4")
+  expect(cn("h-12", "h-bar")).toBe("h-bar")
+})

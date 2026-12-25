@@ -18,6 +18,8 @@ pnpm only (never npx); format with oxfmt (`pnpm format`).
 
 UI work: read `docs/design-system.md` and `docs/ui-principles.md` first.
 
+**UI copy: the control explains itself.** Start each screen with only a title, placeholders and button labels. Before showing any UI (prototypes included), delete every other string one by one; restore it only if without it the user makes a mistake or loses something (rule 6 of `docs/ui-principles.md`). State each fact once: a spinner, check or placeholder already counts as saying it.
+
 Reviewing a diff: apply `docs/coding-standards.md`.
 
 ## Done

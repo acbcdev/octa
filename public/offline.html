@@ -83,23 +83,109 @@
         font-size: 14px;
         font-weight: 500;
         height: 44px;
-        padding: 0 28px;
+        min-width: 176px;
+        padding: 0 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
         cursor: pointer;
         touch-action: manipulation;
         user-select: none;
         transition:
-          opacity 120ms ease,
-          transform 120ms ease;
+          opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
+          transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
       }
 
-      .retry:active {
+      .retry:active:not(:disabled) {
         opacity: 0.85;
         transform: scale(0.97);
+      }
+
+      .retry:disabled {
+        opacity: 0.72;
+        cursor: default;
       }
 
       .retry:focus-visible {
         outline: 2px solid #f2f2f2;
         outline-offset: 3px;
+      }
+
+      .spinner {
+        width: 16px;
+        height: 16px;
+        display: none;
+        flex-shrink: 0;
+      }
+
+      .retry[aria-busy="true"] .spinner {
+        display: block;
+        animation: spin 750ms linear infinite;
+      }
+
+      .status {
+        margin: 16px 0 0;
+        min-height: 20px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 13px;
+        line-height: 1.4;
+        color: #f07a70;
+        opacity: 0;
+        pointer-events: none;
+        user-select: none;
+        transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      .status.is-visible {
+        opacity: 1;
+      }
+
+      .status.is-nudge {
+        animation: nudge 280ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      .status-icon {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes nudge {
+        0%,
+        100% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(-4px);
+        }
+        55% {
+          transform: translateX(3px);
+        }
+        80% {
+          transform: translateX(-1.5px);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .retry,
+        .status {
+          transition: none;
+        }
+
+        .retry[aria-busy="true"] .spinner,
+        .status.is-nudge {
+          animation: none;
+        }
       }
     </style>
   </head>
@@ -123,15 +209,148 @@
       </svg>
       <h1>No pudimos cargar Octa</h1>
       <p>Revisá tu conexión a internet o intentá de nuevo en unos momentos.</p>
-      <button type="button" class="retry" id="retry">Reintentar</button>
+      <button type="button" class="retry" id="retry">
+        <svg
+          class="spinner"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+        </svg>
+        <span id="retry-label">Reintentar</span>
+      </button>
+      <p class="status" id="status" role="status" aria-live="polite">
+        <svg
+          class="status-icon"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" x2="12" y1="8" y2="12" />
+          <line x1="12" x2="12.01" y1="16" y2="16" />
+        </svg>
+        <span id="status-text"></span>
+      </p>
     </main>
     <script>
       const configuredUrl = "__CAPACITOR_SERVER_URL__"
       const targetUrl = /^https?:\/\//.test(configuredUrl)
         ? configuredUrl
         : "https://octa.acbc.dev/"
-      document.getElementById("retry").addEventListener("click", () => {
-        window.location.replace(targetUrl)
+
+      const RETRY_TS_KEY = "octa_offline_retry_ts"
+      const RETRY_TTL_MS = 15000
+      const MIN_FEEDBACK_MS = 350
+      const PROBE_TIMEOUT_MS = 8000
+
+      const retryBtn = document.getElementById("retry")
+      const retryLabel = document.getElementById("retry-label")
+      const statusEl = document.getElementById("status")
+      const statusText = document.getElementById("status-text")
+      let retrying = false
+
+      function readRetryTimestamp() {
+        try {
+          const raw = sessionStorage.getItem(RETRY_TS_KEY)
+          sessionStorage.removeItem(RETRY_TS_KEY)
+          return raw ? Number(raw) : NaN
+        } catch {
+          return NaN
+        }
+      }
+
+      function markRetryAttempt() {
+        try {
+          sessionStorage.setItem(RETRY_TS_KEY, String(Date.now()))
+        } catch {
+          // Ignore storage errors in restricted WebViews.
+        }
+      }
+
+      function setLoading(loading) {
+        retrying = loading
+        retryBtn.disabled = loading
+        if (loading) {
+          retryBtn.setAttribute("aria-busy", "true")
+          retryLabel.textContent = "Reintentando..."
+        } else {
+          retryBtn.removeAttribute("aria-busy")
+          retryLabel.textContent = "Reintentar"
+        }
+      }
+
+      function clearStatus() {
+        statusEl.classList.remove("is-visible", "is-nudge")
+        statusText.textContent = ""
+      }
+
+      function showStatus(message) {
+        statusText.textContent = message
+        statusEl.classList.remove("is-nudge")
+        statusEl.classList.add("is-visible")
+        void statusEl.offsetWidth
+        statusEl.classList.add("is-nudge")
+      }
+
+      const lastRetryTs = readRetryTimestamp()
+      if (Number.isFinite(lastRetryTs)) {
+        const elapsed = Date.now() - lastRetryTs
+        if (elapsed >= 0 && elapsed < RETRY_TTL_MS) {
+          showStatus("Todavía no pudimos conectar.")
+        }
+      }
+
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) setLoading(false)
+      })
+
+      retryBtn.addEventListener("click", async () => {
+        if (retrying) return
+        clearStatus()
+        setLoading(true)
+
+        const startedAt = Date.now()
+        const controller = typeof AbortController === "function" ? new AbortController() : null
+        const timeoutId = controller
+          ? window.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
+          : null
+
+        try {
+          await fetch(targetUrl, {
+            method: "HEAD",
+            mode: "no-cors",
+            cache: "no-store",
+            signal: controller ? controller.signal : undefined,
+          })
+          if (timeoutId !== null) window.clearTimeout(timeoutId)
+          markRetryAttempt()
+          window.location.replace(targetUrl)
+        } catch (err) {
+          if (timeoutId !== null) window.clearTimeout(timeoutId)
+          const remaining = MIN_FEEDBACK_MS - (Date.now() - startedAt)
+          if (remaining > 0) {
+            await new Promise((resolve) => window.setTimeout(resolve, remaining))
+          }
+          setLoading(false)
+          if (err && err.name === "AbortError") {
+            showStatus("La conexión tardó demasiado.")
+          } else if (navigator.onLine === false) {
+            showStatus("Seguís sin conexión.")
+          } else {
+            showStatus("Todavía no pudimos conectar.")
+          }
+        }
       })
     </script>
   </body>

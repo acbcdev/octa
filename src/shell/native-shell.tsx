@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
-import { ReminderSync } from "@/core/notifications/reminder-sync"
-import { WidgetSync } from "@/core/widget/sync"
+import { ReminderSync } from "@/core/native/notifications/reminder-sync"
+import { WidgetSync } from "@/core/native/widget/sync"
 import { TimerEffectsContext } from "@/habits/habit-timer"
 import { nativeTimerEffects } from "@/habits/native-timer-effects"
 

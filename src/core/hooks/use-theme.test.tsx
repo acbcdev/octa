@@ -6,11 +6,11 @@ const { isNativeMock, setSystemBarStyleMock } = vi.hoisted(() => ({
   setSystemBarStyleMock: vi.fn(),
 }))
 
-vi.mock("@/core/lib/native", () => ({
+vi.mock("@/core/native/platform", () => ({
   isNative: () => isNativeMock(),
 }))
 
-vi.mock("@/core/lib/native-shell", () => ({
+vi.mock("@/core/native/shell", () => ({
   setSystemBarStyle: (...args: unknown[]) => setSystemBarStyleMock(...args),
 }))
 
