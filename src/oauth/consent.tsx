@@ -104,7 +104,7 @@ export function OAuthConsent({ redirect = defaultRedirect }: { redirect?: (url: 
   }
 
   return (
-    <div className="fade-in flex min-h-dvh flex-col items-center justify-center bg-background p-6 sm:p-10">
+    <div className="fade-in flex min-h-dvh flex-col items-center justify-center bg-background px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-10 sm:pt-[calc(2.5rem+env(safe-area-inset-top))] sm:pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
       <div className="w-full max-w-md rounded-xl bg-hero p-6 shadow-hero sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <Logo className="size-8" />

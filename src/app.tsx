@@ -241,7 +241,7 @@ function ShellContent({
       )}
       <main
         ref={scroller}
-        className={`relative min-w-0 flex-1 overflow-y-auto ${collapsedDesktop ? "md:px-11" : ""} ${focus ? "" : "max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]"}`}
+        className={`relative min-w-0 flex-1 overflow-y-auto ${collapsedDesktop ? "md:px-11" : ""} ${focus ? "[--sticky-top:calc(0.5rem+env(safe-area-inset-top))] max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]" : "[--sticky-top:calc(4rem+env(safe-area-inset-top))] max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]"}`}
       >
         {/* Mobile: MobileBar (sticky, en flujo: no pisa el h1 porque ocupa su propio alto) es el
           acceso al Sidebar. Desktop colapsado (offcanvas): el trigger de acá, fixed en la esquina

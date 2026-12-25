@@ -88,7 +88,7 @@ export function Outline({
     <>
       {/* Touch (<md): sin hover ni gutter, así que un botón sticky + popover con la misma lista.
           Mismo patrón sticky/h-0 que el rail; se pega arriba del scroller al scrollear. */}
-      <div className="sticky top-2 z-10 h-0 md:hidden">
+      <div className="sticky top-[var(--sticky-top,0.5rem)] z-10 h-0 md:hidden">
         <Popover>
           <PopoverTrigger asChild>
             <button

@@ -189,7 +189,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
         onRename={rename}
       />
 
-      <div className="shrink-0 border-t p-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="shrink-0 border-t p-3">
         <Button className="w-full max-md:h-11" onClick={create}>
           <Plus />
           Nueva nota

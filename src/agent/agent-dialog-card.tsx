@@ -29,7 +29,7 @@ export function AgentDialogCard() {
       aria-label="Agente"
       data-vaul-no-drag
       className={cn(
-        "absolute inset-x-3 bottom-3 z-20 flex origin-bottom-right animate-in flex-col overflow-hidden rounded-xl border bg-popover shadow-2xl transition-[width,height] duration-200 ease-out fade-in-0 zoom-in-95 md:inset-x-auto md:right-4 md:bottom-4",
+        "absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 flex origin-bottom-right animate-in flex-col overflow-hidden rounded-xl border bg-popover shadow-2xl transition-[width,height] duration-200 ease-out fade-in-0 zoom-in-95 md:inset-x-auto md:right-4 md:bottom-4",
         expanded
           ? "h-[calc(100%-1.5rem)] md:h-[calc(100%-2rem)] md:w-[36rem]"
           : "h-[70%] md:h-[34rem] md:max-h-[calc(100%-2rem)] md:w-[24rem]",

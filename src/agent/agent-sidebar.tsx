@@ -106,7 +106,7 @@ export function AgentSidebar() {
 // Vista grande del mismo hilo: `/chat/:id`.
 export function ChatRoute() {
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-[calc(100dvh-3.5rem-env(safe-area-inset-top)-4rem-env(safe-area-inset-bottom))] flex-col md:h-dvh">
       <LazyAgentPanel />
     </div>
   )

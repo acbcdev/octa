@@ -255,7 +255,7 @@ export function CommandPalette({
           onValueChange={setQ}
           placeholder="Buscar acción, notebook o nota…"
         />
-        <CommandList className="max-h-[420px] p-1.5">
+        <CommandList className="max-h-[min(420px,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-7rem))] p-1.5">
           <CommandEmpty>Sin resultados para “{q}”.</CommandEmpty>
           {[...groups].map(([group, items]) => (
             <CommandGroup key={group} heading={group}>

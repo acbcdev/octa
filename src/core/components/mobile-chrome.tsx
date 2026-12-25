@@ -79,7 +79,7 @@ export function MobileBar({
     <header
       ref={bar}
       className={cn(
-        "sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1 border-b bg-background/85 px-2 pt-[env(safe-area-inset-top)] backdrop-blur transition-[border-color] duration-150 md:hidden",
+        "sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1 border-b bg-background/85 pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur transition-[border-color] duration-150 md:hidden",
         stuck ? "border-border" : "border-transparent",
       )}
     >
@@ -157,7 +157,7 @@ export function MobileDock({
   return (
     <nav
       aria-label="Navegación"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur in-data-[editing]:hidden md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/85 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur in-data-[editing]:hidden md:hidden"
     >
       {/* El menú vive en el dock y no arriba-izq: es la esquina más lejos del pulgar. */}
       <SidebarTrigger className={cn(DOCK_ITEM, "flex-none px-4")} aria-label="Abrir menú">

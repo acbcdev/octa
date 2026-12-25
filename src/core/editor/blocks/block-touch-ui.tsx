@@ -55,7 +55,12 @@ export function BlockBar({ editor }: { editor: Editor }) {
     <div
       onPointerDown={(e) => e.preventDefault()}
       style={{ bottom: inset }}
-      className="fixed inset-x-0 z-40 flex h-12 items-center gap-0.5 overflow-x-auto border-t bg-popover px-1"
+      className={cn(
+        "fixed inset-x-0 z-40 flex items-center gap-0.5 overflow-x-auto border-t bg-popover px-1",
+        inset > 0
+          ? "h-12"
+          : "h-[calc(3rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]",
+      )}
     >
       {convert ? (
         <>
@@ -155,7 +160,7 @@ export function BlockSheet({
             </button>
           ))}
         </div>
-        <div className="border-t px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="border-t px-2 py-2">
           <button className={ROW} onClick={run((t) => insertWithSlash(editor, t))}>
             <PlusIcon /> Insertar debajo
           </button>

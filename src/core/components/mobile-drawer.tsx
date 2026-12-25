@@ -79,7 +79,7 @@ export function MobileDrawer({
           aria-describedby={undefined}
           // Sin autofocus: con touch el primer foco pintaba un anillo sobre el primer grupo.
           onOpenAutoFocus={(e) => e.preventDefault()}
-          className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col border-r bg-sidebar pt-[env(safe-area-inset-top)] text-sidebar-foreground outline-none animation-duration-200 [animation-timing-function:var(--ease-drawer)] data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none"
+          className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col border-r bg-sidebar pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] text-sidebar-foreground outline-none animation-duration-200 [animation-timing-function:var(--ease-drawer)] data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none"
         >
           <DialogPrimitive.Title className="sr-only">Menú</DialogPrimitive.Title>
           <div className="flex h-14 shrink-0 items-center px-4">
@@ -119,7 +119,7 @@ export function MobileDrawer({
           </div>
 
           {/* Cuenta + Ajustes destacado. Tema y Salir en el menú de cuenta: no se tocan sin querer. */}
-          <div className="flex shrink-0 items-center gap-1 border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <div className="flex shrink-0 items-center gap-1 border-t px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
             <DropdownMenu>
               <DropdownMenuTrigger className="flex h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 text-left active:bg-muted">
                 <span className="grid size-8 shrink-0 place-items-center rounded-pill bg-muted text-xs font-medium uppercase">
