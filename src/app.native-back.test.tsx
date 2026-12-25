@@ -19,11 +19,11 @@ const { isNativeMock, onNativeBackMock, minimizeNativeAppMock, setSystemBarStyle
 
 let triggerBack: (() => void) | null = null
 
-vi.mock("@/core/lib/native", () => ({
+vi.mock("@/core/native/platform", () => ({
   isNative: () => isNativeMock(),
 }))
 
-vi.mock("@/core/lib/native-shell", () => ({
+vi.mock("@/core/native/shell", () => ({
   onNativeBack: (handler: () => void) => {
     triggerBack = handler
     return onNativeBackMock(handler)
@@ -32,12 +32,12 @@ vi.mock("@/core/lib/native-shell", () => ({
   setSystemBarStyle: () => setSystemBarStyleMock(),
 }))
 
-vi.mock("@/core/widget/bridge", () => ({
+vi.mock("@/core/native/widget/bridge", () => ({
   consumePendingWidgetRoute: vi.fn().mockResolvedValue(null),
   setWidgetSummary: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock("@/core/notifications/reminder-scheduler", () => ({
+vi.mock("@/core/native/notifications/reminder-scheduler", () => ({
   syncDailyReminders: vi.fn().mockResolvedValue(undefined),
 }))
 

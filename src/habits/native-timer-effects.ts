@@ -1,6 +1,6 @@
 import { toast } from "sonner"
-import { isNative } from "@/core/lib/native"
-import { checkExactAlarmWith } from "@/core/notifications/exact-alarm"
+import { isNative } from "@/core/native/platform"
+import { checkExactAlarmWith } from "@/core/native/notifications/exact-alarm"
 import type { LocalNotificationsPlugin } from "@capacitor/local-notifications"
 import type { TimerEffects } from "@/habits/habit-timer"
 

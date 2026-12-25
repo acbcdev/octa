@@ -1,4 +1,4 @@
-import { GROUPS } from "@/core/components/shortcut-groups"
+import { GROUPS } from "@/shell/shortcut-groups"
 import { Dialog, DialogContent, DialogTitle } from "@/core/ui/dialog"
 import { Kbd } from "@/core/ui/kbd"
 

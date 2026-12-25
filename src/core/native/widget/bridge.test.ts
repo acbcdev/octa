@@ -4,7 +4,7 @@ import type { WidgetSummary } from "./summary"
 const isNativeMock = vi.fn(() => false)
 const registerPluginMock = vi.fn()
 
-vi.mock("@/core/lib/native", () => ({
+vi.mock("@/core/native/platform", () => ({
   isNative: () => isNativeMock(),
 }))
 

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
-import { NotebookCardsSkeleton } from "@/core/components/skeletons"
+import { NotebookCardsSkeleton } from "@/shell/skeletons"
 import { useIsMobile } from "@/core/hooks/use-mobile"
 import { forceLoading } from "@/core/lib/sample"
 import { NotebookCard } from "@/notebooks/notebook-card"

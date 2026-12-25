@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { currentSection, switchLine } from "@/core/components/mobile-section"
+import { currentSection, switchLine } from "@/shell/mobile-section"
 
 const heads = [
   { section: "habitos" as const, top: 500 },

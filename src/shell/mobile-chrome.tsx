@@ -5,7 +5,7 @@ import { cn } from "@/core/lib/utils"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { dailyCompliance } from "@/core/store/derive"
 import { SidebarTrigger } from "@/core/ui/sidebar"
-import { currentSection, switchLine, type Section } from "@/core/components/mobile-section"
+import { currentSection, switchLine, type Section } from "@/shell/mobile-section"
 import { DailyBars } from "@/review/review-stats"
 
 // Chrome de mobile (md:hidden): barra pegada arriba + tab bar pegada abajo, en la zona del pulgar. En desktop no existe.

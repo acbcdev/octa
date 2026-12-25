@@ -10,7 +10,10 @@ vi.mock("@capacitor/local-notifications", () => ({
   },
 }))
 
-import { checkExactAlarmPermission, openExactAlarmSettings } from "@/core/notifications/exact-alarm"
+import {
+  checkExactAlarmPermission,
+  openExactAlarmSettings,
+} from "@/core/native/notifications/exact-alarm"
 
 function setNative(native: boolean) {
   ;(window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor = native

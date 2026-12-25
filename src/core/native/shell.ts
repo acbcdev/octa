@@ -1,4 +1,4 @@
-import { isNative } from "@/core/lib/native"
+import { isNative } from "@/core/native/platform"
 
 // Frontera única del shell nativo: carga plugins de Capacitor solo por importación diferida
 // detrás de `isNative()` y degrada silenciosamente a no-op en web o APKs viejos (ADR 0029).

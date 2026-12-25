@@ -37,7 +37,7 @@ vi.mock("@/core/store", () => ({
 }))
 
 import { App } from "@/app"
-import { OAuthConsent } from "@/oauth/consent"
+import { OAuthConsent } from "@/auth/oauth-consent"
 
 const SAMPLE_REQUEST: OAuthAuthorizationRequest = {
   authorizationId: "abc",

@@ -1,4 +1,4 @@
-import { allReminderIds } from "@/core/notifications/reminder-plan"
+import { allReminderIds } from "@/core/native/notifications/reminder-plan"
 import {
   createNativeTimerEffects,
   TIMER_ALARM_CHANNEL_ID,

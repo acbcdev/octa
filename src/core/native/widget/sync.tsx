@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { isNative } from "@/core/lib/native"
+import { isNative } from "@/core/native/platform"
 import { SNAPSHOT_KEY } from "@/core/lib/snapshot"
 import type { Snapshot } from "@/core/store/types"
 import { collectWidgetIconKeys, resolveWidgetIcons } from "./icons"

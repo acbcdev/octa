@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import { ArrowLeft, CircleAlert, HardDrive, LoaderCircle, RotateCw } from "lucide-react"
-import { Logo } from "@/core/components/sidebar"
+import { Logo } from "@/shell/sidebar"
 import { Button } from "@/core/ui/button"
 import { Input } from "@/core/ui/input"
 import { store } from "@/core/store"

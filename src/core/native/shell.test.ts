@@ -7,7 +7,7 @@ const addListenerMock = vi.fn()
 const minimizeAppMock = vi.fn()
 const appFactoryMock = vi.fn()
 
-vi.mock("@/core/lib/native", () => ({
+vi.mock("@/core/native/platform", () => ({
   isNative: () => isNativeMock(),
 }))
 
@@ -28,7 +28,7 @@ describe("setSystemBarStyle", () => {
 
   it("en web es no-op y no carga ni invoca plugins nativos", async () => {
     isNativeMock.mockReturnValue(false)
-    const { setSystemBarStyle } = await import("@/core/lib/native-shell")
+    const { setSystemBarStyle } = await import("@/core/native/shell")
 
     await expect(setSystemBarStyle(true)).resolves.toBeUndefined()
     expect(coreFactoryMock).not.toHaveBeenCalled()
@@ -38,7 +38,7 @@ describe("setSystemBarStyle", () => {
   it("en nativo aplica estilo DARK para tema oscuro sin filtrar barra", async () => {
     isNativeMock.mockReturnValue(true)
     setStyleMock.mockResolvedValue(undefined)
-    const { setSystemBarStyle } = await import("@/core/lib/native-shell")
+    const { setSystemBarStyle } = await import("@/core/native/shell")
 
     await setSystemBarStyle(true)
 
@@ -50,7 +50,7 @@ describe("setSystemBarStyle", () => {
   it("en nativo aplica estilo LIGHT para tema claro sin filtrar barra", async () => {
     isNativeMock.mockReturnValue(true)
     setStyleMock.mockResolvedValue(undefined)
-    const { setSystemBarStyle } = await import("@/core/lib/native-shell")
+    const { setSystemBarStyle } = await import("@/core/native/shell")
 
     await setSystemBarStyle(false)
 
@@ -62,7 +62,7 @@ describe("setSystemBarStyle", () => {
   it("en nativo tolera excepciones del plugin sin lanzar error", async () => {
     isNativeMock.mockReturnValue(true)
     setStyleMock.mockRejectedValue(new Error("unimplemented"))
-    const { setSystemBarStyle } = await import("@/core/lib/native-shell")
+    const { setSystemBarStyle } = await import("@/core/native/shell")
 
     await expect(setSystemBarStyle(true)).resolves.toBeUndefined()
   })
@@ -70,7 +70,7 @@ describe("setSystemBarStyle", () => {
   it("en nativo tolera plugin o método ausente en APKs anteriores", async () => {
     isNativeMock.mockReturnValue(true)
     coreFactoryMock.mockReturnValue({ SystemBars: {} })
-    const { setSystemBarStyle } = await import("@/core/lib/native-shell")
+    const { setSystemBarStyle } = await import("@/core/native/shell")
 
     await expect(setSystemBarStyle(false)).resolves.toBeUndefined()
   })
@@ -93,7 +93,7 @@ describe("onNativeBack y minimizeNativeApp", () => {
 
   it("en web onNativeBack y minimizeNativeApp son no-op sin cargar @capacitor/app", async () => {
     isNativeMock.mockReturnValue(false)
-    const { onNativeBack, minimizeNativeApp } = await import("@/core/lib/native-shell")
+    const { onNativeBack, minimizeNativeApp } = await import("@/core/native/shell")
 
     const unsub = onNativeBack(vi.fn())
     await expect(minimizeNativeApp()).resolves.toBeUndefined()
@@ -112,7 +112,7 @@ describe("onNativeBack y minimizeNativeApp", () => {
       captured = cb
       return Promise.resolve({ remove })
     })
-    const { onNativeBack } = await import("@/core/lib/native-shell")
+    const { onNativeBack } = await import("@/core/native/shell")
 
     const handler = vi.fn()
     const unsub = onNativeBack(handler)
@@ -137,7 +137,7 @@ describe("onNativeBack y minimizeNativeApp", () => {
           resolveListener = resolve
         }),
     )
-    const { onNativeBack } = await import("@/core/lib/native-shell")
+    const { onNativeBack } = await import("@/core/native/shell")
 
     const handler = vi.fn()
     const unsub = onNativeBack(handler)
@@ -158,7 +158,7 @@ describe("onNativeBack y minimizeNativeApp", () => {
       captured = cb
       return Promise.resolve({ remove })
     })
-    const { onNativeBack } = await import("@/core/lib/native-shell")
+    const { onNativeBack } = await import("@/core/native/shell")
 
     const handler = vi.fn()
     const unsub = onNativeBack(handler)
@@ -172,7 +172,7 @@ describe("onNativeBack y minimizeNativeApp", () => {
   it("en nativo onNativeBack tolera método ausente o errores sin lanzar", async () => {
     isNativeMock.mockReturnValue(true)
     appFactoryMock.mockReturnValue({ App: {} })
-    const { onNativeBack } = await import("@/core/lib/native-shell")
+    const { onNativeBack } = await import("@/core/native/shell")
 
     const unsub = onNativeBack(vi.fn())
     await Promise.resolve()
@@ -182,7 +182,7 @@ describe("onNativeBack y minimizeNativeApp", () => {
     appFactoryMock.mockReturnValue({
       App: { addListener: vi.fn().mockRejectedValue(new Error("unimplemented")) },
     })
-    const mod2 = await import("@/core/lib/native-shell")
+    const mod2 = await import("@/core/native/shell")
     const unsub2 = mod2.onNativeBack(vi.fn())
     await Promise.resolve()
     expect(() => unsub2()).not.toThrow()
@@ -191,7 +191,7 @@ describe("onNativeBack y minimizeNativeApp", () => {
   it("en nativo minimizeNativeApp llama a App.minimizeApp y tolera método ausente o error", async () => {
     isNativeMock.mockReturnValue(true)
     minimizeAppMock.mockResolvedValue(undefined)
-    const { minimizeNativeApp } = await import("@/core/lib/native-shell")
+    const { minimizeNativeApp } = await import("@/core/native/shell")
 
     await minimizeNativeApp()
     expect(minimizeAppMock).toHaveBeenCalledTimes(1)
@@ -201,7 +201,7 @@ describe("onNativeBack y minimizeNativeApp", () => {
 
     vi.resetModules()
     appFactoryMock.mockReturnValue({ App: {} })
-    const mod2 = await import("@/core/lib/native-shell")
+    const mod2 = await import("@/core/native/shell")
     await expect(mod2.minimizeNativeApp()).resolves.toBeUndefined()
   })
 })

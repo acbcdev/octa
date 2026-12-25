@@ -6,7 +6,7 @@ import { Button } from "@/core/ui/button"
 import { useKey } from "@/core/hooks/use-key"
 import { store } from "@/core/store"
 import type { OAuthGrant } from "@/core/store/types"
-import { formatOrigin, ScopePills } from "@/oauth/shared"
+import { formatOrigin, ScopePills } from "@/auth/oauth-shared"
 import { Block, Group, Page } from "@/settings/ui"
 
 export const OAUTH_GRANTS_KEY = ["oauth-grants"]

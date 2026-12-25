@@ -5,7 +5,7 @@ import { ChevronDown, ListTree, Bot, PanelRight, PanelRightClose, Plus } from "l
 import { ConfirmDelete } from "@/core/components/confirm-delete"
 import { NoteIndex } from "@/notebooks/note-index"
 import { NotebookHeader } from "@/notebooks/notebook-header"
-import { NotebookSkeleton } from "@/core/components/skeletons"
+import { NotebookSkeleton } from "@/shell/skeletons"
 import { Button } from "@/core/ui/button"
 import {
   DRAWER_TALL,

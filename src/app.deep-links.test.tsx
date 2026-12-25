@@ -11,16 +11,16 @@ const { isNativeMock, consumePendingWidgetRouteMock, setWidgetSummaryMock } = vi
   setWidgetSummaryMock: vi.fn<() => Promise<void>>(),
 }))
 
-vi.mock("@/core/lib/native", () => ({
+vi.mock("@/core/native/platform", () => ({
   isNative: () => isNativeMock(),
 }))
 
-vi.mock("@/core/widget/bridge", () => ({
+vi.mock("@/core/native/widget/bridge", () => ({
   consumePendingWidgetRoute: () => consumePendingWidgetRouteMock(),
   setWidgetSummary: () => setWidgetSummaryMock(),
 }))
 
-vi.mock("@/core/notifications/reminder-scheduler", () => ({
+vi.mock("@/core/native/notifications/reminder-scheduler", () => ({
   syncDailyReminders: vi.fn().mockResolvedValue(undefined),
 }))
 

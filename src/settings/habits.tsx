@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react"
-import { isNative } from "@/core/lib/native"
+import { isNative } from "@/core/native/platform"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { dailyCompliance, readGoal } from "@/core/store/derive"
 import { Skeleton } from "@/core/ui/skeleton"

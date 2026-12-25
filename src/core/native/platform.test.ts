@@ -1,4 +1,4 @@
-import { isNative } from "@/core/lib/native"
+import { isNative } from "@/core/native/platform"
 
 afterEach(() => vi.unstubAllGlobals())
 

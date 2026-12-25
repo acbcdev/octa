@@ -9,7 +9,7 @@ vi.mock("@/core/store", () => ({
   store: { auth: { signIn, verifyOtp } },
 }))
 
-import { Login } from "@/login/login"
+import { Login } from "@/auth/login"
 
 beforeEach(() => {
   vi.clearAllMocks()

@@ -11,7 +11,7 @@ const consumePendingWidgetRouteMock = vi.fn().mockResolvedValue(null)
 const collectWidgetIconKeysMock = vi.fn<() => string[]>(() => [])
 const resolveWidgetIconsMock = vi.fn().mockResolvedValue({ "lucide:Book": "book-png" })
 
-vi.mock("@/core/lib/native", () => ({
+vi.mock("@/core/native/platform", () => ({
   isNative: () => isNativeMock(),
 }))
 
