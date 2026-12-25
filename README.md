@@ -34,7 +34,7 @@ cp .env.example .env
 pnpm typecheck      # tsc -b
 pnpm test           # unit tests (vitest)
 pnpm lint           # oxlint --deny-warnings
-pnpm format:check   # formatting check (oxfmt src)
+pnpm format:check   # formatting check (oxfmt src scripts e2e)
 pnpm build          # typecheck + production build
 pnpm check:mcp      # remote MCP typecheck + tests (Deno 2)
 ```
