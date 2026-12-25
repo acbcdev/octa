@@ -20,7 +20,6 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
@@ -43,7 +42,6 @@ import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import app.octa.mobile.MainActivity
 import app.octa.mobile.R
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -74,13 +72,13 @@ class StatsWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val summaryJson = WidgetStore.summaryJson(context)
+
+        provideContent {
             val raw by summaryJson.collectAsState()
             val summary = remember(raw) { WidgetStore.parseStats(raw) }
             val isStale = summary != null && WidgetStore.isStale(summary.day)
-
-        provideContent {
             val size = LocalSize.current
-            val openApp = actionStartActivity<MainActivity>()
+            val openApp = openRoute(context, "/habits")
             val isTiny = size.width < 130.dp && size.height < 130.dp
             val noHabits = summary != null &&
                 summary.todayTotal == 0 &&

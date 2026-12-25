@@ -29,7 +29,7 @@ import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost } from "@/habits/habit-timer"
-import { HabitOverlayContext, HabitZoomHost } from "@/habits/habit-zoom"
+import { HabitOverlayContext, HabitZoomHost, useHabitOverlay } from "@/habits/habit-zoom"
 import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
 import { returnTo } from "@/login/return-to"
@@ -112,6 +112,8 @@ export function App() {
     setPendingRoute(null)
     closeAllOverlays()
     navigate(pendingRoute)
+    // Con Hoy ya abierto y scrolleado, navegar a "/" no mueve nada: el widget de Repaso va al tope.
+    if (pendingRoute === "/") document.querySelector("main")?.scrollTo?.({ top: 0 })
   }, [loading, user, pendingRoute, onLogin, pathname, search, navigate])
 
   if (loading) return null
@@ -417,11 +419,19 @@ function ShellRoutes({
           es /notebook/:id/:noteId de arriba. */}
             <Route path="/note/:id" element={<Note focus={focus} onToggleFocus={onExitFocus} />} />
             <Route path="/chat/:id" element={<ChatRoute />} />
+            <Route path="/habits" element={<HabitsLink />} />
           </Routes>
         </Suspense>
       </ErrorBoundary>
     </>
   )
+}
+
+// Destino de los widgets de Hábitos y Stats: el dialog sobre Hoy, no una pantalla (ui-principles).
+function HabitsLink() {
+  const { openHabits } = useHabitOverlay()
+  useEffect(() => openHabits("list"), [openHabits])
+  return <Navigate to="/" replace />
 }
 
 function NotebookHotkey({ n, id }: { n: number; id: string }) {
