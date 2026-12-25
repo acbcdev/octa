@@ -16,6 +16,8 @@ Single-context — one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/ag
 
 pnpm only (never npx); format with oxfmt (`pnpm format`).
 
+**GitHub Flow.** Create a branch from an up-to-date `main` before the first commit. `main` changes only through a PR with `check`, `mcp` and `android` green; the GitHub ruleset `protect-main` rejects direct pushes.
+
 UI work: read `docs/design-system.md` and `docs/ui-principles.md` first.
 
 **UI copy: the control explains itself.** Start each screen with only a title, placeholders and button labels. Before showing any UI (prototypes included), delete every other string one by one; restore it only if without it the user makes a mistake or loses something (rule 6 of `docs/ui-principles.md`). State each fact once: a spinner, check or placeholder already counts as saying it.
