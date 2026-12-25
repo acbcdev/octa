@@ -8,6 +8,7 @@ import type { Snapshot } from "@/core/store/types"
 const isNativeMock = vi.fn(() => false)
 const setWidgetSummaryMock = vi.fn().mockResolvedValue(undefined)
 const consumePendingWidgetRouteMock = vi.fn().mockResolvedValue(null)
+const collectWidgetIconKeysMock = vi.fn<() => string[]>(() => [])
 const resolveWidgetIconsMock = vi.fn().mockResolvedValue({ "lucide:Book": "book-png" })
 
 vi.mock("@/core/lib/native", () => ({
@@ -20,6 +21,7 @@ vi.mock("./bridge", () => ({
 }))
 
 vi.mock("./icons", () => ({
+  collectWidgetIconKeys: () => collectWidgetIconKeysMock(),
   resolveWidgetIcons: (...args: unknown[]) => resolveWidgetIconsMock(...args),
 }))
 
@@ -97,6 +99,21 @@ describe("WidgetSync", () => {
         { "lucide:Book": "book-png" },
       )
     })
+  })
+
+  it("con íconos sin rasterizar manda los números ya, sin esperarlos", async () => {
+    isNativeMock.mockReturnValue(true)
+    collectWidgetIconKeysMock.mockReturnValueOnce(["https://slow.example/icon.png"])
+    resolveWidgetIconsMock.mockImplementationOnce(() => new Promise(() => {}))
+    const qc = new QueryClient()
+    qc.setQueryData(SNAPSHOT_KEY, emptySnapshot(1))
+
+    await renderSync(qc)
+
+    expect(setWidgetSummaryMock).toHaveBeenCalledTimes(1)
+    expect(setWidgetSummaryMock).toHaveBeenCalledWith(
+      expect.objectContaining({ habits: { met: 1, total: 1, items: [] } }),
+    )
   })
 
   it("si un snapshot nuevo reemplaza a uno anterior en vuelo, descarta el envío viejo", async () => {

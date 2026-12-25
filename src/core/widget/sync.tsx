@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { isNative } from "@/core/lib/native"
 import { SNAPSHOT_KEY } from "@/core/lib/snapshot"
 import type { Snapshot } from "@/core/store/types"
-import { resolveWidgetIcons } from "./icons"
+import { collectWidgetIconKeys, resolveWidgetIcons } from "./icons"
 import { buildWidgetSummary } from "./summary"
 import { setWidgetSummary } from "./bridge"
 
@@ -19,6 +19,11 @@ export function WidgetSync() {
       if (!snap || !isNative()) return
       const seq = ++pushSeq
       const summary = buildWidgetSummary(snap, new Date())
+      // Rasterizar puede tardar segundos (imágenes remotas): los números salen ya y
+      // los íconos después. Sin `icons`, el widget conserva los que tenía.
+      if (collectWidgetIconKeys(summary).some((key) => !iconCache.has(key))) {
+        void setWidgetSummary(summary)
+      }
       void resolveWidgetIcons(summary, { cache: iconCache, failedAt }).then((icons) => {
         if (seq !== pushSeq) return
         void setWidgetSummary(summary, icons)
