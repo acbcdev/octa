@@ -66,9 +66,7 @@ jobs:
       - name: Sync Capacitor Android
         env:
           CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL || 'https://octa.acbc.dev/' }}
-        run: |
-          node scripts/prepare-android-offline.mjs
-          pnpm exec cap sync android
+        run: pnpm android:sync
 
       - name: Decode Android release keystore
         env:

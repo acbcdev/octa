@@ -18,10 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check && pnpm lint && scripts/check-standards.sh && pnpm typecheck && pnpm test
+      - run: pnpm format:check && pnpm lint && pnpm check:standards && pnpm typecheck && pnpm test
       - run: pnpm supabase:config:validate
       # Dummy env so Sentry and supabase-js aren't tree-shaken: budget must measure the prod build.
-      - run: pnpm build && scripts/bundle-budget.sh
+      - run: pnpm build && pnpm bundle:budget
         env:
           VITE_SENTRY_DSN: "https://x@o0.ingest.us.sentry.io/0"
           VITE_SUPABASE_URL: "https://x.supabase.co"
@@ -82,12 +82,9 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: |
           pnpm install --frozen-lockfile
-          mkdir -p dist
-          [ -f dist/index.html ] || printf '<!doctype html><html><body></body></html>\n' > dist/index.html
-          pnpm exec cap sync android
+          pnpm android:sync
       - name: Compile Kotlin and run Android unit tests
         if: steps.changes.outputs.run == 'true'
-        working-directory: android
         run: |
-          chmod +x gradlew
-          ./gradlew compileDebugKotlin testDebugUnitTest --no-daemon
+          chmod +x android/gradlew
+          pnpm android:check
