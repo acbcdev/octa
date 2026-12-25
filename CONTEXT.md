@@ -35,7 +35,7 @@ usuario real. Ver `.scratch/web-metrics/spec.md`.
 Nivel medio (ver `docs/adr/0005-frontend-stack.md`):
 
 - **Routing:** React Router · **Data/estado servidor:** TanStack Query · **Styling:** Tailwind +
-  Radix vía **shadcn/ui** · **Manifest:** `vite-plugin-pwa` · **Testing:** Vitest · **pm:** pnpm.
+  Radix vía **shadcn/ui** · **Manifest:** `public/manifest.webmanifest` · **Testing:** Vitest · **pm:** pnpm.
 - **Acceso a datos:** el seam **`Store`** (`src/core/store/`) — seis métodos: `snapshot`, `note`,
   `save`, `softDelete`, `uploadCourseIcon`. Dos adapters detrás:
   `supabaseStore` (default, `supabase-js` + tipos generados) y `localStore` (todo en el

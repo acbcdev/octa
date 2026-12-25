@@ -8,9 +8,9 @@ instalación las da el APK (ADR 0029).
 
 Se retira en dos pasos:
 
-1. `selfDestroying: true` en `VitePWA`: publica un `sw.js` que se desregistra y borra sus caches.
+1. `selfDestroying: true` en `VitePWA`: publica un `sw.js` que se desregistra y borra sus caches (2026-12-23).
 2. Cuando los dispositivos en uso hayan abierto la app con el paso 1: quitar `vite-plugin-pwa` y dejar
-   el manifest como archivo estático en `public/`.
+   el manifest como archivo estático en `public/` (**completado** 2026-12-25).
 
 Borrar el plugin directamente dejaría a los navegadores con el service worker viejo clavados en la
 versión precacheada.
