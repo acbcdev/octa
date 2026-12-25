@@ -1,13 +1,15 @@
-import { useState } from "react"
-import { Check, CircleAlert, HardDrive, LoaderCircle } from "lucide-react"
+import { useRef, useState } from "react"
+import { ArrowLeft, CircleAlert, HardDrive, LoaderCircle, RotateCw } from "lucide-react"
+import { Logo } from "@/core/components/sidebar"
 import { Button } from "@/core/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/core/ui/field"
 import { Input } from "@/core/ui/input"
 import { store } from "@/core/store"
 import { setStorageMode } from "@/core/store/mode"
 
+type ErrorCopy = { title: string; hint: string }
+
 // Supabase devuelve mensajes crudos en inglés. Los conocidos se traducen a qué pasó + qué hacer.
-const EMAIL_ERRORS: Record<string, { title: string; hint: string }> = {
+const EMAIL_ERRORS: Record<string, ErrorCopy> = {
   "email rate limit exceeded": {
     title: "Pediste varios códigos seguidos",
     hint: "Revisá el último que te llegó (mirá spam) o esperá unos minutos.",
@@ -36,217 +38,191 @@ function resolveCodeError(message: string) {
   return CODE_FALLBACK
 }
 
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : "")
+
+// "48172056" → "4817 2056". Solo presentación: el estado guarda los dígitos pelados.
+const groupCode = (code: string) => code.replace(/^(\d{4})(?=\d)/, "$1 ")
+
 export function Login() {
   const [step, setStep] = useState<"email" | "code">("email")
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const errorCopy =
-    error === null
-      ? null
-      : step === "email"
-        ? (EMAIL_ERRORS[error] ?? EMAIL_FALLBACK)
-        : resolveCodeError(error)
+  const [resent, setResent] = useState(false)
+  const [error, setError] = useState<ErrorCopy | null>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
+  const onCode = step === "code"
 
   async function requestCode() {
     setError(null)
+    setResent(false)
     setLoading(true)
     try {
       await store.auth.signIn(email)
       setCode("")
+      setResent(onCode)
       setStep("code")
+      codeRef.current?.focus()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "")
+      setError(EMAIL_ERRORS[messageOf(err)] ?? EMAIL_FALLBACK)
     } finally {
       setLoading(false)
     }
   }
 
-  async function sendEmail(e: React.FormEvent) {
-    e.preventDefault()
-    await requestCode()
-  }
-
-  async function verifyCode(e: React.FormEvent) {
-    e.preventDefault()
+  async function verifyCode() {
     setError(null)
     setLoading(true)
     try {
       await store.auth.verifyOtp(email, code)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "")
+      setError(resolveCodeError(messageOf(err)))
     } finally {
       setLoading(false)
     }
+  }
+
+  function changeCode(e: React.ChangeEvent<HTMLInputElement>) {
+    const el = e.currentTarget
+    const before = el.value.slice(0, el.selectionStart ?? undefined).replace(/\D/g, "").length
+    setCode(el.value.replace(/\D/g, "").slice(0, OTP_LENGTH))
+    // Reagrupar reescribe el valor y mandaría el cursor al final al corregir un dígito del medio.
+    const caret = before > 4 ? before + 1 : before
+    requestAnimationFrame(() => el.setSelectionRange(caret, caret))
   }
 
   function changeEmail() {
     setStep("email")
     setCode("")
     setError(null)
+    setResent(false)
   }
+
+  const submitLabel = onCode ? "Entrar" : "Siguiente"
+  const field = {
+    // readOnly y no disabled: conserva el foco (y el teclado abierto en mobile) mientras carga.
+    readOnly: loading,
+    enterKeyHint: "go",
+    "aria-invalid": !!error,
+    "aria-describedby": "login-status",
+  } as const
 
   return (
     // dvh, no screen: en iOS 100vh incluye la zona bajo la barra del navegador.
-    // Mobile: marca arriba, acciones ancladas abajo (zona del pulgar). Desde lg, 50/50 a sangre.
-    <div className="fade-in group flex min-h-dvh flex-col lg:grid lg:grid-cols-2">
-      <section className="flex flex-1 flex-col justify-between gap-8 p-6 sm:p-12 lg:bg-hero lg:p-16">
-        <img src="/favicon.svg" alt="" className="size-12 sm:size-24" />
-        <h1 className="text-4xl font-semibold tracking-tighter sm:text-8xl">Octa</h1>
-      </section>
+    <main className="fade-in flex min-h-dvh flex-col items-center justify-center gap-4 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      {/* Anatomía de la card de Repaso (ADR 0023). Los dos pasos miden lo mismo: solo cambian el
+          título, el campo y el texto del pie, que tiene su lugar reservado. */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void (onCode ? verifyCode() : requestCode())
+        }}
+        className="w-full max-w-2xl rounded-2xl bg-hero p-5 shadow-hero sm:px-10 sm:py-8"
+      >
+        <Logo className="mb-6 size-8 sm:mb-10" />
+        <h1 key={`title-${step}`} className="note-in mb-6 text-display max-md:text-2xl">
+          {onCode ? "Revisá tu correo" : "Entrá a Octa"}
+        </h1>
 
-      <section className="flex flex-col gap-3 border-t border-border p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-12 lg:justify-center lg:gap-10 lg:border-t-0 lg:p-20">
-        <h2 className="text-xl font-semibold tracking-tighter sm:text-5xl">Entrá.</h2>
+        {onCode ? (
+          <Input
+            key="code"
+            {...field}
+            ref={codeRef}
+            autoFocus
+            aria-label="Código de 8 dígitos"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="0000 0000"
+            value={groupCode(code)}
+            onChange={changeCode}
+            className="h-13 px-4 font-mono text-lg tracking-widest [word-spacing:0.35em] max-md:text-lg"
+          />
+        ) : (
+          <Input
+            key="email"
+            {...field}
+            // Solo al volver del código: en la primera carga no abre el teclado del celular.
+            autoFocus={email !== ""}
+            aria-label="Email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="tu@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-13 px-4 text-md"
+          />
+        )}
 
-        <div className="max-w-lg">
-          {step === "code" ? (
-            <div className="fade-in flex flex-col gap-3">
-              <p className="flex items-start gap-2 text-lg font-medium text-signal">
-                <Check className="mt-1 size-5 shrink-0" />
-                <span>
-                  Código enviado a <span className="break-all text-foreground">{email}</span>
-                </span>
-              </p>
-              <form onSubmit={verifyCode}>
-                <FieldGroup className="gap-3">
-                  <Field>
-                    <FieldLabel htmlFor="code" className="eyebrow">
-                      Código
-                    </FieldLabel>
-                    <Input
-                      id="code"
-                      type="text"
-                      required
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={OTP_LENGTH}
-                      enterKeyHint="go"
-                      aria-invalid={!!error}
-                      placeholder="12345678"
-                      value={code}
-                      onChange={(e) =>
-                        setCode(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH))
-                      }
-                      // text-lg (20px): iOS Safari hace auto-zoom sobre cualquier input < 16px.
-                      className="h-14 rounded-pill px-6 font-mono text-lg tracking-widest"
-                    />
-                  </Field>
-                  {errorCopy && (
-                    <div
-                      role="alert"
-                      className="fade-in flex gap-3 rounded-xl bg-destructive/10 px-5 py-4"
-                    >
-                      <CircleAlert className="mt-0.5 size-5 text-destructive" />
-                      <div className="text-base">
-                        <p className="font-medium">{errorCopy.title}</p>
-                        <p className="mt-0.5 text-muted-foreground">{errorCopy.hint}</p>
-                      </div>
-                    </div>
-                  )}
-                  <Button
-                    type="submit"
-                    size="lg"
-                    disabled={loading || code.length !== OTP_LENGTH}
-                    className="h-14 px-8 text-base max-md:w-full"
-                  >
-                    {loading ? (
-                      <>
-                        <LoaderCircle className="animate-spin" />
-                        Verificando…
-                      </>
-                    ) : (
-                      "Entrar"
-                    )}
-                  </Button>
-                </FieldGroup>
-              </form>
-              <div className="flex flex-wrap gap-x-6 gap-y-1">
-                <Button
-                  type="button"
-                  variant="link"
-                  disabled={loading}
-                  className="min-h-11 px-0 text-muted-foreground"
-                  onClick={() => void requestCode()}
-                >
-                  Pedir otro código
-                </Button>
-                <Button
-                  type="button"
-                  variant="link"
-                  className="min-h-11 px-0 text-muted-foreground"
-                  onClick={changeEmail}
-                >
-                  Usar otro email
-                </Button>
+        <div className="mt-3 flex flex-col gap-3 sm:mt-6 sm:flex-row sm:items-center sm:gap-6 sm:border-t sm:border-foreground/8 sm:pt-5">
+          <div id="login-status" className="min-h-10 min-w-0 flex-1 text-sm sm:content-center">
+            {error ? (
+              <div role="alert" className="fade-in flex gap-2">
+                <CircleAlert className="mt-0.5 shrink-0 text-destructive" />
+                <p className="text-muted-foreground">
+                  <span className="font-medium text-destructive">{error.title}.</span> {error.hint}
+                </p>
               </div>
-            </div>
-          ) : (
-            <form onSubmit={sendEmail}>
-              <FieldGroup className="gap-3">
-                <Field>
-                  <FieldLabel htmlFor="email" className="eyebrow">
-                    Email
-                  </FieldLabel>
-                  <Input
-                    id="email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    inputMode="email"
-                    enterKeyHint="go"
-                    aria-invalid={!!error}
-                    placeholder="tu@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    // text-lg (20px): iOS Safari hace auto-zoom sobre cualquier input < 16px.
-                    className="h-14 rounded-pill px-6 text-lg"
-                  />
-                </Field>
-                {errorCopy && (
-                  <div
-                    role="alert"
-                    className="fade-in flex gap-3 rounded-xl bg-destructive/10 px-5 py-4"
-                  >
-                    <CircleAlert className="mt-0.5 size-5 text-destructive" />
-                    <div className="text-base">
-                      <p className="font-medium">{errorCopy.title}</p>
-                      <p className="mt-0.5 text-muted-foreground">{errorCopy.hint}</p>
-                    </div>
-                  </div>
-                )}
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={loading}
-                  className="h-14 px-8 text-base max-md:w-full"
-                >
-                  {loading ? (
-                    <>
-                      <LoaderCircle className="animate-spin" />
-                      Enviando…
-                    </>
-                  ) : (
-                    "Continuar"
-                  )}
-                </Button>
-              </FieldGroup>
-            </form>
-          )}
+            ) : (
+              onCode && (
+                <p role="status" className="line-clamp-2 break-all text-muted-foreground">
+                  {resent && "Reenviado a "}
+                  {email}
+                </p>
+              )
+            )}
+          </div>
+          <div className="flex shrink-0 gap-2">
+            {onCode && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon-xl"
+                aria-label="Usar otro email"
+                disabled={loading}
+                onClick={changeEmail}
+              >
+                <ArrowLeft />
+              </Button>
+            )}
+            <Button
+              type="submit"
+              size="xl"
+              aria-label={submitLabel}
+              aria-busy={loading}
+              disabled={loading || (onCode ? code.length !== OTP_LENGTH : !email)}
+              className="max-sm:flex-1 sm:w-32"
+            >
+              {loading ? <LoaderCircle className="animate-spin" /> : submitLabel}
+            </Button>
+          </div>
         </div>
+      </form>
 
-        {/* La puerta al modo local: vive acá porque resuelve justo el caso de quien todavía no
-            tiene cuenta. Recarga (setStorageMode) y arranca contra el navegador. */}
+      {onCode ? (
         <Button
           variant="ghost"
+          disabled={loading}
+          onClick={() => void requestCode()}
+          className="h-11 px-4 text-muted-foreground"
+        >
+          <RotateCw />
+          Pedir otro código
+        </Button>
+      ) : (
+        // La puerta al modo local: vive acá porque resuelve justo el caso de quien todavía no
+        // tiene cuenta. Recarga (setStorageMode) y arranca contra el navegador.
+        <Button
+          variant="ghost"
+          disabled={loading}
           onClick={() => setStorageMode("local")}
-          className="min-h-12 max-w-lg text-base text-fg-secondary"
+          className="h-11 px-4 text-muted-foreground"
         >
           <HardDrive />
-          Probar sin cuenta · queda en este navegador
+          Probar sin cuenta · queda en este dispositivo
         </Button>
-      </section>
-    </div>
+      )}
+    </main>
   )
 }
