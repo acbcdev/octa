@@ -1,11 +1,14 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import capacitorConfig from "../capacitor.config"
 import { prepareAndroidOffline } from "./prepare-android-offline.mjs"
 
 const tempDirs: string[] = []
+const originalLocation = window.location
+const originalFetch = globalThis.fetch
+const originalOnLine = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine")
 
 async function makeTempDir() {
   const dir = await mkdtemp(path.join(tmpdir(), "octa-offline-"))
@@ -14,8 +17,58 @@ async function makeTempDir() {
 }
 
 afterEach(async () => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  globalThis.fetch = originalFetch
+  Object.defineProperty(window, "location", {
+    value: originalLocation,
+    configurable: true,
+    writable: true,
+  })
+  if (originalOnLine) {
+    Object.defineProperty(Navigator.prototype, "onLine", originalOnLine)
+  }
+  sessionStorage.clear()
+  document.body.innerHTML = ""
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
+
+function mountOfflineHtml(
+  html: string,
+  options: {
+    fetchImpl: typeof fetch
+    onLine?: boolean
+    replaceSpy?: ReturnType<typeof vi.fn>
+  },
+) {
+  const bodyMatch = html.match(/<body>([\s\S]*?)<script>([\s\S]*?)<\/script>[\s\S]*<\/body>/)
+  if (!bodyMatch) throw new Error("Could not extract body and inline script from offline.html")
+  const [, markup, script] = bodyMatch
+
+  document.body.innerHTML = markup
+
+  const replaceSpy = options.replaceSpy ?? vi.fn()
+  Object.defineProperty(window, "location", {
+    value: { ...originalLocation, replace: replaceSpy },
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(Navigator.prototype, "onLine", {
+    configurable: true,
+    get: () => options.onLine ?? true,
+  })
+  globalThis.fetch = options.fetchImpl
+
+  // Execute the inline script in the jsdom window context
+  new Function(script)()
+
+  const retryBtn = document.getElementById("retry") as HTMLButtonElement
+  const retryLabel = document.getElementById("retry-label") as HTMLSpanElement
+  const statusEl = document.getElementById("status") as HTMLParagraphElement
+  const statusText = document.getElementById("status-text") as HTMLSpanElement
+
+  return { retryBtn, retryLabel, statusEl, statusText, replaceSpy }
+}
 
 describe("prepareAndroidOffline", () => {
   it("injects the default production URL matching capacitor.config.ts when CAPACITOR_SERVER_URL is unset", async () => {
@@ -93,5 +146,135 @@ describe("prepareAndroidOffline", () => {
     expect(match).not.toBeNull()
     const parsedLiteral = JSON.parse(match![1]) as string
     expect(parsedLiteral).toBe(new URL(rawUrl).href)
+  })
+})
+
+describe("offline.html retry feedback", () => {
+  async function buildOfflineHtml(serverUrl = "https://octa.acbc.dev/") {
+    const outDir = await makeTempDir()
+    const { html } = await prepareAndroidOffline({ outDir, serverUrl })
+    return html
+  }
+
+  it("shows loading state immediately, ignores double-taps, and reports still-offline after minimum beat", async () => {
+    vi.useFakeTimers()
+    const html = await buildOfflineHtml()
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))
+
+    const { retryBtn, retryLabel, statusEl, statusText, replaceSpy } = mountOfflineHtml(html, {
+      fetchImpl: fetchMock,
+      onLine: false,
+    })
+
+    retryBtn.click()
+    retryBtn.click()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(retryBtn.disabled).toBe(true)
+    expect(retryBtn.getAttribute("aria-busy")).toBe("true")
+    expect(retryLabel.textContent).toBe("Reintentando...")
+    expect(statusEl.classList.contains("is-visible")).toBe(false)
+
+    // Still showing loading feedback before the 350ms minimum beat elapses
+    await vi.advanceTimersByTimeAsync(200)
+    expect(retryBtn.disabled).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(200)
+    expect(retryBtn.disabled).toBe(false)
+    expect(retryBtn.hasAttribute("aria-busy")).toBe(false)
+    expect(retryLabel.textContent).toBe("Reintentar")
+    expect(statusEl.classList.contains("is-visible")).toBe(true)
+    expect(statusText.textContent).toBe("Seguís sin conexión.")
+    expect(replaceSpy).not.toHaveBeenCalled()
+  })
+
+  it("reports connection error when navigator.onLine is true but host is unreachable", async () => {
+    vi.useFakeTimers()
+    const html = await buildOfflineHtml()
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("NetworkError"))
+
+    const { retryBtn, statusEl, statusText } = mountOfflineHtml(html, {
+      fetchImpl: fetchMock,
+      onLine: true,
+    })
+
+    retryBtn.click()
+    await vi.advanceTimersByTimeAsync(400)
+
+    expect(retryBtn.disabled).toBe(false)
+    expect(statusEl.classList.contains("is-visible")).toBe(true)
+    expect(statusText.textContent).toBe("Todavía no pudimos conectar.")
+  })
+
+  it("aborts and reports timeout when the connectivity probe hangs", async () => {
+    vi.useFakeTimers()
+    const html = await buildOfflineHtml()
+    const fetchMock = vi.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const err = new Error("Aborted")
+            err.name = "AbortError"
+            reject(err)
+          })
+        }),
+    )
+
+    const { retryBtn, statusEl, statusText } = mountOfflineHtml(html, {
+      fetchImpl: fetchMock,
+      onLine: true,
+    })
+
+    retryBtn.click()
+    expect(retryBtn.disabled).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(8100)
+
+    expect(retryBtn.disabled).toBe(false)
+    expect(statusEl.classList.contains("is-visible")).toBe(true)
+    expect(statusText.textContent).toBe("La conexión tardó demasiado.")
+  })
+
+  it("navigates to targetUrl and stays busy when the probe succeeds", async () => {
+    const html = await buildOfflineHtml("https://staging.octa.acbc.dev/")
+    const fetchMock = vi.fn().mockResolvedValue(new Response())
+
+    const { retryBtn, retryLabel, replaceSpy } = mountOfflineHtml(html, {
+      fetchImpl: fetchMock,
+      onLine: true,
+    })
+
+    retryBtn.click()
+    await vi.waitFor(() => {
+      expect(replaceSpy).toHaveBeenCalledWith("https://staging.octa.acbc.dev/")
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://staging.octa.acbc.dev/",
+      expect.objectContaining({
+        method: "HEAD",
+        mode: "no-cors",
+        cache: "no-store",
+      }),
+    )
+    expect(retryBtn.disabled).toBe(true)
+    expect(retryLabel.textContent).toBe("Reintentando...")
+    expect(sessionStorage.getItem("octa_offline_retry_ts")).not.toBeNull()
+  })
+
+  it("shows failure feedback on load after a recent bounce-back (e.g. HTTP 5xx) and ignores stale timestamps", async () => {
+    const html = await buildOfflineHtml()
+    const fetchMock = vi.fn()
+
+    sessionStorage.setItem("octa_offline_retry_ts", String(Date.now() - 2000))
+    const recent = mountOfflineHtml(html, { fetchImpl: fetchMock })
+    expect(recent.statusEl.classList.contains("is-visible")).toBe(true)
+    expect(recent.statusText.textContent).toBe("Todavía no pudimos conectar.")
+    expect(sessionStorage.getItem("octa_offline_retry_ts")).toBeNull()
+
+    sessionStorage.setItem("octa_offline_retry_ts", String(Date.now() - 60_000))
+    const stale = mountOfflineHtml(html, { fetchImpl: fetchMock })
+    expect(stale.statusEl.classList.contains("is-visible")).toBe(false)
+    expect(stale.statusText.textContent).toBe("")
   })
 })
