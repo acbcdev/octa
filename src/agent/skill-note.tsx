@@ -63,6 +63,17 @@ function check(d: SkillDraft, saved: SkillDraft, taken: string[]) {
   return { error, noPrompt, dirty, savable: !error && !noPrompt && dirty }
 }
 
+function saveStatus(
+  skill: EffectiveSkill,
+  { error, noPrompt, dirty }: ReturnType<typeof check>,
+  saveError?: string | null,
+) {
+  if (!dirty) return skill.builtin && !isEdited(skill) ? "de fábrica" : "guardado"
+  if (error) return error
+  if (noPrompt) return "falta el prompt, no se guarda"
+  return saveError || "guardando…"
+}
+
 // Cuerpo de nota para un Skill (estructura del notebook): título grande (el nombre) → caption mono
 // (descripción) → cuerpo Tiptap (el prompt, guardado como markdown). Autosave como el Borrador de
 // nota (ADR 0021): debounce de 800 ms y flush al desmontar. Solo se guarda un estado válido
@@ -91,7 +102,8 @@ export function SkillNote({
   // El Editor es no controlado (`content` solo se lee al montar): el padre remonta esta nota
   // (key) cuando el prompt cambia por fuera, p. ej. al restaurar.
   const [doc] = useState(() => markdownToDoc(skill.prompt))
-  const { error, noPrompt, dirty } = check(d, saved, taken)
+  const checked = check(d, saved, taken)
+  const { error, noPrompt, dirty } = checked
 
   // Salir de la nota (otro skill, minimizar, cerrar Ajustes) flushea: no pierde lo tipeado.
   const save = useDebouncedCallback(onSave, 800, { flushOnUnmount: true })
@@ -106,18 +118,6 @@ export function SkillNote({
     if (check(next, cur.saved, cur.taken).savable) save(next)
     else save.cancel()
   }
-
-  const status = !dirty
-    ? skill.builtin && !isEdited(skill)
-      ? "de fábrica"
-      : "guardado"
-    : error
-      ? error
-      : noPrompt
-        ? "falta el prompt, no se guarda"
-        : saveError
-          ? saveError
-          : "guardando…"
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" onClick={focusPrompt}>
@@ -170,7 +170,7 @@ export function SkillNote({
       </div>
       <div className="flex shrink-0 items-center justify-center pt-3 font-mono text-xs text-muted-foreground">
         <span className={dirty && (error || saveError) ? "text-destructive" : undefined}>
-          autosave activado · {status}
+          autosave activado · {saveStatus(skill, checked, saveError)}
         </span>
       </div>
     </div>

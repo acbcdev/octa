@@ -21,7 +21,8 @@ import { cn } from "@/core/lib/utils"
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover"
 import { preventFocus } from "@/core/editor/prevent-focus"
 import { NODE } from "@/core/lib/tiptap-markdown"
-import { aiActive, type RunAiEdit } from "@/core/editor/ai-edit"
+import type { RunAiEdit } from "@/core/editor/ai-edit"
+import { aiActive } from "@/core/editor/ai-edit-state"
 import { EDIT_SKILLS } from "@/core/agent/edit-skill"
 
 // Bubble de formato (spec .scratch/editor-notion-ux, historia 4). Toolbar de UNA fila (variante A

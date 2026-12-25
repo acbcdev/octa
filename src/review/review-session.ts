@@ -42,6 +42,22 @@ function useMarkRead() {
   )
 }
 
+// Latch de tarjeta (ADR 0025): mientras la nueva nota no llega, la anterior ENTERA (título,
+// extracto, notebook, posición, ←), sin skeleton. Sin anterior (primera carga) → null (skeleton).
+// `lastCard` se ajusta durante el render (patrón React "estado de renders previos"), sin effect.
+function useCardLatch(settled: ReviewCard | null, hasItem: boolean) {
+  const [lastCard, setLastCard] = useState<ReviewCard | null>(settled)
+  const card = hasItem ? (settled ?? lastCard) : null
+  if (
+    card?.note !== lastCard?.note ||
+    card?.position !== lastCard?.position ||
+    card?.isFirst !== lastCard?.isFirst
+  ) {
+    setLastCard(card)
+  }
+  return [card, setLastCard] as const
+}
+
 export function useReviewSession(): ReviewSession {
   // Cola de repaso: notas vivas de notebooks vivos, la más vieja primero, nunca-leídas antes que
   // todo. Devuelve refs (sin `content`, ADR 0025): el documento de la actual + prefetch de la
@@ -78,9 +94,6 @@ export function useReviewSession(): ReviewSession {
   useNote(queue[index + 1]?.id)
   const openNote = isPlaceholderData ? undefined : full
 
-  // Latch de tarjeta (ADR 0025): mientras la nueva nota no llega, la anterior ENTERA (título,
-  // extracto, notebook, posición, ←), sin skeleton. Sin anterior (primera carga) → null (skeleton).
-  // `lastCard` se ajusta durante el render (patrón React "estado de renders previos"), sin effect.
   const settled: ReviewCard | null =
     item && openNote
       ? {
@@ -89,15 +102,7 @@ export function useReviewSession(): ReviewSession {
           isFirst: index === 0,
         }
       : null
-  const [lastCard, setLastCard] = useState<ReviewCard | null>(settled)
-  const card = item ? (settled ?? lastCard) : null
-  if (
-    card?.note !== lastCard?.note ||
-    card?.position !== lastCard?.position ||
-    card?.isFirst !== lastCard?.isFirst
-  ) {
-    setLastCard(card)
-  }
+  const [card, setLastCard] = useCardLatch(settled, !!item)
 
   const mark = useCallback(() => {
     if (!item || marked) return
@@ -129,7 +134,7 @@ export function useReviewSession(): ReviewSession {
       return { frozen: nextFrozen, index: nextIndex, max: nextMax }
     })
     setLastCard(null)
-  }, [])
+  }, [setLastCard])
 
   return {
     item,

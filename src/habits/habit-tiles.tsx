@@ -25,7 +25,7 @@ import { deriveHabit, parseDay, type DayCell, type HabitState } from "@/core/sto
 import { displayAmount, goalText, streakText } from "@/habits/habits"
 import { useHabitLog, useHabits, useSetDay } from "@/habits/habits.api"
 import { useHabitTimer } from "@/habits/habit-timer"
-import { useHabitOverlay } from "@/habits/habit-zoom"
+import { useHabitOverlay } from "@/habits/habit-overlay-context"
 import { HabitFold } from "@/habits/habit-fold"
 import { HabitListRow } from "@/habits/habit-list"
 import { LINGER, useHabitLinger } from "@/habits/use-habit-linger"

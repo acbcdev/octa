@@ -39,13 +39,35 @@
       },
       {
         // Una Op puede depender de la anterior (o tocar la misma fila); también al deshacer.
-        "files": ["src/core/agent/proposal.ts"],
+        "files": ["src/core/agent/agent-chat.ts"],
         "rules": ["react-doctor/async-await-in-loop"]
       },
       {
         // La búsqueda es por subcadena en un string normalizado, no pertenencia a un array.
-        "files": ["src/notebooks/use-icon-search.ts"],
+        "files": ["src/core/components/icon/icon-picker.tsx"],
         "rules": ["react-doctor/js-set-map-lookups"]
+      },
+      {
+        // El orden importa: al consolidar un período se ponen en cero las otras filas antes de
+        // escribir el total. En paralelo, un fallo parcial podría contar el período dos veces.
+        "files": ["src/habits/habits.api.ts"],
+        "rules": ["react-doctor/async-await-in-loop"]
+      },
+      {
+        // Son 3 búsquedas fijas (IDENTITY_SCOPES) por render: no amortizan construir un Set.
+        "files": ["src/auth/oauth-consent.tsx"],
+        "rules": ["react-doctor/js-set-map-lookups"]
+      },
+      {
+        // La URL sí se revoca, 1 s después del clic de descarga (`finally` + setTimeout).
+        "files": ["src/settings/data.tsx"],
+        "rules": ["react-doctor/no-create-object-url-without-revoke"]
+      },
+      {
+        // Los `using (true)` son de policies RESTRICTIVE: se combinan con AND con las *_owner,
+        // así que no dan acceso; el límite real está en su `with check` (ADR 0030).
+        "files": ["supabase/migrations/0016_oauth_client_limits.sql"],
+        "rules": ["react-doctor/supabase-rls-policy-risk"]
       },
       {
         // El token de Cloudflare Web Analytics es el identificador público del sitio, no una credencial.

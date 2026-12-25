@@ -20,6 +20,7 @@ import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { store } from "@/core/store"
 import type { AuthUser } from "@/core/store/types"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
+import { useLatest } from "@/core/hooks/use-latest"
 import { useFocusMode } from "@/core/hooks/use-focus-mode"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
 import { useTheme } from "@/core/hooks/use-theme"
@@ -29,8 +30,10 @@ import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost } from "@/habits/habit-timer"
-import { HabitOverlayContext, HabitZoomHost, useHabitOverlay } from "@/habits/habit-zoom"
-import { AgentSurface, useAgentUi } from "@/agent/agent-ui"
+import { HabitZoomHost } from "@/habits/habit-zoom"
+import { HabitOverlayContext, useHabitOverlay } from "@/habits/habit-overlay-context"
+import { AgentSurface } from "@/agent/agent-ui"
+import { useAgentUi } from "@/agent/agent-ui-context"
 import { AgentSidebar, ChatRoute } from "@/agent/agent-sidebar"
 import { returnTo } from "@/auth/return-to"
 
@@ -250,7 +253,6 @@ function ShellContent({
         {/* Mobile: MobileBar (sticky, en flujo: no pisa el h1 porque ocupa su propio alto) es el
           acceso al Sidebar. Desktop colapsado (offcanvas): el trigger de acá, fixed en la esquina
           (el contenido está centrado con max-w, así que no empuja la pantalla al colapsar). */}
-        {/* Logo en reposo, panel en hover/focus (estilo ChatGPT). */}
         {!focus && (
           <MobileBar
             scroller={scroller}
@@ -260,12 +262,7 @@ function ShellContent({
             onNewNotebook={() => navigate("/?new=1")}
           />
         )}
-        <SidebarTrigger
-          className={`group/trigger mt-4 ml-4 md:fixed md:top-4 md:left-4 md:z-10 md:m-0 ${focus ? "" : "max-md:hidden"} ${collapsedDesktop ? "" : "md:hidden"}`}
-        >
-          <Logo className="size-6 text-foreground group-hover/trigger:hidden group-focus-visible/trigger:hidden" />
-          <PanelLeft className="hidden size-5 group-hover/trigger:block group-focus-visible/trigger:block" />
-        </SidebarTrigger>
+        <CollapsedSidebarTrigger focus={focus} collapsed={collapsedDesktop} />
         <ShellRoutes pathname={pathname} focus={focus} onExitFocus={exit} />
       </main>
 
@@ -295,11 +292,22 @@ function ShellContent({
   )
 }
 
+// Logo en reposo, panel en hover/focus (estilo ChatGPT).
+function CollapsedSidebarTrigger({ focus, collapsed }: { focus: boolean; collapsed: boolean }) {
+  return (
+    <SidebarTrigger
+      className={`group/trigger mt-4 ml-4 md:fixed md:top-4 md:left-4 md:z-10 md:m-0 ${focus ? "" : "max-md:hidden"} ${collapsed ? "" : "md:hidden"}`}
+    >
+      <Logo className="size-6 text-foreground group-hover/trigger:hidden group-focus-visible/trigger:hidden" />
+      <PanelLeft className="hidden size-5 group-hover/trigger:block group-focus-visible/trigger:block" />
+    </SidebarTrigger>
+  )
+}
+
 function useNativeBackNavigation(focus: boolean, exitFocus: () => void) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const stateRef = useRef({ focus, exitFocus, pathname, navigate })
-  stateRef.current = { focus, exitFocus, pathname, navigate }
+  const stateRef = useLatest({ focus, exitFocus, pathname, navigate })
 
   useEffect(() => {
     return onNativeBack(() => {
@@ -322,7 +330,7 @@ function useNativeBackNavigation(focus: boolean, exitFocus: () => void) {
       }
       void minimizeNativeApp()
     })
-  }, [])
+  }, [stateRef])
 }
 
 function useShellHotkeys(toggleOverlay: (overlay: NonNullable<Overlay>) => void) {

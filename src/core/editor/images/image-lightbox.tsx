@@ -242,6 +242,39 @@ function LightboxViewport({
   )
 }
 
+// Zoom y tamaño natural viven atados al src: al cambiar de imagen `view` deja de coincidir y
+// se lee el default (fit) sin effect de reset. Cerrar lo limpia explícito.
+function useImageZoom(src: string | undefined) {
+  const [view, setView] = useState<{
+    src: string | undefined
+    zoom: number | null
+    nat: { w: number; h: number } | null
+  } | null>(null)
+  const v = view?.src === src ? view : null
+  const zoom = v?.zoom ?? null
+  const nat = v?.nat ?? null
+  // ponytail: el fit se calcula en render con el viewport actual; no re-calcula al redimensionar
+  // la ventana hasta el próximo render.
+  const fitScale = nat
+    ? Math.min((window.innerWidth * 0.9) / nat.w, (window.innerHeight * 0.75) / nat.h, MAX_FIT)
+    : 1
+  const scale = zoom ?? fitScale
+
+  const setZoom = (z: number | null) =>
+    setView({ src, nat, zoom: z == null ? null : Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) })
+
+  return {
+    zoom,
+    nat,
+    scale,
+    setZoom,
+    setNat: (size: { w: number; h: number }) => setView({ src, zoom, nat: size }),
+    zoomBy: (step: number) => setZoom(scale + step),
+    toggleZoom: () => setZoom(zoom == null ? 1 : null),
+    reset: () => setView(null),
+  }
+}
+
 export function ImageLightbox({
   editor,
   host,
@@ -253,13 +286,10 @@ export function ImageLightbox({
   const [index, setIndex] = useState(0)
   const [images, setImages] = useState<LightboxImage[]>([])
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
-  // Zoom y tamaño natural viven atados al src: al cambiar de imagen `view` deja de coincidir y
-  // se lee el default (fit) sin effect de reset. Cerrar lo limpia explícito.
-  const [view, setView] = useState<{
-    src: string
-    zoom: number | null
-    nat: { w: number; h: number } | null
-  } | null>(null)
+  const current = images[index]
+  const { zoom, nat, scale, setZoom, setNat, zoomBy, toggleZoom, reset } = useImageZoom(
+    current?.src,
+  )
   const touchStartX = useRef<number | null>(null)
 
   // Delegación DOM única sobre host: click en <img> dentro de ProseMirror abre el lightbox.
@@ -288,29 +318,11 @@ export function ImageLightbox({
   // Roto es por-src, no un booleano que se resetea con un effect: al cambiar de imagen, la
   // pregunta es si ESTA imagen falló. El <img> ya se remonta por key={src}.
   // ponytail: una imagen rota no reintenta al reabrirse salvo que el src cambie.
-  const current = images[index]
   const broken = brokenSrc != null && brokenSrc === current?.src
   const count = images.length
-  const v = view?.src === current?.src ? view : null
-  const zoom = v?.zoom ?? null
-  const nat = v?.nat ?? null
-  // ponytail: el fit se calcula en render con el viewport actual; no re-calcula al redimensionar
-  // la ventana hasta el próximo render.
-  const fitScale = nat
-    ? Math.min((window.innerWidth * 0.9) / nat.w, (window.innerHeight * 0.75) / nat.h, MAX_FIT)
-    : 1
-  const scale = zoom ?? fitScale
-
-  const patch = (p: { zoom?: number | null; nat?: { w: number; h: number } | null }) =>
-    setView({ src: current.src, zoom, nat, ...p })
-  const setZoom = (z: number | null) =>
-    patch({ zoom: z == null ? null : Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) })
-
-  const zoomBy = (step: number) => setZoom(scale + step)
-  const toggleZoom = () => setZoom(zoom == null ? 1 : null)
 
   const handleOpenChange = (o: boolean) => {
-    if (!o) setView(null)
+    if (!o) reset()
     setOpen(o)
   }
 
@@ -454,7 +466,7 @@ export function ImageLightbox({
                 fitted={zoom == null}
                 onWheelZoom={setZoom}
                 onToggleZoom={toggleZoom}
-                onLoad={(w, h) => patch({ nat: { w, h } })}
+                onLoad={(w, h) => setNat({ w, h })}
                 onError={() => setBrokenSrc(current.src)}
               />
             )}

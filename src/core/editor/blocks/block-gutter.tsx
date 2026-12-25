@@ -9,7 +9,7 @@ import { GripVerticalIcon, PlusIcon } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/core/ui/dropdown-menu"
 import { preventFocus } from "@/core/editor/prevent-focus"
 import type { RunAiEdit } from "@/core/editor/ai-edit"
-import { useAgentUi } from "@/agent/agent-ui"
+import { useAgentUi } from "@/agent/agent-ui-context"
 import {
   NESTED_CONFIG,
   isBlockPart,

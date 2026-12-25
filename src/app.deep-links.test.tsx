@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
+import { useEffect } from "react"
 import { useLocation } from "react-router-dom"
 import { App } from "@/app"
 import { store } from "@/core/store"
@@ -27,7 +28,7 @@ vi.mock("@/core/native/notifications/reminder-scheduler", () => ({
 function LocationProbe({ onLocation }: { onLocation?: (fullPath: string) => void }) {
   const { pathname, search } = useLocation()
   const full = `${pathname}${search}`
-  onLocation?.(full)
+  useEffect(() => onLocation?.(full), [full, onLocation])
   return <output data-testid="location">{full}</output>
 }
 

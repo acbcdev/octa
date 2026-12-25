@@ -166,7 +166,7 @@ export function ExportPage() {
         a.download = `octa-${out.exportedAt.slice(0, 10)}.json`
         a.click()
       } finally {
-        URL.revokeObjectURL(url)
+        setTimeout(() => URL.revokeObjectURL(url), 1000) // revocar ya mismo corta la descarga en algunos browsers
       }
       ok = true
     } catch (error) {

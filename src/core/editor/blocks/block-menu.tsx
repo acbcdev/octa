@@ -1,14 +1,18 @@
 import type { ReactNode } from "react"
 import type { Editor } from "@tiptap/react"
 import {
+  CircleCheckIcon,
+  CircleHelpIcon,
   ClipboardIcon,
   CopyIcon,
+  ListTreeIcon,
   SigmaIcon,
   SettingsIcon,
   SparklesIcon,
   WandSparklesIcon,
   Trash2Icon,
   TypeIcon,
+  type LucideIcon,
 } from "lucide-react"
 import {
   DropdownMenuItem,
@@ -20,8 +24,8 @@ import {
   DropdownMenuSubTrigger,
 } from "@/core/ui/dropdown-menu"
 import { NODE } from "@/core/lib/tiptap-markdown"
-import { EDIT_SKILLS } from "@/core/agent/edit-skill"
-import { EDIT_SKILL_ICONS, sliceMd } from "@/core/editor/ai-edit"
+import { EDIT_SKILLS, type EditSkillId } from "@/core/agent/edit-skill"
+import { sliceMd } from "@/core/editor/ai-edit-engine"
 import type { Picked } from "@/core/agent/attachments"
 import { parseAgentSettings, PROVIDER_KEY, resolveSkillModel } from "@/core/agent/provider"
 import { editEmptyMath } from "@/core/editor/ecuacion"
@@ -30,6 +34,14 @@ import { BLOCK_TYPES, blockLabel } from "@/core/editor/blocks/block-types"
 import { copyBlocks, duplicateBlocks, removeBlocks } from "@/core/editor/blocks/block-ops"
 
 export { blockLabel }
+
+// Mapa de íconos UI por habilidad (vive en la capa UI, fuera de core/agent).
+const EDIT_SKILL_ICONS: Record<EditSkillId, LucideIcon> = {
+  improve: WandSparklesIcon,
+  review: CircleCheckIcon,
+  explain: CircleHelpIcon,
+  format: ListTreeIcon,
+}
 
 const itemIcon = "size-4 text-fg-secondary"
 

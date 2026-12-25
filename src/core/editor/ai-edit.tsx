@@ -3,32 +3,20 @@ import type { ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import { DOMSerializer } from "@tiptap/pm/model"
 import type { Node } from "@tiptap/pm/model"
-import { Plugin, PluginKey } from "@tiptap/pm/state"
-import type { EditorState } from "@tiptap/pm/state"
+import { Plugin } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import type { Editor } from "@tiptap/react"
-import {
-  AlertCircleIcon,
-  CheckIcon,
-  CircleCheckIcon,
-  CircleHelpIcon,
-  ListTreeIcon,
-  Loader2Icon,
-  Undo2Icon,
-  WandSparklesIcon,
-  type LucideIcon,
-} from "lucide-react"
+import { AlertCircleIcon, CheckIcon, Loader2Icon, Undo2Icon } from "lucide-react"
 import { useLatest } from "@/core/hooks/use-latest"
 import { useKey } from "@/core/hooks/use-key"
-import { cn, lastSentence } from "@/core/lib/utils"
+import { cn } from "@/core/lib/utils"
 import { Button } from "@/core/ui/button"
 import { Kbd } from "@/core/ui/kbd"
-import { useAgentUi } from "@/agent/agent-ui"
+import { useAgentUi } from "@/agent/agent-ui-context"
 import {
   defaultEditSkillRunner,
   EDIT_SKILLS,
   NoProviderError,
-  type EditSkillId,
   type EditSkillRunner,
 } from "@/core/agent/edit-skill"
 import {
@@ -39,18 +27,8 @@ import {
   isList,
   parseMarkdownFragment,
   prepareAiEditTarget,
-  type AiEditTarget,
 } from "@/core/editor/ai-edit-engine"
-
-export { sliceMd } from "@/core/editor/ai-edit-engine"
-
-// Mapa de íconos UI por habilidad (vive en la capa UI, fuera de core/agent).
-export const EDIT_SKILL_ICONS: Record<EditSkillId, LucideIcon> = {
-  improve: WandSparklesIcon,
-  review: CircleCheckIcon,
-  explain: CircleHelpIcon,
-  format: ListTreeIcon,
-}
+import { aiEditKey, live, type AiState, type Live } from "@/core/editor/ai-edit-state"
 
 const EditSkillRunnerContext = createContext<EditSkillRunner>(defaultEditSkillRunner)
 
@@ -64,45 +42,6 @@ export function EditSkillRunnerProvider({
   return <EditSkillRunnerContext value={runner}>{children}</EditSkillRunnerContext>
 }
 
-// Habilidades inline (Acción AI): plugin de ProseMirror con estado por meta. El preview es
-// decoración, NUNCA una transacción del doc (el autosave de 800 ms lo persistiría).
-type AiState = AiEditTarget & {
-  phase: "loading" | "preview" | "error"
-  result?: string
-  error?: string
-  noProvider?: boolean
-  thinking?: Live // reasoning en vivo durante "loading"
-}
-
-// Reasoning en vivo FUERA del estado de PM: una transacción por token re-armaría las
-// decoraciones, y el widget de la barra (key fija por fase) no se re-pinta igual.
-// Se muestra por FRASES completas (sin markdown) y como mucho una cada 1.2 s: token a token
-// parpadea y no se alcanza a leer.
-const STEP_MS = 1200
-type Live = {
-  raw: string
-  shown: string
-  at: number
-  subs: Set<() => void>
-  push: (d: string) => void
-}
-export const live = (): Live => {
-  const l: Live = {
-    raw: "",
-    shown: "",
-    at: 0,
-    subs: new Set(),
-    push: (d) => {
-      l.raw += d
-      const s = lastSentence(l.raw)
-      if (!s || s === l.shown || Date.now() - l.at < STEP_MS) return
-      l.shown = s
-      l.at = Date.now()
-      l.subs.forEach((f) => f())
-    },
-  }
-  return l
-}
 function Thinking({ l }: { l?: Live }) {
   const text = useSyncExternalStore(
     (f) => {
@@ -114,12 +53,8 @@ function Thinking({ l }: { l?: Live }) {
   return <span className="flex-1 truncate text-muted-foreground">{text || "Trabajando…"}</span>
 }
 
-const key = new PluginKey<AiState | null>("aiEdit")
 const setState = (editor: Editor, s: AiState | null) =>
-  editor.view.dispatch(editor.state.tr.setMeta(key, { set: s }))
-
-// La burbuja de formato se oculta mientras hay una Habilidad en curso.
-export const aiActive = (state: EditorState) => !!key.getState(state)
+  editor.view.dispatch(editor.state.tr.setMeta(aiEditKey, { set: s }))
 
 // `positions` = bloques seleccionados (contiguos o no); nunca incluye bloques no seleccionados del medio.
 export type RunAiEdit = (
@@ -219,7 +154,7 @@ export function useAiEdit(editor: Editor, runnerOverride?: EditSkillRunner) {
   const { openSettings } = useAgentUi()
   const contextRunner = useContext(EditSkillRunnerContext)
   const runner = runnerOverride ?? contextRunner
-  const cur = () => key.getState(editor.state) ?? null
+  const cur = () => aiEditKey.getState(editor.state) ?? null
 
   const discard = () => {
     abort.current?.abort()
@@ -238,7 +173,7 @@ export function useAiEdit(editor: Editor, runnerOverride?: EditSkillRunner) {
         noProvider: false,
       })
     // Un solo tr: el plugin se cierra con el mismo meta, un ⌘Z deshace todo.
-    editor.view.dispatch(applied.tr.setMeta(key, { set: null }))
+    editor.view.dispatch(applied.tr.setMeta(aiEditKey, { set: null }))
     editor.commands.focus()
   }
 
@@ -275,23 +210,23 @@ export function useAiEdit(editor: Editor, runnerOverride?: EditSkillRunner) {
     // Registrar acá duplica el plugin en StrictMode: unregisterPlugin es no-op si está destruido.
     if (editor.isDestroyed) return
     const plugin = new Plugin<AiState | null>({
-      key,
+      key: aiEditKey,
       state: {
         init: () => null,
         apply(tr, prev) {
-          const meta = tr.getMeta(key) as { set: AiState | null } | undefined
+          const meta = tr.getMeta(aiEditKey) as { set: AiState | null } | undefined
           if (meta) return meta.set
           // Cualquier cambio del doc cierra la barra: no se aplica sobre texto que ya cambió.
           return tr.docChanged ? null : prev
         },
       },
       view: () => ({
-        update: (view) => !key.getState(view.state) && abort.current?.abort(),
+        update: (view) => !aiEditKey.getState(view.state) && abort.current?.abort(),
         destroy: () => abort.current?.abort(),
       }),
       props: {
         decorations(state) {
-          const s = key.getState(state)
+          const s = aiEditKey.getState(state)
           if (!s || s.to > state.doc.content.size) return null
           const spans = s.inline ? null : blockSpans(state.doc, s.blocks)
           if (!s.inline && !spans) return null
@@ -393,7 +328,7 @@ export function useAiEdit(editor: Editor, runnerOverride?: EditSkillRunner) {
     })
     editor.registerPlugin(plugin)
     return () => {
-      editor.unregisterPlugin(key)
+      editor.unregisterPlugin(aiEditKey)
     }
   }, [editor, actions]) // actions = ref estable de useLatest: no re-registra el plugin
 
@@ -401,7 +336,7 @@ export function useAiEdit(editor: Editor, runnerOverride?: EditSkillRunner) {
   // Escape vive en la cadena explícita de editor.tsx (vía dismissIfActive).
   useKey(
     (e) => {
-      const s = key.getState(editor.state)
+      const s = aiEditKey.getState(editor.state)
       if (!s || e.key !== "Enter" || s.phase !== "preview") return
       if (!isAiFocusInScope(editor)) return
       e.stopPropagation()
