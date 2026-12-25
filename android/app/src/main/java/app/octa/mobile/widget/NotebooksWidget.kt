@@ -19,7 +19,6 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -42,12 +41,17 @@ import app.octa.mobile.R
 class NotebooksWidget : GlanceAppWidget() {
 
     companion object {
-        private val MEDIUM = DpSize(250.dp, 110.dp)
-        private val LARGE = DpSize(250.dp, 250.dp)
-        private val blockBg = ColorProvider(day = WidgetTheme.blockLight, night = WidgetTheme.blockDark)
+        private val CELL_1x1 = DpSize(56.dp, 56.dp)
+        private val CELL_2x1 = DpSize(130.dp, 56.dp)
+        private val CELL_4x1 = DpSize(250.dp, 56.dp)
+        private val CELL_2x2 = DpSize(130.dp, 130.dp)
+        private val CELL_4x2 = DpSize(250.dp, 130.dp)
+        private val CELL_4x4 = DpSize(250.dp, 240.dp)
     }
 
-    override val sizeMode = SizeMode.Responsive(setOf(MEDIUM, LARGE))
+    override val sizeMode = SizeMode.Responsive(
+        setOf(CELL_1x1, CELL_2x1, CELL_4x1, CELL_2x2, CELL_4x2, CELL_4x4),
+    )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val raw = WidgetStore.readSummaryJson(context)
@@ -57,20 +61,185 @@ class NotebooksWidget : GlanceAppWidget() {
         provideContent {
             val size = LocalSize.current
             val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
+            val isTiny = size.width < 130.dp && size.height < 130.dp
 
-            if (summary == null || summary.items.isEmpty()) {
-                StaleOrEmptyCard(
+            when {
+                summary == null || summary.items.isEmpty() -> EmptyWidgetCard(
                     context = context,
-                    text = "Sin notebooks activos",
-                    watermarkRes = R.drawable.ic_widget_book_open,
-                    widthDp = size.width.value.coerceAtLeast(250f),
-                    heightDp = size.height.value.coerceAtLeast(150f),
+                    text = if (isTiny) "Sin libros" else "Sin notebooks activos",
+                    iconRes = R.drawable.ic_widget_book_open,
+                    isTiny = isTiny,
+                    widthDp = size.width.value,
+                    heightDp = size.height.value,
                     onClick = openApp,
                 )
-            } else if (size.height >= 200.dp) {
-                LargeNotebooks(context, summary)
-            } else {
-                MediumNotebooks(context, summary)
+
+                size.height < 130.dp && size.width < 130.dp -> TinyNotebook(context, summary)
+                size.height < 130.dp && size.width < 250.dp -> CompactRowNotebooks(context, summary, slots = 2)
+                size.height < 130.dp -> CompactRowNotebooks(context, summary, slots = 4)
+                size.width < 250.dp -> SquareNotebooks(context, summary)
+                size.height >= 240.dp -> LargeNotebooks(context, summary)
+                else -> MediumNotebooks(context, summary)
+            }
+        }
+    }
+
+    @Composable
+    private fun TinyNotebook(context: Context, summary: NotebooksSummary) {
+        val item = summary.items.first()
+        val isDark = WidgetTheme.isDark(context)
+        val iconBitmap = WidgetTheme.resolveIconBitmap(
+            context = context,
+            icons = summary.icons,
+            key = item.icon,
+            fallbackRes = R.drawable.ic_widget_book_open,
+            iconColor = WidgetTheme.inkArgb(isDark),
+            sizeDp = 16f,
+        )
+
+        Column(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .cornerRadius(22.dp)
+                .background(WidgetTheme.cardBg)
+                .padding(10.dp)
+                .clickable(actionStartActivity(notebookIntent(context, item.id))),
+        ) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    provider = ImageProvider(iconBitmap),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(16.dp),
+                )
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                Text(
+                    text = "${item.rounds}r",
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = WidgetTheme.textMuted,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                    ),
+                )
+            }
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            Text(
+                text = item.name,
+                maxLines = 2,
+                style = TextStyle(
+                    color = WidgetTheme.textPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+        }
+    }
+
+    @Composable
+    private fun CompactRowNotebooks(context: Context, summary: NotebooksSummary, slots: Int) {
+        val items = summary.items.take(slots)
+        val isDark = WidgetTheme.isDark(context)
+        val iconColor = WidgetTheme.inkArgb(isDark)
+
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .cornerRadius(24.dp)
+                .background(WidgetTheme.cardBg)
+                .padding(6.dp),
+        ) {
+            Row(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (index in 0 until slots) {
+                    if (index > 0) Spacer(modifier = GlanceModifier.width(6.dp))
+                    val item = items.getOrNull(index)
+                    if (item != null) {
+                        val iconBitmap = WidgetTheme.resolveIconBitmap(
+                            context = context,
+                            icons = summary.icons,
+                            key = item.icon,
+                            fallbackRes = R.drawable.ic_widget_book_open,
+                            iconColor = iconColor,
+                            sizeDp = 15f,
+                        )
+                        Column(
+                            modifier = GlanceModifier
+                                .defaultWeight()
+                                .fillMaxHeight()
+                                .cornerRadius(18.dp)
+                                .background(WidgetTheme.blockSoftBg)
+                                .padding(8.dp)
+                                .clickable(actionStartActivity(notebookIntent(context, item.id))),
+                        ) {
+                            Row(
+                                modifier = GlanceModifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Image(
+                                    provider = ImageProvider(iconBitmap),
+                                    contentDescription = null,
+                                    modifier = GlanceModifier.size(15.dp),
+                                )
+                                Spacer(modifier = GlanceModifier.defaultWeight())
+                                Text(
+                                    text = "${item.rounds}r",
+                                    maxLines = 1,
+                                    style = TextStyle(
+                                        color = WidgetTheme.textMuted,
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                    ),
+                                )
+                            }
+                            Spacer(modifier = GlanceModifier.defaultWeight())
+                            Text(
+                                text = item.name,
+                                maxLines = 2,
+                                style = TextStyle(
+                                    color = WidgetTheme.textPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = GlanceModifier.defaultWeight().fillMaxHeight())
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SquareNotebooks(context: Context, summary: NotebooksSummary) {
+        val items = summary.items.take(2)
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .cornerRadius(26.dp)
+                .background(WidgetTheme.cardBg)
+                .padding(8.dp),
+        ) {
+            Column(modifier = GlanceModifier.fillMaxSize()) {
+                for (index in 0 until 2) {
+                    if (index > 0) Spacer(modifier = GlanceModifier.height(6.dp))
+                    val item = items.getOrNull(index)
+                    if (item != null) {
+                        NotebookTile(
+                            context = context,
+                            item = item,
+                            icons = summary.icons,
+                            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                        )
+                    } else {
+                        Spacer(modifier = GlanceModifier.fillMaxWidth().defaultWeight())
+                    }
+                }
             }
         }
     }
@@ -153,21 +322,20 @@ class NotebooksWidget : GlanceAppWidget() {
         modifier: GlanceModifier,
     ) {
         val isDark = WidgetTheme.isDark(context)
-        val iconColor = if (isDark) 0xFFF2F2F2.toInt() else 0xFF111113.toInt()
         val iconBitmap = WidgetTheme.resolveIconBitmap(
             context = context,
             icons = icons,
             key = item.icon,
             fallbackRes = R.drawable.ic_widget_book_open,
-            iconColor = iconColor,
-            sizeDp = 22f,
+            iconColor = WidgetTheme.inkArgb(isDark),
+            sizeDp = 20f,
         )
         val roundsLabel = if (item.rounds == 1) "1 ronda" else "${item.rounds} rondas"
 
         Column(
             modifier = modifier
                 .cornerRadius(18.dp)
-                .background(blockBg)
+                .background(WidgetTheme.blockSoftBg)
                 .padding(12.dp)
                 .clickable(actionStartActivity(notebookIntent(context, item.id))),
             horizontalAlignment = Alignment.Start,
@@ -176,7 +344,7 @@ class NotebooksWidget : GlanceAppWidget() {
             Image(
                 provider = ImageProvider(iconBitmap),
                 contentDescription = null,
-                modifier = GlanceModifier.size(22.dp),
+                modifier = GlanceModifier.size(20.dp),
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
             Text(

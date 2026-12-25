@@ -281,6 +281,35 @@ test("onFinish muestra solo el toast con el mismo texto que web y no programa ni
   expect(plugin.createChannel).not.toHaveBeenCalled()
 })
 
+test("default loader no invoca .then cuando LocalNotifications es un Proxy de Capacitor", async () => {
+  const { plugin } = fakePlugin()
+  const thenTrap = vi.fn(() => {
+    throw new Error('should not invoke "LocalNotifications.then()"')
+  })
+  const proxy = new Proxy(plugin, {
+    get(target, prop) {
+      if (prop === "then") return thenTrap
+      return Reflect.get(target, prop)
+    },
+  })
+  vi.resetModules()
+  vi.doMock("@capacitor/local-notifications", () => ({ LocalNotifications: proxy }))
+  const win = window as Window & { Capacitor?: { isNativePlatform: () => boolean } }
+  win.Capacitor = { isNativePlatform: () => true }
+  try {
+    const { createNativeTimerEffects: createFresh } = await import("@/habits/native-timer-effects")
+    const fx = createFresh({ notify: vi.fn() })
+    fx.onStart(timeHabit({ name: "Leer" }), NOW + 60_000)
+    await flush()
+    expect(thenTrap).not.toHaveBeenCalled()
+    expect(plugin.schedule).toHaveBeenCalledTimes(1)
+  } finally {
+    delete win.Capacitor
+    vi.doUnmock("@capacitor/local-notifications")
+    vi.resetModules()
+  }
+})
+
 test("si el plugin falta o falla en un APK viejo, no crashea y operaciones posteriores siguen funcionando", async () => {
   const loadMissing = vi.fn(async () => null)
   const fxMissing = createNativeTimerEffects({ loadPlugin: loadMissing, notify: vi.fn() })

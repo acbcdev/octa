@@ -4,13 +4,11 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
-import org.json.JSONObject
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -23,28 +21,38 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
+import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Paleta y helpers compartidos "Bloque pulido" (Tickets 04, 05, 06, 10).
+ * Paleta y helpers compartidos "Monolito" (diseño D + soporte responsive desde 1×1).
  */
 object WidgetTheme {
     val cardDark = Color(0xFF1B1B1D)
     val cardLight = Color(0xFFFFFFFF)
-    val blockDark = Color(0xFF35353B)
-    val blockLight = Color(0xFFE2E2DC)
-    val hatchDark = 0xFF222225.toInt()
+    val blockDark = Color(0xFF323238)
+    val blockLight = Color(0xFFE4E4DE)
+    val blockSoftDark = Color(0xFF26262B)
+    val blockSoftLight = Color(0xFFEFEFEB)
+    val hatchDark = 0xFF232327.toInt()
     val hatchLight = 0xFFF0F0EC.toInt()
     val textDark = Color(0xFFF2F2F2)
     val textLight = Color(0xFF111113)
@@ -54,12 +62,28 @@ object WidgetTheme {
     val greenLight = Color(0xFF15803D)
     val redDark = Color(0xFFF07A70)
     val redLight = Color(0xFFC2362B)
+    val amberDark = Color(0xFFD5A75F)
+    val amberLight = Color(0xFFB47D1C)
+
+    const val AMBER_DARK_ARGB = 0xFFD5A75F.toInt()
+    const val AMBER_LIGHT_ARGB = 0xFFB47D1C.toInt()
+    const val GREEN_DARK_ARGB = 0xFF35C26B.toInt()
+    const val GREEN_LIGHT_ARGB = 0xFF15803D.toInt()
+    const val RED_DARK_ARGB = 0xFFF07A70.toInt()
+    const val RED_LIGHT_ARGB = 0xFFC2362B.toInt()
+    const val MUTED_DARK_ARGB = 0xFF8A8C90.toInt()
+    const val MUTED_LIGHT_ARGB = 0xFF5C5E63.toInt()
+    const val INK_DARK_ARGB = 0xFFF2F2F2.toInt()
+    const val INK_LIGHT_ARGB = 0xFF111113.toInt()
 
     val cardBg = ColorProvider(day = cardLight, night = cardDark)
+    val blockBg = ColorProvider(day = blockLight, night = blockDark)
+    val blockSoftBg = ColorProvider(day = blockSoftLight, night = blockSoftDark)
     val textPrimary = ColorProvider(day = textLight, night = textDark)
     val textMuted = ColorProvider(day = mutedLight, night = mutedDark)
     val green = ColorProvider(day = greenLight, night = greenDark)
     val red = ColorProvider(day = redLight, night = redDark)
+    val amber = ColorProvider(day = amberLight, night = amberDark)
 
     fun isDark(context: Context): Boolean {
         return (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -69,6 +93,12 @@ object WidgetTheme {
     fun dpToPx(context: Context, dp: Float): Float {
         return dp * context.resources.displayMetrics.density
     }
+
+    fun inkArgb(isDark: Boolean): Int = if (isDark) INK_DARK_ARGB else INK_LIGHT_ARGB
+    fun mutedArgb(isDark: Boolean): Int = if (isDark) MUTED_DARK_ARGB else MUTED_LIGHT_ARGB
+    fun greenArgb(isDark: Boolean): Int = if (isDark) GREEN_DARK_ARGB else GREEN_LIGHT_ARGB
+    fun redArgb(isDark: Boolean): Int = if (isDark) RED_DARK_ARGB else RED_LIGHT_ARGB
+    fun amberArgb(isDark: Boolean): Int = if (isDark) AMBER_DARK_ARGB else AMBER_LIGHT_ARGB
 
     /**
      * Genera un bitmap con fondo hatch diagonal 135° cada 9dp, bloque de progreso opcional
@@ -101,12 +131,10 @@ object WidgetTheme {
         canvas.save()
         canvas.clipPath(clipPath)
 
-        // Base color
         if (fillCardBase) {
             canvas.drawColor(if (isDark) 0xFF1B1B1D.toInt() else 0xFFFFFFFF.toInt())
         }
 
-        // Diagonal 135° hatch every 9dp (2dp dark / 1.5dp light)
         val hatchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (isDark) hatchDark else hatchLight
             strokeWidth = (if (isDark) 2f else 1.5f) * density
@@ -119,13 +147,13 @@ object WidgetTheme {
             x += step
         }
 
-        // Progress block
         val clamped = pct.coerceIn(0, 100)
         if (clamped > 0) {
             val blockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (isDark) 0xFF35353B.toInt() else 0xFFE2E2DC.toInt()
+                color = if (isDark) 0xFF323238.toInt() else 0xFFE4E4DE.toInt()
                 style = Paint.Style.FILL
             }
+            val blockRadius = (cornerRadiusDp - 2f).coerceAtLeast(8f) * density
             val blockRect = if (verticalFill) {
                 val filledH = h * (clamped / 100f)
                 RectF(0f, h - filledH, w.toFloat(), h.toFloat())
@@ -133,16 +161,15 @@ object WidgetTheme {
                 val filledW = w * (clamped / 100f)
                 RectF(0f, 0f, filledW, h.toFloat())
             }
-            canvas.drawRoundRect(blockRect, radius, radius, blockPaint)
+            canvas.drawRoundRect(blockRect, blockRadius, blockRadius, blockPaint)
         }
 
-        // Optional watermark icon at 7% opacity clipped to bottom-right corner
         if (watermarkRes != null) {
             ContextCompat.getDrawable(context, watermarkRes)?.mutate()?.let { raw ->
                 val wrapped = DrawableCompat.wrap(raw)
-                val tint = if (isDark) 0xFFF2F2F2.toInt() else 0xFF111113.toInt()
+                val tint = inkArgb(isDark)
                 DrawableCompat.setTint(wrapped, tint)
-                wrapped.alpha = (255 * 0.07f).roundToInt()
+                wrapped.alpha = (255 * 0.06f).roundToInt()
                 val sizePx = (watermarkSizeDp * density).roundToInt()
                 val offsetPx = (watermarkOffsetDp * density).roundToInt()
                 val left = w - sizePx - offsetPx
@@ -153,6 +180,22 @@ object WidgetTheme {
         }
 
         canvas.restore()
+        return bitmap
+    }
+
+    /**
+     * Genera un círculo sólido nítido para indicadores pequeños (stale dot, estado de hábito).
+     */
+    fun dotBitmap(context: Context, colorArgb: Int, sizeDp: Float): Bitmap {
+        val px = max(2, dpToPx(context, sizeDp).roundToInt())
+        val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colorArgb
+            style = Paint.Style.FILL
+        }
+        val r = px / 2f
+        canvas.drawCircle(r, r, r, paint)
         return bitmap
     }
 
@@ -207,36 +250,79 @@ object WidgetTheme {
     }
 
     fun bigNumberSizeSp(met: Int, total: Int): Float {
-        return if (met.toString().length + total.toString().length > 4) 38f else 56f
+        return if (met.toString().length + total.toString().length > 4) 38f else 52f
     }
 }
 
 @Composable
-fun StaleOrEmptyCard(
+fun StaleDot(context: Context, isDark: Boolean, sizeDp: Float = 6f) {
+    val bmp = WidgetTheme.dotBitmap(context, WidgetTheme.amberArgb(isDark), sizeDp)
+    Image(
+        provider = ImageProvider(bmp),
+        contentDescription = null,
+        modifier = GlanceModifier.size(sizeDp.dp),
+    )
+}
+
+@Composable
+fun StaleChip(context: Context, isDark: Boolean, compact: Boolean = false) {
+    Row(
+        modifier = GlanceModifier
+            .cornerRadius(99.dp)
+            .background(WidgetTheme.blockSoftBg)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StaleDot(context, isDark, sizeDp = 5f)
+        Spacer(modifier = GlanceModifier.width(4.dp))
+        Text(
+            text = if (compact) "ayer" else "ayer · abrir",
+            maxLines = 1,
+            style = TextStyle(
+                color = WidgetTheme.textMuted,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium,
+            ),
+        )
+    }
+}
+
+@Composable
+fun EmptyWidgetCard(
     context: Context,
     text: String,
-    @DrawableRes watermarkRes: Int,
+    @DrawableRes iconRes: Int,
+    isTiny: Boolean,
     widthDp: Float,
     heightDp: Float,
     onClick: Action,
 ) {
     val isDark = WidgetTheme.isDark(context)
+    val radius = if (isTiny) 22f else 26f
     val bg = WidgetTheme.renderProgressBitmap(
         context = context,
         isDark = isDark,
-        widthDp = widthDp,
-        heightDp = heightDp,
-        cornerRadiusDp = 26f,
+        widthDp = widthDp.coerceAtLeast(80f),
+        heightDp = heightDp.coerceAtLeast(80f),
+        cornerRadiusDp = radius,
         pct = 0,
         verticalFill = true,
         fillCardBase = true,
-        watermarkRes = watermarkRes,
-        watermarkSizeDp = if (widthDp >= 200f) 128f else 88f,
-        watermarkOffsetDp = if (widthDp >= 200f) -22f else -18f,
+        watermarkRes = if (isTiny) null else iconRes,
+        watermarkSizeDp = if (widthDp >= 220f) 112f else 78f,
+        watermarkOffsetDp = if (widthDp >= 220f) -20f else -16f,
     )
+    val iconBmp = WidgetTheme.tintedIconBitmap(
+        context = context,
+        resId = iconRes,
+        colorArgb = WidgetTheme.mutedArgb(isDark),
+        sizeDp = if (isTiny) 15f else 18f,
+    )
+
     Box(
         modifier = GlanceModifier.fillMaxSize().clickable(onClick),
-        contentAlignment = Alignment.BottomStart,
+        contentAlignment = Alignment.TopStart,
     ) {
         Image(
             provider = ImageProvider(bg),
@@ -244,14 +330,26 @@ fun StaleOrEmptyCard(
             contentScale = ContentScale.FillBounds,
             modifier = GlanceModifier.fillMaxSize(),
         )
-        Text(
-            text = text,
-            modifier = GlanceModifier.padding(16.dp),
-            style = TextStyle(
-                color = WidgetTheme.textPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-        )
+        Column(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .padding(if (isTiny) 10.dp else 14.dp),
+        ) {
+            Image(
+                provider = ImageProvider(iconBmp),
+                contentDescription = null,
+                modifier = GlanceModifier.size(if (isTiny) 15.dp else 18.dp),
+            )
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            Text(
+                text = text,
+                maxLines = 2,
+                style = TextStyle(
+                    color = WidgetTheme.textMuted,
+                    fontSize = if (isTiny) 11.sp else 14.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+        }
     }
 }

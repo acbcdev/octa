@@ -22,18 +22,26 @@ export type NativeTimerDeps = {
   notify: (message: string) => void
 }
 
-async function defaultLoadPlugin(): Promise<NativeTimerPlugin | null> {
+// Boxed to avoid returning Capacitor's Proxy directly from an async function: JS thenable
+// assimilation would call `LocalNotifications.then()` and hang the promise.
+async function loadDefaultPlugin(): Promise<{ plugin: NativeTimerPlugin } | null> {
   if (!isNative()) return null
   try {
     const { LocalNotifications } = await import("@capacitor/local-notifications")
-    return LocalNotifications
+    return { plugin: LocalNotifications }
   } catch {
     return null
   }
 }
 
 export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): TimerEffects {
-  const loadPlugin = deps.loadPlugin ?? defaultLoadPlugin
+  const customLoad = deps.loadPlugin
+  const loadBox = customLoad
+    ? async () => {
+        const plugin = await customLoad()
+        return plugin ? { plugin } : null
+      }
+    : loadDefaultPlugin
   const notify = deps.notify ?? ((message: string) => toast.success(message))
 
   // Cola secuencial: TimerEffects es síncrono, así garantizamos que cancelar siempre corre antes
@@ -43,9 +51,9 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
   const enqueue = (task: (plugin: NativeTimerPlugin) => Promise<void>) => {
     queue = queue.then(async () => {
       try {
-        const plugin = await loadPlugin()
-        if (!plugin) return
-        await task(plugin)
+        const box = await loadBox()
+        if (!box) return
+        await task(box.plugin)
       } catch {
         // Un APK viejo sin el plugin o un error de permiso no debe romper el flujo del cronómetro.
       }

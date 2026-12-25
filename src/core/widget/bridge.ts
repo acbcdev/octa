@@ -6,13 +6,20 @@ type WidgetBridgePlugin = {
   consumePendingRoute?(): Promise<{ route: string | null }>
 }
 
-let pluginPromise: Promise<WidgetBridgePlugin | null> | null = null
+type PluginBox = { plugin: WidgetBridgePlugin }
 
-function loadPlugin(): Promise<WidgetBridgePlugin | null> {
+let pluginPromise: Promise<PluginBox | null> | null = null
+
+// Capacitor's registerPlugin returns a Proxy that traps every property, including `.then`.
+// Returning the Proxy directly from `.then()` triggers JS thenable assimilation and invokes
+// `WidgetBridge.then()`, hanging the promise forever. Keep it boxed in a plain object.
+function loadPlugin(): Promise<PluginBox | null> {
   if (!isNative()) return Promise.resolve(null)
   if (!pluginPromise) {
     pluginPromise = import("@capacitor/core")
-      .then(({ registerPlugin }) => registerPlugin<WidgetBridgePlugin>("WidgetBridge"))
+      .then(({ registerPlugin }) => ({
+        plugin: registerPlugin<WidgetBridgePlugin>("WidgetBridge"),
+      }))
       .catch(() => null)
   }
   return pluginPromise
@@ -27,7 +34,8 @@ export async function setWidgetSummary(
   icons?: Record<string, string>,
 ): Promise<void> {
   if (!isNative()) return
-  const plugin = await loadPlugin()
+  const box = await loadPlugin()
+  const plugin = box?.plugin
   if (!plugin?.setSummary) return
   try {
     const payload: WidgetPayload =
@@ -40,7 +48,8 @@ export async function setWidgetSummary(
 
 export async function consumePendingWidgetRoute(): Promise<string | null> {
   if (!isNative()) return null
-  const plugin = await loadPlugin()
+  const box = await loadPlugin()
+  const plugin = box?.plugin
   if (!plugin?.consumePendingRoute) return null
   try {
     const result = await plugin.consumePendingRoute()

@@ -35,6 +35,7 @@ data class WidgetStatsDay(
     val total: Int,
     val progress: Float,
     val full: Boolean,
+    val isGhost: Boolean = false,
 )
 
 data class StatsSummary(
@@ -104,6 +105,24 @@ object WidgetStore {
 
     fun isStale(summaryDay: String?, today: String = LocalDate.now().toString()): Boolean {
         return summaryDay.isNullOrBlank() || summaryDay != today
+    }
+
+    /**
+     * On day rollover, Stats keeps its historical days visible instead of blanking out:
+     * shifts the window by 1 day and appends a ghost slot for today until the app syncs.
+     */
+    fun rolloverStatsDays(
+        days: List<WidgetStatsDay>,
+        isStale: Boolean,
+    ): List<WidgetStatsDay> {
+        if (!isStale || days.isEmpty()) return days
+        return days.drop(1) + WidgetStatsDay(
+            met = 0,
+            total = 0,
+            progress = 0f,
+            full = false,
+            isGhost = true,
+        )
     }
 
     fun parseHabits(json: String?): HabitsSummary? {

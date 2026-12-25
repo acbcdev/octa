@@ -19,11 +19,13 @@ let channelReady = false
 // Serialize cancel+schedule passes so rapid snapshot updates never interleave.
 let queue: Promise<void> = Promise.resolve()
 
-async function loadPlugin(): Promise<LocalNotificationsPlugin | null> {
+// Boxed to avoid returning Capacitor's Proxy directly from an async function: JS thenable
+// assimilation would call `LocalNotifications.then()` and hang the promise.
+async function loadPlugin(): Promise<{ plugin: LocalNotificationsPlugin } | null> {
   if (!isNative()) return null
   try {
     const { LocalNotifications } = await import("@capacitor/local-notifications")
-    return LocalNotifications
+    return { plugin: LocalNotifications }
   } catch {
     return null
   }
@@ -38,7 +40,8 @@ export function useReminderSettings() {
 }
 
 export async function requestReminderPermission(): Promise<"granted" | "denied" | "unavailable"> {
-  const plugin = await loadPlugin()
+  const box = await loadPlugin()
+  const plugin = box?.plugin
   if (!plugin) return "unavailable"
   try {
     const status = await plugin.requestPermissions()
@@ -73,7 +76,8 @@ export function syncDailyReminders(
   if (!isNative()) return Promise.resolve()
 
   const run = async () => {
-    const plugin = await loadPlugin()
+    const box = await loadPlugin()
+    const plugin = box?.plugin
     if (!plugin) return
     try {
       await plugin.cancel({

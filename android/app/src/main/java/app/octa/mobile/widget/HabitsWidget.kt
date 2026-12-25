@@ -44,12 +44,17 @@ import app.octa.mobile.R
 class HabitsWidget : GlanceAppWidget() {
 
     companion object {
-        private val SMALL = DpSize(110.dp, 110.dp)
-        private val MEDIUM = DpSize(250.dp, 110.dp)
-        private val LARGE = DpSize(250.dp, 250.dp)
+        private val CELL_1x1 = DpSize(56.dp, 56.dp)
+        private val CELL_2x1 = DpSize(130.dp, 56.dp)
+        private val CELL_4x1 = DpSize(250.dp, 56.dp)
+        private val CELL_2x2 = DpSize(130.dp, 130.dp)
+        private val CELL_4x2 = DpSize(250.dp, 130.dp)
+        private val CELL_4x4 = DpSize(250.dp, 240.dp)
     }
 
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
+    override val sizeMode = SizeMode.Responsive(
+        setOf(CELL_1x1, CELL_2x1, CELL_4x1, CELL_2x2, CELL_4x2, CELL_4x4),
+    )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val raw = WidgetStore.readSummaryJson(context)
@@ -59,54 +64,69 @@ class HabitsWidget : GlanceAppWidget() {
         provideContent {
             val size = LocalSize.current
             val openApp = actionStartActivity<MainActivity>()
+            val isTiny = size.width < 130.dp && size.height < 130.dp
 
             when {
-                summary == null || isStale -> StaleOrEmptyCard(
+                summary == null -> EmptyWidgetCard(
                     context = context,
-                    text = "Abrí la app",
-                    watermarkRes = R.drawable.ic_widget_target,
-                    widthDp = size.width.value.coerceAtLeast(150f),
-                    heightDp = size.height.value.coerceAtLeast(150f),
+                    text = if (isTiny) "Sin datos" else "Abrí Octa",
+                    iconRes = R.drawable.ic_widget_target,
+                    isTiny = isTiny,
+                    widthDp = size.width.value,
+                    heightDp = size.height.value,
                     onClick = openApp,
                 )
 
-                summary.items.isEmpty() -> StaleOrEmptyCard(
+                summary.items.isEmpty() -> EmptyWidgetCard(
                     context = context,
                     text = "Sin hábitos",
-                    watermarkRes = R.drawable.ic_widget_target,
-                    widthDp = size.width.value.coerceAtLeast(150f),
-                    heightDp = size.height.value.coerceAtLeast(150f),
+                    iconRes = R.drawable.ic_widget_target,
+                    isTiny = isTiny,
+                    widthDp = size.width.value,
+                    heightDp = size.height.value,
                     onClick = openApp,
                 )
 
-                size.height >= 200.dp -> LargeHabits(context, summary, openApp)
-                size.width >= 200.dp -> MediumHabits(context, summary, openApp)
-                else -> SmallHabits(context, summary, openApp)
+                size.height < 130.dp && size.width < 130.dp -> TinyHabits(context, summary, isStale, openApp)
+                size.height < 130.dp && size.width < 250.dp -> CompactWideHabits(context, summary, isStale, openApp)
+                size.height < 130.dp -> StripHabits(context, summary, isStale, openApp)
+                size.width < 250.dp -> SquareHabits(context, summary, isStale, openApp)
+                size.height < 240.dp -> MediumHabits(context, summary, isStale, openApp)
+                else -> LargeHabits(context, summary, isStale, openApp)
             }
         }
     }
 }
 
 @Composable
-private fun SmallHabits(context: Context, summary: HabitsSummary, onClick: Action) {
+private fun TinyHabits(
+    context: Context,
+    summary: HabitsSummary,
+    isStale: Boolean,
+    onClick: Action,
+) {
     val isDark = WidgetTheme.isDark(context)
-    val pct = if (summary.total > 0) ((summary.met * 100f) / summary.total).toInt() else 0
-    val allDone = summary.total > 0 && summary.met >= summary.total
+    val displayMet = if (isStale) 0 else summary.met
+    val pct = if (!isStale && summary.total > 0) ((summary.met * 100f) / summary.total).toInt() else 0
+    val allDone = !isStale && summary.total > 0 && summary.met >= summary.total
     val bg = WidgetTheme.renderProgressBitmap(
         context = context,
         isDark = isDark,
-        widthDp = 170f,
-        heightDp = 170f,
-        cornerRadiusDp = 26f,
+        widthDp = 84f,
+        heightDp = 84f,
+        cornerRadiusDp = 22f,
         pct = pct,
         verticalFill = true,
         fillCardBase = true,
-        watermarkRes = R.drawable.ic_widget_target,
-        watermarkSizeDp = 88f,
-        watermarkOffsetDp = -18f,
     )
-    val bigSize = WidgetTheme.bigNumberSizeSp(summary.met, summary.total)
-    val denomSize = (bigSize * 0.45f)
+    val targetBmp = WidgetTheme.tintedIconBitmap(
+        context = context,
+        resId = R.drawable.ic_widget_target,
+        colorArgb = WidgetTheme.mutedArgb(isDark),
+        sizeDp = 14f,
+    )
+    val digits = displayMet.toString().length + summary.total.toString().length
+    val numSize = if (digits > 3) 22f else 28f
 
     Box(
         modifier = GlanceModifier.fillMaxSize().clickable(onClick),
@@ -119,23 +139,374 @@ private fun SmallHabits(context: Context, summary: HabitsSummary, onClick: Actio
             modifier = GlanceModifier.fillMaxSize(),
         )
         Column(
-            modifier = GlanceModifier.fillMaxSize().padding(16.dp),
-            verticalAlignment = Alignment.Vertical.Top,
+            modifier = GlanceModifier.fillMaxSize().padding(10.dp),
         ) {
-            Text(
-                text = "Hábitos",
-                style = TextStyle(
-                    color = WidgetTheme.textMuted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-            )
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    provider = ImageProvider(targetBmp),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(14.dp),
+                )
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                if (isStale) {
+                    StaleDot(context, isDark, sizeDp = 5f)
+                } else if (allDone) {
+                    val checkBmp = WidgetTheme.tintedIconBitmap(
+                        context,
+                        R.drawable.ic_widget_check,
+                        WidgetTheme.greenArgb(isDark),
+                        13f,
+                    )
+                    Image(
+                        provider = ImageProvider(checkBmp),
+                        contentDescription = null,
+                        modifier = GlanceModifier.size(13.dp),
+                    )
+                }
+            }
             Spacer(modifier = GlanceModifier.defaultWeight())
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = "${summary.met}",
+                    text = "$displayMet",
+                    maxLines = 1,
                     style = TextStyle(
-                        color = if (allDone) WidgetTheme.green else WidgetTheme.textPrimary,
+                        color = when {
+                            isStale -> WidgetTheme.textMuted
+                            allDone -> WidgetTheme.green
+                            else -> WidgetTheme.textPrimary
+                        },
+                        fontSize = numSize.sp,
+                        fontWeight = if (isDark) FontWeight.Normal else FontWeight.Medium,
+                    ),
+                )
+                Text(
+                    text = "/${summary.total}",
+                    maxLines = 1,
+                    modifier = GlanceModifier.padding(bottom = 3.dp, start = 1.dp),
+                    style = TextStyle(
+                        color = WidgetTheme.textMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactWideHabits(
+    context: Context,
+    summary: HabitsSummary,
+    isStale: Boolean,
+    onClick: Action,
+) {
+    val isDark = WidgetTheme.isDark(context)
+    val displayMet = if (isStale) 0 else summary.met
+    val pct = if (!isStale && summary.total > 0) ((summary.met * 100f) / summary.total).toInt() else 0
+    val allDone = !isStale && summary.total > 0 && summary.met >= summary.total
+    val bg = WidgetTheme.renderProgressBitmap(
+        context = context,
+        isDark = isDark,
+        widthDp = 176f,
+        heightDp = 82f,
+        cornerRadiusDp = 24f,
+        pct = pct,
+        verticalFill = false,
+        fillCardBase = true,
+    )
+    val digits = displayMet.toString().length + summary.total.toString().length
+    val numSize = if (digits > 3) 26f else 32f
+    val nextLabel = when {
+        isStale -> "Tocar para hoy"
+        allDone -> "Todo hecho"
+        else -> summary.items.firstOrNull { it.status == "pending" || it.status == "over" }?.name ?: "Todo hecho"
+    }
+    val dots = summary.items.take(4)
+
+    Box(
+        modifier = GlanceModifier.fillMaxSize().clickable(onClick),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        Image(
+            provider = ImageProvider(bg),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = GlanceModifier.fillMaxSize(),
+        )
+        Column(
+            modifier = GlanceModifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Hábitos",
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = WidgetTheme.textMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                )
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                if (isStale) {
+                    StaleChip(context, isDark, compact = true)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        dots.forEachIndexed { idx, item ->
+                            if (idx > 0) Spacer(modifier = GlanceModifier.width(4.dp))
+                            val colorArgb = when (item.status) {
+                                "done", "clean" -> WidgetTheme.greenArgb(isDark)
+                                "over" -> WidgetTheme.redArgb(isDark)
+                                else -> WidgetTheme.mutedArgb(isDark)
+                            }
+                            val dotBmp = WidgetTheme.dotBitmap(context, colorArgb, 6f)
+                            Image(
+                                provider = ImageProvider(dotBmp),
+                                contentDescription = null,
+                                modifier = GlanceModifier.size(6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "$displayMet",
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = when {
+                                isStale -> WidgetTheme.textMuted
+                                allDone -> WidgetTheme.green
+                                else -> WidgetTheme.textPrimary
+                            },
+                            fontSize = numSize.sp,
+                            fontWeight = if (isDark) FontWeight.Normal else FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        text = "/${summary.total}",
+                        maxLines = 1,
+                        modifier = GlanceModifier.padding(bottom = 4.dp, start = 1.dp),
+                        style = TextStyle(
+                            color = WidgetTheme.textMuted,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                    )
+                }
+                Spacer(modifier = GlanceModifier.width(8.dp))
+                Text(
+                    text = nextLabel,
+                    maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight().padding(bottom = 4.dp),
+                    style = TextStyle(
+                        color = WidgetTheme.textMuted,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.End,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StripHabits(
+    context: Context,
+    summary: HabitsSummary,
+    isStale: Boolean,
+    onClick: Action,
+) {
+    val isDark = WidgetTheme.isDark(context)
+    val visible = summary.items.take(5)
+    val emptySlots = (5 - visible.size).coerceAtLeast(0)
+    val iconColor = if (isStale) WidgetTheme.mutedArgb(isDark) else WidgetTheme.inkArgb(isDark)
+    val greenColor = WidgetTheme.greenArgb(isDark)
+
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .cornerRadius(24.dp)
+            .background(WidgetTheme.cardBg)
+            .padding(6.dp)
+            .clickable(onClick),
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            visible.forEachIndexed { index, item ->
+                if (index > 0) Spacer(modifier = GlanceModifier.width(6.dp))
+                val tileBg = WidgetTheme.renderProgressBitmap(
+                    context = context,
+                    isDark = isDark,
+                    widthDp = 64f,
+                    heightDp = 70f,
+                    cornerRadiusDp = 16.dp.value,
+                    pct = if (isStale) 0 else item.pct,
+                    verticalFill = true,
+                    fillCardBase = false,
+                )
+                val iconBitmap = WidgetTheme.resolveIconBitmap(
+                    context = context,
+                    icons = summary.icons,
+                    key = item.icon,
+                    fallbackRes = R.drawable.ic_widget_target,
+                    iconColor = iconColor,
+                    sizeDp = 16f,
+                )
+
+                Box(
+                    modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        provider = ImageProvider(tileBg),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = GlanceModifier.fillMaxSize(),
+                    )
+                    Column(
+                        modifier = GlanceModifier
+                            .fillMaxSize()
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            provider = ImageProvider(iconBitmap),
+                            contentDescription = null,
+                            modifier = GlanceModifier.size(16.dp),
+                        )
+                        Spacer(modifier = GlanceModifier.defaultWeight())
+                        if (!isStale && item.status == "done") {
+                            val checkBmp = WidgetTheme.tintedIconBitmap(
+                                context,
+                                R.drawable.ic_widget_check,
+                                greenColor,
+                                13f,
+                            )
+                            Image(
+                                provider = ImageProvider(checkBmp),
+                                contentDescription = null,
+                                modifier = GlanceModifier.size(13.dp),
+                            )
+                        } else {
+                            Text(
+                                text = if (isStale) "—" else item.compactValueText,
+                                maxLines = 1,
+                                style = TextStyle(
+                                    color = when {
+                                        isStale -> WidgetTheme.textMuted
+                                        item.status == "clean" -> WidgetTheme.green
+                                        item.status == "over" -> WidgetTheme.red
+                                        else -> WidgetTheme.textMuted
+                                    },
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                ),
+                            )
+                        }
+                        Text(
+                            text = item.name,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = if (isStale) WidgetTheme.textMuted else WidgetTheme.textPrimary,
+                                fontSize = 10.sp,
+                                textAlign = TextAlign.Center,
+                            ),
+                        )
+                    }
+                }
+            }
+            repeat(emptySlots) {
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                Spacer(modifier = GlanceModifier.defaultWeight())
+            }
+        }
+    }
+}
+
+@Composable
+private fun SquareHabits(
+    context: Context,
+    summary: HabitsSummary,
+    isStale: Boolean,
+    onClick: Action,
+) {
+    val isDark = WidgetTheme.isDark(context)
+    val displayMet = if (isStale) 0 else summary.met
+    val pct = if (!isStale && summary.total > 0) ((summary.met * 100f) / summary.total).toInt() else 0
+    val allDone = !isStale && summary.total > 0 && summary.met >= summary.total
+    val bg = WidgetTheme.renderProgressBitmap(
+        context = context,
+        isDark = isDark,
+        widthDp = 170f,
+        heightDp = 170f,
+        cornerRadiusDp = 26f,
+        pct = pct,
+        verticalFill = true,
+        fillCardBase = true,
+        watermarkRes = R.drawable.ic_widget_target,
+        watermarkSizeDp = 84f,
+        watermarkOffsetDp = -16f,
+    )
+    val bigSize = WidgetTheme.bigNumberSizeSp(displayMet, summary.total)
+    val denomSize = bigSize * 0.45f
+
+    Box(
+        modifier = GlanceModifier.fillMaxSize().clickable(onClick),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        Image(
+            provider = ImageProvider(bg),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = GlanceModifier.fillMaxSize(),
+        )
+        Column(
+            modifier = GlanceModifier.fillMaxSize().padding(14.dp),
+            verticalAlignment = Alignment.Vertical.Top,
+        ) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Hábitos",
+                    style = TextStyle(
+                        color = WidgetTheme.textMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                )
+                if (isStale) {
+                    Spacer(modifier = GlanceModifier.defaultWeight())
+                    StaleChip(context, isDark, compact = true)
+                }
+            }
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = "$displayMet",
+                    style = TextStyle(
+                        color = when {
+                            isStale -> WidgetTheme.textMuted
+                            allDone -> WidgetTheme.green
+                            else -> WidgetTheme.textPrimary
+                        },
                         fontSize = bigSize.sp,
                         fontWeight = if (isDark) FontWeight.Normal else FontWeight.Medium,
                     ),
@@ -150,17 +521,31 @@ private fun SmallHabits(context: Context, summary: HabitsSummary, onClick: Actio
                     ),
                 )
             }
+            if (isStale) {
+                Text(
+                    text = "Ayer: ${summary.met}/${summary.total}",
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = WidgetTheme.textMuted,
+                        fontSize = 11.sp,
+                    ),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MediumHabits(context: Context, summary: HabitsSummary, onClick: Action) {
+private fun MediumHabits(
+    context: Context,
+    summary: HabitsSummary,
+    isStale: Boolean,
+    onClick: Action,
+) {
     val isDark = WidgetTheme.isDark(context)
-    val visible = summary.items.take(5)
-    val emptySlots = (5 - visible.size).coerceAtLeast(0)
-    val iconColor = if (isDark) 0xFFF2F2F2.toInt() else 0xFF111113.toInt()
-    val greenColor = if (isDark) 0xFF35C26B.toInt() else 0xFF15803D.toInt()
+    val iconColor = if (isStale) WidgetTheme.mutedArgb(isDark) else WidgetTheme.inkArgb(isDark)
+    val greenColor = WidgetTheme.greenArgb(isDark)
+    val visible = summary.items.take(4)
 
     Box(
         modifier = GlanceModifier
@@ -170,111 +555,40 @@ private fun MediumHabits(context: Context, summary: HabitsSummary, onClick: Acti
             .padding(8.dp)
             .clickable(onClick),
     ) {
-        Row(
-            modifier = GlanceModifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Column(modifier = GlanceModifier.fillMaxSize()) {
             visible.forEachIndexed { index, item ->
-                if (index > 0) Spacer(modifier = GlanceModifier.width(8.dp))
-                val tileBg = WidgetTheme.renderProgressBitmap(
+                if (index > 0) Spacer(modifier = GlanceModifier.height(6.dp))
+                HabitRow(
                     context = context,
                     isDark = isDark,
-                    widthDp = 64f,
-                    heightDp = 140f,
-                    cornerRadiusDp = 18f,
-                    pct = item.pct,
-                    verticalFill = true,
-                    fillCardBase = false,
-                )
-                val iconBitmap = WidgetTheme.resolveIconBitmap(
-                    context = context,
-                    icons = summary.icons,
-                    key = item.icon,
-                    fallbackRes = R.drawable.ic_widget_target,
+                    summary = summary,
+                    item = item,
+                    isStale = isStale,
                     iconColor = iconColor,
-                    sizeDp = 22f,
+                    greenColor = greenColor,
+                    rowHeightDp = 36f,
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
                 )
-
-                Box(
-                    modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        provider = ImageProvider(tileBg),
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = GlanceModifier.fillMaxSize(),
-                    )
-                    Column(
-                        modifier = GlanceModifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Image(
-                            provider = ImageProvider(iconBitmap),
-                            contentDescription = null,
-                            modifier = GlanceModifier.size(22.dp),
-                        )
-                        Spacer(modifier = GlanceModifier.defaultWeight())
-                        if (item.status == "done") {
-                            val checkBmp = WidgetTheme.tintedIconBitmap(
-                                context,
-                                R.drawable.ic_widget_check,
-                                greenColor,
-                                16f,
-                            )
-                            Image(
-                                provider = ImageProvider(checkBmp),
-                                contentDescription = null,
-                                modifier = GlanceModifier.size(16.dp),
-                            )
-                        } else {
-                            Text(
-                                text = item.compactValueText,
-                                maxLines = 1,
-                                style = TextStyle(
-                                    color = when (item.status) {
-                                        "clean" -> WidgetTheme.green
-                                        "over" -> WidgetTheme.red
-                                        else -> WidgetTheme.textMuted
-                                    },
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = TextAlign.Center,
-                                ),
-                            )
-                        }
-                        Spacer(modifier = GlanceModifier.height(2.dp))
-                        Text(
-                            text = item.name,
-                            maxLines = 2,
-                            style = TextStyle(
-                                color = WidgetTheme.textPrimary,
-                                fontSize = 11.sp,
-                                textAlign = TextAlign.Center,
-                            ),
-                        )
-                    }
-                }
-            }
-            repeat(emptySlots) {
-                Spacer(modifier = GlanceModifier.width(8.dp))
-                Spacer(modifier = GlanceModifier.defaultWeight())
             }
         }
     }
 }
 
 @Composable
-private fun LargeHabits(context: Context, summary: HabitsSummary, onClick: Action) {
+private fun LargeHabits(
+    context: Context,
+    summary: HabitsSummary,
+    isStale: Boolean,
+    onClick: Action,
+) {
     val isDark = WidgetTheme.isDark(context)
-    val iconColor = if (isDark) 0xFFF2F2F2.toInt() else 0xFF111113.toInt()
-    val greenColor = if (isDark) 0xFF35C26B.toInt() else 0xFF15803D.toInt()
+    val iconColor = if (isStale) WidgetTheme.mutedArgb(isDark) else WidgetTheme.inkArgb(isDark)
+    val greenColor = WidgetTheme.greenArgb(isDark)
     val size = LocalSize.current
     val count = summary.items.size
     val availableHeightDp = size.height.value - 16f - (count - 1) * 6f
     val rowHeightDp = if (count > 0) availableHeightDp / count else 0f
-    val expandRows = count in 1..5 && rowHeightDp >= 46f
+    val expandRows = count in 1..5 && rowHeightDp >= 44f
 
     Box(
         modifier = GlanceModifier
@@ -293,6 +607,7 @@ private fun LargeHabits(context: Context, summary: HabitsSummary, onClick: Actio
                         isDark = isDark,
                         summary = summary,
                         item = item,
+                        isStale = isStale,
                         iconColor = iconColor,
                         greenColor = greenColor,
                         rowHeightDp = rowHeightDp,
@@ -309,10 +624,11 @@ private fun LargeHabits(context: Context, summary: HabitsSummary, onClick: Actio
                             isDark = isDark,
                             summary = summary,
                             item = item,
+                            isStale = isStale,
                             iconColor = iconColor,
                             greenColor = greenColor,
-                            rowHeightDp = 46f,
-                            modifier = GlanceModifier.fillMaxWidth().height(46.dp),
+                            rowHeightDp = 44f,
+                            modifier = GlanceModifier.fillMaxWidth().height(44.dp),
                         )
                     }
                 }
@@ -327,6 +643,7 @@ private fun HabitRow(
     isDark: Boolean,
     summary: HabitsSummary,
     item: WidgetHabitItem,
+    isStale: Boolean,
     iconColor: Int,
     greenColor: Int,
     rowHeightDp: Float,
@@ -336,9 +653,9 @@ private fun HabitRow(
         context = context,
         isDark = isDark,
         widthDp = 320f,
-        heightDp = rowHeightDp,
-        cornerRadiusDp = 18f,
-        pct = item.pct,
+        heightDp = rowHeightDp.coerceAtLeast(34f),
+        cornerRadiusDp = 16f,
+        pct = if (isStale) 0 else item.pct,
         verticalFill = false,
         fillCardBase = false,
     )
@@ -348,7 +665,7 @@ private fun HabitRow(
         key = item.icon,
         fallbackRes = R.drawable.ic_widget_target,
         iconColor = iconColor,
-        sizeDp = 20f,
+        sizeDp = 18f,
     )
 
     Box(
@@ -362,13 +679,13 @@ private fun HabitRow(
             modifier = GlanceModifier.fillMaxSize(),
         )
         Row(
-            modifier = GlanceModifier.fillMaxSize().padding(horizontal = 14.dp),
+            modifier = GlanceModifier.fillMaxSize().padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
                 provider = ImageProvider(iconBitmap),
                 contentDescription = null,
-                modifier = GlanceModifier.size(20.dp),
+                modifier = GlanceModifier.size(18.dp),
             )
             Spacer(modifier = GlanceModifier.width(10.dp))
             Text(
@@ -376,35 +693,36 @@ private fun HabitRow(
                 maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(),
                 style = TextStyle(
-                    color = WidgetTheme.textPrimary,
-                    fontSize = 14.sp,
+                    color = if (isStale) WidgetTheme.textMuted else WidgetTheme.textPrimary,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                 ),
             )
             Spacer(modifier = GlanceModifier.width(8.dp))
-            if (item.status == "done") {
+            if (!isStale && item.status == "done") {
                 val checkBmp = WidgetTheme.tintedIconBitmap(
                     context,
                     R.drawable.ic_widget_check,
                     greenColor,
-                    18f,
+                    16f,
                 )
                 Image(
                     provider = ImageProvider(checkBmp),
                     contentDescription = null,
-                    modifier = GlanceModifier.size(18.dp),
+                    modifier = GlanceModifier.size(16.dp),
                 )
             } else {
                 Text(
-                    text = item.valueText,
+                    text = if (isStale) "—" else item.valueText,
                     maxLines = 1,
                     style = TextStyle(
-                        color = when (item.status) {
-                            "clean" -> WidgetTheme.green
-                            "over" -> WidgetTheme.red
+                        color = when {
+                            isStale -> WidgetTheme.textMuted
+                            item.status == "clean" -> WidgetTheme.green
+                            item.status == "over" -> WidgetTheme.red
                             else -> WidgetTheme.textMuted
                         },
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Medium,
                     ),

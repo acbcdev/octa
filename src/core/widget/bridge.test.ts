@@ -60,6 +60,35 @@ describe("setWidgetSummary", () => {
     })
   })
 
+  it("no se cuelga cuando registerPlugin devuelve un Proxy de Capacitor que intercepta .then", async () => {
+    const setSummary = vi.fn().mockResolvedValue(undefined)
+    const consumePendingRoute = vi.fn().mockResolvedValue({ route: "/notebook/n1" })
+    const thenTrap = vi.fn(() => {
+      throw new Error('should not invoke "WidgetBridge.then()"')
+    })
+    const capacitorProxy = new Proxy(
+      {},
+      {
+        get(_, prop) {
+          if (prop === "setSummary") return setSummary
+          if (prop === "consumePendingRoute") return consumePendingRoute
+          if (prop === "then") return thenTrap
+          return () => Promise.reject(new Error(`unimplemented: ${String(prop)}`))
+        },
+      },
+    )
+    isNativeMock.mockReturnValue(true)
+    registerPluginMock.mockReturnValue(capacitorProxy)
+
+    const { setWidgetSummary, consumePendingWidgetRoute } = await import("./bridge")
+    await setWidgetSummary(sampleSummary)
+    const route = await consumePendingWidgetRoute()
+
+    expect(thenTrap).not.toHaveBeenCalled()
+    expect(setSummary).toHaveBeenCalledTimes(1)
+    expect(route).toBe("/notebook/n1")
+  })
+
   it("no crashea si el APK viejo no tiene el plugin o tira error", async () => {
     const setSummary = vi.fn().mockRejectedValue(new Error("unimplemented"))
     isNativeMock.mockReturnValue(true)

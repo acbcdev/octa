@@ -145,6 +145,27 @@ describe("syncDailyReminders", () => {
     expect(pluginMocks.schedule).not.toHaveBeenCalled()
   })
 
+  it("does not invoke .then when LocalNotifications is a Capacitor Proxy", async () => {
+    const thenTrap = vi.fn(() => {
+      throw new Error('should not invoke "LocalNotifications.then()"')
+    })
+    const proxy = new Proxy(pluginMocks, {
+      get(target, prop) {
+        if (prop === "then") return thenTrap
+        return Reflect.get(target, prop)
+      },
+    })
+    loadPluginFactory.mockReturnValueOnce({ LocalNotifications: proxy })
+
+    const { syncDailyReminders } = await import("./reminder-scheduler")
+    const now = new Date(2026, 11, 22, 10, 0)
+
+    await syncDailyReminders(snapshot, { enabled: true, time: "20:00" }, now)
+
+    expect(thenTrap).not.toHaveBeenCalled()
+    expect(pluginMocks.schedule).toHaveBeenCalledTimes(1)
+  })
+
   it("is a no-op on web without loading the plugin", async () => {
     setNative(false)
     const { syncDailyReminders } = await import("./reminder-scheduler")
