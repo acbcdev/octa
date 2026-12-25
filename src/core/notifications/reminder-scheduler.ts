@@ -1,5 +1,5 @@
 import { isNative } from "@/core/lib/native"
-import { useLocalStorage } from "@/core/lib/hooks/use-stored"
+import { useLocalStorage } from "@/core/hooks/use-stored"
 import type { Snapshot } from "@/core/store/types"
 import {
   allReminderIds,

@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 import type { LanguageModel } from "ai"
-import { setStored, useStored } from "@/core/lib/hooks/use-stored"
+import { setStored, useStored } from "@/core/hooks/use-stored"
 
 // Proveedores del Agente: por dispositivo, en localStorage (ADR 0027). Varios a la vez; cada uno
 // guarda su lista de modelos con visibilidad. `ModelEntry` es el punto de extensión de metadata

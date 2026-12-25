@@ -1,6 +1,6 @@
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details"
 import { BlockMath, InlineMath } from "@tiptap/extension-mathematics"
-import { Callout } from "@/core/components/callout"
+import { Callout } from "@/core/editor/callout"
 import { NODE, docToMarkdown, docToPlainText, markdownToDoc } from "@/core/lib/tiptap-markdown"
 import type { TiptapDoc } from "@/core/types/database"
 

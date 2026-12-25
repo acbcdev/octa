@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { Check, ChevronDown, Target } from "lucide-react"
 import { cn } from "@/core/lib/utils"
-import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { useIsMobile } from "@/core/hooks/use-mobile"
 import { ItemIcon } from "@/core/components/icon"
 import type { Habit } from "@/core/types/database"
 

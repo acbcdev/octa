@@ -1,4 +1,4 @@
-import type { Codec } from "@/core/lib/hooks/use-stored"
+import type { Codec } from "@/core/hooks/use-stored"
 import { habitState } from "@/core/store/derive"
 import type { Snapshot } from "@/core/store/types"
 

@@ -59,7 +59,7 @@ vi.mock("@/core/store", () => ({
   },
 }))
 
-vi.mock("@/core/components/editor", () => ({ Editor: () => <div data-testid="editor" /> }))
+vi.mock("@/core/editor", () => ({ Editor: () => <div data-testid="editor" /> }))
 
 function NoteIdProbe() {
   const { noteId } = useParams()

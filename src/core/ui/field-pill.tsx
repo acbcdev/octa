@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { cn } from "@/core/lib/utils"
-import { useEventListener } from "@/core/lib/hooks/use-event-listener"
-import { useKey } from "@/core/lib/hooks/use-key"
+import { useEventListener } from "@/core/hooks/use-event-listener"
+import { useKey } from "@/core/hooks/use-key"
 
 // Piel "fantasma" (ADR 0023 + prototipo notebook-form): sin fondo ni borde, del ancho del texto;
 // todo el pill —ícono incluido— abre. Dropdown con `rounded-menu`.

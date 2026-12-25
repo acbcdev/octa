@@ -34,7 +34,7 @@
       {
         // Chromium no inicia el arrastre nativo sobre un botón. El asa draggable ofrece la
         // semántica de botón, foco y apertura por Enter/Espacio/↓ (block-controls.test.tsx).
-        "files": ["src/core/components/block-controls.tsx"],
+        "files": ["src/core/editor/blocks/block-gutter.tsx"],
         "rules": ["react-doctor/prefer-tag-over-role"]
       },
       {

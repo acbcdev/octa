@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react"
 import { toast } from "sonner"
-import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { useIsMobile } from "@/core/hooks/use-mobile"
 import { cn } from "@/core/lib/utils"
 import { Button } from "@/core/ui/button"
 import {

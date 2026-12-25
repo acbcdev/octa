@@ -22,5 +22,5 @@ gz() { # sum of per-file gzip -6 sizes
 
 # shellcheck disable=SC2046
 check "initial load" "$(gz $(grep -oE '(src|href)="/assets/[^"]+\.js"' dist/index.html | sed -E 's|.*"/(.*)"|dist/\1|'))" "$INITIAL_KB"
-check "note-body" "$(gz dist/assets/note-body-*.js)" "$NOTE_BODY_KB"
+check "note-body + editor" "$(gz dist/assets/note-body-*.js dist/assets/editor-*.js)" "$NOTE_BODY_KB"
 exit $fail

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useReducer, type React
 import { useLocation, useMatch, useNavigate } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
 import type { Picked } from "@/core/agent/attachments"
-import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { useIsMobile } from "@/core/hooks/use-mobile"
 
 // Abrir desde otra pantalla guarda una entrada de regreso. Cambiar de hilo en la vista
 // expandida no agrega otro paso entre esa pantalla y el chat actual.

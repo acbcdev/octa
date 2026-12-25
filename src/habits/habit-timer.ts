@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { dayKey } from "@/core/lib/day"
-import { setStored, useStored } from "@/core/lib/hooks/use-stored"
+import { setStored, useStored } from "@/core/hooks/use-stored"
 import { deriveHabit, parseDay } from "@/core/store/derive"
 import { useHabitLog, useHabits, useSetDay } from "@/habits/habits.api"
 import { playDoneSound, unlockSound } from "@/habits/sound"

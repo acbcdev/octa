@@ -9,7 +9,7 @@ import type { TiptapDoc } from "@/core/types/database"
 const editorMounts = vi.fn()
 let lastOnChange: ((doc: TiptapDoc) => void) | undefined
 
-vi.mock("@/core/components/editor", () => ({
+vi.mock("@/core/editor", () => ({
   Editor: ({ onChange }: { onChange: (doc: TiptapDoc) => void }) => {
     lastOnChange = onChange
     useEffect(() => {

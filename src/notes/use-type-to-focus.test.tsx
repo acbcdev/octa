@@ -1,7 +1,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/react"
 import { useRef } from "react"
-import { Editor } from "@/core/components/editor"
-import type { EditorHandle } from "@/core/components/editor"
+import { Editor } from "@/core/editor"
+import type { EditorHandle } from "@/core/editor"
 import { useTypeToFocus } from "@/notes/use-type-to-focus"
 import type { TiptapDoc } from "@/core/types/database"
 

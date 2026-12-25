@@ -1,7 +1,7 @@
 import { createElement } from "react"
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import { dayKey } from "@/core/lib/day"
-import { setStored } from "@/core/lib/hooks/use-stored"
+import { setStored } from "@/core/hooks/use-stored"
 import {
   formatClock,
   HabitTimerHost,

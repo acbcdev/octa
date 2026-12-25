@@ -7,11 +7,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu"
-import { Editor } from "@/core/components/editor"
+import { Editor } from "@/core/editor"
 import { docToMarkdown, markdownToDoc } from "@/core/lib/tiptap-markdown"
 import { skillNameError, isEdited, type EffectiveSkill } from "@/core/agent/skills"
-import { useLatest } from "@/core/lib/hooks/use-latest"
-import { useDebouncedCallback } from "@/core/lib/hooks/use-debounced-callback"
+import { useLatest } from "@/core/hooks/use-latest"
+import { useDebouncedCallback } from "@/core/hooks/use-debounced-callback"
 import type { SkillDraft } from "@/agent/use-skill-editor"
 
 export type { SkillDraft }

@@ -10,7 +10,7 @@ vi.mock("@/core/store", async () => {
   return { store: localStore() }
 })
 
-vi.mock("@/core/components/editor", () => ({ Editor: () => <div data-testid="editor" /> }))
+vi.mock("@/core/editor", () => ({ Editor: () => <div data-testid="editor" /> }))
 
 let intersectionCallback: ((entries: { isIntersecting: boolean }[]) => void) | null = null
 class MockIntersectionObserver {

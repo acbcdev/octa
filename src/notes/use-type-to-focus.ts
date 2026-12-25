@@ -1,6 +1,6 @@
 import { useEffect } from "react"
-import type { EditorHandle } from "@/core/components/editor"
-import { isOverlayOpen } from "@/core/lib/hooks/use-safe-hotkeys"
+import type { EditorHandle } from "@/core/editor"
+import { isOverlayOpen } from "@/core/hooks/use-safe-hotkeys"
 
 // Type-to-focus (ADR 0017, regla v2 "las letras escriben, mod+ manda"): en una pantalla con
 // editor (Nota standalone, Notebook embebido), un keydown de letra a-z con el editor desenfocado

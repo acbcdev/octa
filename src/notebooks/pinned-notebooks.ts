@@ -1,4 +1,4 @@
-import { setStored, useLocalStorage, type Codec } from "@/core/lib/hooks/use-stored"
+import { setStored, useLocalStorage, type Codec } from "@/core/hooks/use-stored"
 
 // Pin es preferencia de UI pura (qué notebooks aparecen fijados en el sidebar), no dato de negocio:
 // localStorage alcanza, sin tabla ni migración. Apoyado en el seam compartido `useLocalStorage`

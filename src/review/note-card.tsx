@@ -5,7 +5,7 @@ import { Button } from "@/core/ui/button"
 import { Kbd, KbdGroup } from "@/core/ui/kbd"
 import { docToPlainText } from "@/core/lib/tiptap-markdown"
 import { MOD } from "@/core/lib/utils"
-import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { useIsMobile } from "@/core/hooks/use-mobile"
 import type { Notebook, Note } from "@/core/types/database"
 
 type Props = {

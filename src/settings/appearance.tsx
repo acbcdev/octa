@@ -1,6 +1,6 @@
 import { Button } from "@/core/ui/button"
-import { useSidebarCollapsed } from "@/core/lib/hooks/use-sidebar-collapsed"
-import { useTheme } from "@/core/lib/hooks/use-theme"
+import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
+import { useTheme } from "@/core/hooks/use-theme"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { RadiusPicker, ThemeSegment } from "@/settings/controls"
 import { Block, Group, Page, Row } from "@/settings/ui"

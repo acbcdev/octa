@@ -22,7 +22,7 @@ import {
 } from "@/core/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { useDeleteNote } from "@/notes/notes.api"
-import { focusHref } from "@/core/lib/hooks/use-focus-mode"
+import { focusHref } from "@/core/hooks/use-focus-mode"
 import { docToNotionMarkdown, downloadMarkdown } from "@/core/lib/tiptap-markdown"
 import type { Note, TiptapDoc } from "@/core/types/database"
 

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { useIsMobile } from "@/core/hooks/use-mobile"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/core/ui/drawer"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/core/ui/dialog"
 

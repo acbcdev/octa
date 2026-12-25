@@ -24,7 +24,7 @@ import { togglePinnedNotebook, usePinnedNotebookIds } from "@/notebooks/pinned-n
 import { useAllNoteRefs } from "@/notes/notes.api"
 import { useSidebar } from "@/core/ui/sidebar"
 import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
-import { useTheme } from "@/core/lib/hooks/use-theme"
+import { useTheme } from "@/core/hooks/use-theme"
 import {
   DropdownMenu,
   DropdownMenuContent,

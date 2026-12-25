@@ -1,5 +1,5 @@
 import { CHATS_KEY } from "@/core/agent/chats"
-import { setStored } from "@/core/lib/hooks/use-stored"
+import { setStored } from "@/core/hooks/use-stored"
 import { useState } from "react"
 import { AlertTriangle, Cloud, HardDrive } from "lucide-react"
 import { toast } from "sonner"

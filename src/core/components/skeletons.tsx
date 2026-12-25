@@ -2,7 +2,7 @@ import { Card } from "@/core/ui/card"
 import { Skeleton } from "@/core/ui/skeleton"
 import { readSample } from "@/core/lib/sample"
 import { HISTORY_DAYS } from "@/core/store/derive"
-import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { useIsMobile } from "@/core/hooks/use-mobile"
 import { PAGE_SIZE, PAGE_SIZE_MOBILE } from "@/notebooks/notebooks.api"
 
 // Placeholders con la forma del contenido real, no rectángulos genéricos. Se muestran solo en el

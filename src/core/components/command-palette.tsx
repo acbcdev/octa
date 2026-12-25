@@ -16,8 +16,8 @@ import {
 import { useAgentUi } from "@/agent/agent-ui"
 import { ItemIcon } from "@/core/components/icon"
 import { notebookJumps, sidebarNotebookGroups } from "@/core/components/sidebar-groups"
-import { useSidebarCollapsed } from "@/core/lib/hooks/use-sidebar-collapsed"
-import { useTheme } from "@/core/lib/hooks/use-theme"
+import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
+import { useTheme } from "@/core/hooks/use-theme"
 import { mod } from "@/core/lib/utils"
 import { store } from "@/core/store"
 import {

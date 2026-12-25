@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { ChevronLeft, ChevronRight, Moon, Play, Sun } from "lucide-react"
-import { RADII, useRadius } from "@/core/lib/hooks/use-radius"
+import { RADII, useRadius } from "@/core/hooks/use-radius"
 import { Button } from "@/core/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { cn } from "@/core/lib/utils"

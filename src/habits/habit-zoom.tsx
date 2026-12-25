@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type MouseEvent 
 import { Dialog } from "radix-ui"
 import { Pause, Play } from "lucide-react"
 import { useToday } from "@/core/lib/day"
-import { useEventListener } from "@/core/lib/hooks/use-event-listener"
+import { useEventListener } from "@/core/hooks/use-event-listener"
 import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import { cn } from "@/core/lib/utils"
 import { deriveHabit, parseDay } from "@/core/store/derive"

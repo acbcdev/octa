@@ -1,6 +1,6 @@
 import { ChevronRight, Minimize2, Plus } from "lucide-react"
-import { useKey } from "@/core/lib/hooks/use-key"
-import { isFloatingMenuOpen } from "@/core/lib/hooks/use-safe-hotkeys"
+import { useKey } from "@/core/hooks/use-key"
+import { isFloatingMenuOpen } from "@/core/hooks/use-safe-hotkeys"
 import { Badge } from "@/core/ui/badge"
 import { Button } from "@/core/ui/button"
 import { isEdited, type EffectiveSkill } from "@/core/agent/skills"

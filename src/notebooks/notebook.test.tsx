@@ -40,7 +40,7 @@ vi.mock("@/core/store", () => ({
   },
 }))
 
-vi.mock("@/core/components/editor", () => ({ Editor: () => <div data-testid="editor" /> }))
+vi.mock("@/core/editor", () => ({ Editor: () => <div data-testid="editor" /> }))
 
 function renderNotebook() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })

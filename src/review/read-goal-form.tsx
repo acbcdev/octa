@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Button } from "@/core/ui/button"
 import { Input } from "@/core/ui/input"
-import { useDebounced } from "@/core/lib/hooks/use-debounced"
+import { useDebounced } from "@/core/hooks/use-debounced"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { readGoal } from "@/core/store/derive"
 import { useSaveHabit } from "@/habits/habits.api"

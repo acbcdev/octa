@@ -1,7 +1,7 @@
 import { useRef, type ReactElement, type ReactNode } from "react"
-import { useEventListener } from "@/core/lib/hooks/use-event-listener"
-import { Editor } from "@/core/components/editor"
-import type { EditorHandle } from "@/core/components/editor"
+import { useEventListener } from "@/core/hooks/use-event-listener"
+import { Editor } from "@/core/editor"
+import type { EditorHandle } from "@/core/editor"
 import { useTypeToFocus } from "@/notes/use-type-to-focus"
 import type { useNoteDraft } from "@/notes/notes.api"
 

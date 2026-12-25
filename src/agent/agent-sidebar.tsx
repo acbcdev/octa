@@ -6,7 +6,7 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from "@/core/ui/drawer"
-import { useIsMobile } from "@/core/lib/hooks/use-mobile"
+import { useIsMobile } from "@/core/hooks/use-mobile"
 import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import { Sidebar, SidebarProvider } from "@/core/ui/sidebar"
 import { PanelRight } from "lucide-react"
