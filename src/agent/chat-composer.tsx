@@ -24,7 +24,7 @@ import {
   type ContextRef,
   type Picked,
 } from "@/core/agent/attachments"
-import { useAgentUi } from "@/agent/agent-ui"
+import { useAgentUi } from "@/agent/agent-ui-context"
 import { ContextList, useContextList, type ContextOption } from "@/agent/context-list"
 import { ApprovalPicker } from "@/agent/approval-picker"
 import { ContextRing } from "@/agent/context-ring"

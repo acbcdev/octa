@@ -7,7 +7,7 @@ import TaskItem from "@tiptap/extension-task-item"
 import { TextSelection } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import type { Picked } from "@/core/agent/attachments"
-import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui"
+import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui-context"
 import type { RunAiEdit } from "@/core/editor/ai-edit"
 import { BlockInteraction, BlockOverlays, isBlockDragging } from "@/core/editor/blocks"
 

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react"
+import { useEffect } from "react"
+import { useLatest } from "@/core/hooks/use-latest"
 
 type OverlayEntry = { close: () => void }
 
@@ -27,11 +28,10 @@ export function closeAllOverlays(): void {
 }
 
 export function useOverlayBackHandler(open: boolean, onClose: () => void): void {
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
+  const closeRef = useLatest(onClose)
 
   useEffect(() => {
     if (!open) return
     return registerOverlay(() => closeRef.current())
-  }, [open])
+  }, [open, closeRef])
 }

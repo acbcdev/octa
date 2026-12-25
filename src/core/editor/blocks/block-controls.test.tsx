@@ -6,7 +6,7 @@ import type { EditorView } from "@tiptap/pm/view"
 import { Editor } from "@/core/editor/editor"
 import { blockLabel } from "@/core/editor/blocks/block-menu"
 import type { TiptapDoc } from "@/core/types/database"
-import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui"
+import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui-context"
 
 // Contrato de bloques (.scratch/editor-notion-ux/spec.md, historia 6 / issue 05, v2):
 // - Handle + ⋮⋮ en el margen izquierdo del bloque hovered, todos los niveles.

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, type MouseEvent } from "react"
+import { useEffect, useMemo, useRef, type MouseEvent } from "react"
 import { Dialog } from "radix-ui"
 import { Pause, Play } from "lucide-react"
 import { useToday } from "@/core/lib/day"
@@ -11,24 +11,6 @@ import { useHabitLog, useHabits } from "@/habits/habits.api"
 import { habitTileState, type Run } from "@/habits/habit-tile-state"
 import { useHabitTimer } from "@/habits/habit-timer"
 import type { Habit } from "@/core/types/database"
-
-// Seam de overlays de hábitos hacia ShellOverlay: una sola función para abrir HabitZoom por
-// habitId y una para abrir el HabitsDialog único, respetando la invariante de un solo modal.
-export type HabitOverlayActions = {
-  openZoom: (habitId: string) => void
-  openHabits: (mode: "list" | "new") => void
-}
-
-const noop = () => {}
-
-export const HabitOverlayContext = createContext<HabitOverlayActions>({
-  openZoom: noop,
-  openHabits: noop,
-})
-
-export function useHabitOverlay() {
-  return useContext(HabitOverlayContext)
-}
 
 // Host único del zoom fullscreen (montado en ShellOverlay, simétrico a HabitTimerHost).
 // Deriva en vivo el hábito, su total y el reloj del Cronómetro; si el hábito se borra/archiva

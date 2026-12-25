@@ -11,7 +11,7 @@ import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import { Sidebar, SidebarProvider } from "@/core/ui/sidebar"
 import { PanelRight } from "lucide-react"
 import { Button } from "@/core/ui/button"
-import { useAgentUi } from "@/agent/agent-ui"
+import { useAgentUi } from "@/agent/agent-ui-context"
 
 // Lazy: el AI SDK y el chat bajan recién la primera vez que se abre el Agente (ADR 0027).
 const AgentPanel = lazy(() => import("@/agent/agent-panel"))

@@ -2,13 +2,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { TextSelection } from "@tiptap/pm/state"
 import { undo } from "@tiptap/pm/history"
 import type { EditorView } from "@tiptap/pm/view"
-import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui"
+import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui-context"
 import {
   createFakeEditSkillRunner,
   NoProviderError,
   type EditSkillRunner,
 } from "@/core/agent/edit-skill"
-import { EditSkillRunnerProvider, live } from "@/core/editor/ai-edit"
+import { EditSkillRunnerProvider } from "@/core/editor/ai-edit"
+import { live } from "@/core/editor/ai-edit-state"
 import { Editor } from "@/core/editor/editor"
 import type { TiptapDoc } from "@/core/types/database"
 

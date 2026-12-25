@@ -5,7 +5,7 @@ import { cn } from "@/core/lib/utils"
 import { deriveHabit } from "@/core/store/derive"
 import { useHabitLog, useHabits } from "@/habits/habits.api"
 import { habitTileState } from "@/habits/habit-tile-state"
-import { useHabitOverlay } from "@/habits/habit-zoom"
+import { useHabitOverlay } from "@/habits/habit-overlay-context"
 import { formatClock, useHabitTimer } from "@/habits/habit-timer"
 
 // Cronómetro a mano en el sidebar: una pill con play/pausa como acción primaria; tocar cualquier

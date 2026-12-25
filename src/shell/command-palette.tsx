@@ -13,7 +13,7 @@ import {
   Sun,
   Target,
 } from "lucide-react"
-import { useAgentUi } from "@/agent/agent-ui"
+import { useAgentUi } from "@/agent/agent-ui-context"
 import { ItemIcon } from "@/core/components/icon"
 import { notebookJumps, sidebarNotebookGroups } from "@/shell/sidebar-groups"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"

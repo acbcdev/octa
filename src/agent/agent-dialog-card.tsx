@@ -1,6 +1,6 @@
 import { Sparkles } from "lucide-react"
 import { LazyAgentPanel } from "@/agent/agent-sidebar"
-import { useAgentUi } from "@/agent/agent-ui"
+import { useAgentUi } from "@/agent/agent-ui-context"
 import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import { cn } from "@/core/lib/utils"
 
