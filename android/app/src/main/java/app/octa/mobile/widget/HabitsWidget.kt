@@ -2,6 +2,9 @@ package app.octa.mobile.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,9 +60,10 @@ class HabitsWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val raw = WidgetStore.readSummaryJson(context)
-        val summary = WidgetStore.parseHabits(raw)
-        val isStale = summary != null && WidgetStore.isStale(summary.day)
+        val summaryJson = WidgetStore.summaryJson(context)
+            val raw by summaryJson.collectAsState()
+            val summary = remember(raw) { WidgetStore.parseHabits(raw) }
+            val isStale = summary != null && WidgetStore.isStale(summary.day)
 
         provideContent {
             val size = LocalSize.current

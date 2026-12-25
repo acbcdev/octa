@@ -7,6 +7,9 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -70,9 +73,10 @@ class StatsWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val raw = WidgetStore.readSummaryJson(context)
-        val summary = WidgetStore.parseStats(raw)
-        val isStale = summary != null && WidgetStore.isStale(summary.day)
+        val summaryJson = WidgetStore.summaryJson(context)
+            val raw by summaryJson.collectAsState()
+            val summary = remember(raw) { WidgetStore.parseStats(raw) }
+            val isStale = summary != null && WidgetStore.isStale(summary.day)
 
         provideContent {
             val size = LocalSize.current

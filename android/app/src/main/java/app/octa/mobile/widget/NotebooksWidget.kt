@@ -3,6 +3,9 @@ package app.octa.mobile.widget
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -54,9 +57,10 @@ class NotebooksWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val raw = WidgetStore.readSummaryJson(context)
-        val summary = WidgetStore.parseNotebooks(raw)
+        val summaryJson = WidgetStore.summaryJson(context)
 
+            val raw by summaryJson.collectAsState()
+            val summary = remember(raw) { WidgetStore.parseNotebooks(raw) }
         // Notebooks nunca caduca por medianoche: no chequeamos WidgetStore.isStale.
         provideContent {
             val size = LocalSize.current
