@@ -58,7 +58,9 @@ describe("ExportPage", () => {
     expect(btn).toBeEnabled()
     expect(createObjectURL).toHaveBeenCalledTimes(1)
     expect(clickSpy).toHaveBeenCalledTimes(1)
-    expect(revokeObjectURL).toHaveBeenCalledWith("blob:ok")
+    // Liberar la URL enseguida puede cortar la descarga: se libera después.
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:ok"), { timeout: 2000 })
   })
 
   it("restaura el estado de reposo y muestra toast si falla store.snapshot()", async () => {
