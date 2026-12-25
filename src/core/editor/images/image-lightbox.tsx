@@ -124,7 +124,7 @@ function LightboxToolbar({
 }) {
   return (
     <TooltipProvider>
-      <div className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-pill bg-muted/80 p-1 backdrop-blur">
+      <div className="absolute bottom-safe-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-pill bg-muted/80 p-1 backdrop-blur">
         <ToolButton label="Alejar" kbd="-" onClick={() => onZoom(-ZOOM_STEP)}>
           <Minus />
         </ToolButton>
@@ -423,7 +423,7 @@ export function ImageLightbox({
           <DialogPrimitive.Title className="sr-only">Imagen ampliada</DialogPrimitive.Title>
           {/* Índice */}
           {count > 1 && (
-            <span className="mono-dim absolute top-[calc(1rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 rounded-pill bg-muted/80 px-2 py-1 text-xs backdrop-blur">
+            <span className="mono-dim absolute top-safe-4 left-1/2 -translate-x-1/2 rounded-pill bg-muted/80 px-2 py-1 text-xs backdrop-blur">
               {index + 1} / {count}
             </span>
           )}
@@ -433,7 +433,7 @@ export function ImageLightbox({
               variant="ghost"
               size="icon-sm"
               aria-label="Cerrar"
-              className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] bg-muted/80 backdrop-blur hover:bg-muted"
+              className="absolute top-safe-4 right-safe-4 bg-muted/80 backdrop-blur hover:bg-muted"
             >
               <XIcon />
             </Button>
@@ -483,7 +483,7 @@ export function ImageLightbox({
                 size="icon-sm"
                 aria-label="Imagen anterior"
                 onClick={goPrev}
-                className="absolute top-1/2 left-[calc(1rem+env(safe-area-inset-left))] hidden -translate-y-1/2 bg-muted/80 backdrop-blur hover:bg-muted sm:inline-flex"
+                className="absolute top-1/2 left-safe-4 hidden -translate-y-1/2 bg-muted/80 backdrop-blur hover:bg-muted sm:inline-flex"
               >
                 <ChevronLeft />
               </Button>
@@ -492,7 +492,7 @@ export function ImageLightbox({
                 size="icon-sm"
                 aria-label="Imagen siguiente"
                 onClick={goNext}
-                className="absolute top-1/2 right-[calc(1rem+env(safe-area-inset-right))] hidden -translate-y-1/2 bg-muted/80 backdrop-blur hover:bg-muted sm:inline-flex"
+                className="absolute top-1/2 right-safe-4 hidden -translate-y-1/2 bg-muted/80 backdrop-blur hover:bg-muted sm:inline-flex"
               >
                 <ChevronRight />
               </Button>

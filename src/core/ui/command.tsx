@@ -45,7 +45,7 @@ function CommandDialog({
       </DialogHeader>
       <DialogContent
         className={cn(
-          "top-[max(15%,calc(0.75rem+env(safe-area-inset-top)))] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] translate-y-0 overflow-hidden rounded-2xl! p-0 sm:max-w-sm data-open:animate-none! data-closed:animate-none!",
+          "top-[max(15%,calc(0.75rem+env(safe-area-inset-top)))] max-h-[calc(var(--spacing-safe-screen)-1.5rem)] translate-y-0 overflow-hidden rounded-2xl! p-0 sm:max-w-sm data-open:animate-none! data-closed:animate-none!",
           className,
         )}
         showCloseButton={showCloseButton}

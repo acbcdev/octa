@@ -241,7 +241,7 @@ function ShellContent({
       )}
       <main
         ref={scroller}
-        className={`relative min-w-0 flex-1 overflow-y-auto ${collapsedDesktop ? "md:px-11" : ""} ${focus ? "[--sticky-top:calc(0.5rem+env(safe-area-inset-top))] max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]" : "[--sticky-top:calc(4rem+env(safe-area-inset-top))] max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]"}`}
+        className={`relative min-w-0 flex-1 overflow-y-auto ${collapsedDesktop ? "md:px-11" : ""} ${focus ? "[--sticky-top:calc(0.5rem+env(safe-area-inset-top))] max-md:pt-safe-0 max-md:pb-safe-0" : "[--sticky-top:calc(var(--spacing-bar)+0.5rem)] max-md:pb-dock"} ${inChat ? "flex flex-col" : ""}`}
       >
         {/* Mobile: MobileBar (sticky, en flujo: no pisa el h1 porque ocupa su propio alto) es el
           acceso al Sidebar. Desktop colapsado (offcanvas): el trigger de acá, fixed en la esquina
@@ -286,10 +286,7 @@ function ShellContent({
         onOverlay={setOverlay}
         onEnterFocus={enter}
       />
-      <Toaster
-        theme={dark ? "dark" : "light"}
-        mobileOffset={{ bottom: "calc(64px + env(safe-area-inset-bottom))" }}
-      />
+      <Toaster theme={dark ? "dark" : "light"} mobileOffset={{ bottom: "var(--spacing-dock)" }} />
     </SidebarProvider>
   )
 }

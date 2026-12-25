@@ -168,7 +168,7 @@ function HabitZoomDialog({
           {/* Corriendo = verde que pulsa; pausado = gris + la palabra, mismo trato que el tile. */}
           <Dialog.Title
             className={cn(
-              "absolute top-[calc(2rem+env(safe-area-inset-top))] left-[calc(2rem+env(safe-area-inset-left))] flex items-center gap-2 font-mono text-sm",
+              "absolute top-safe-8 left-safe-8 flex items-center gap-2 font-mono text-sm",
               r.running ? "text-signal" : "text-muted-foreground",
             )}
           >
@@ -184,7 +184,7 @@ function HabitZoomDialog({
             type="button"
             onClick={toggle}
             aria-label={r.running ? `Pausar ${h.name}` : `Reanudar ${h.name}`}
-            className="absolute top-[calc(1.5rem+env(safe-area-inset-top))] right-[calc(1.5rem+env(safe-area-inset-right))] flex size-12 items-center justify-center rounded-pill bg-foreground text-background"
+            className="absolute top-safe-6 right-safe-6 flex size-12 items-center justify-center rounded-pill bg-foreground text-background"
           >
             {r.running ? (
               <Pause size={18} fill="currentColor" strokeWidth={0} />

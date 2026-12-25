@@ -1,10 +1,15 @@
 import { clsx, type ClassValue } from "clsx"
 import { extendTailwindMerge } from "tailwind-merge"
 
-// Tamaños de la escala del DS (index.css) que tailwind-merge no conoce: sin esto `text-stat`
+// Tamaños y espacios del DS (index.css) que tailwind-merge no conoce: sin esto `text-stat`
 // se toma por un color y `cn("text-stat", "text-signal")` lo borra.
 const twMerge = extendTailwindMerge({
-  extend: { theme: { text: ["2xs", "md", "display", "stat"] } },
+  extend: {
+    theme: {
+      text: ["2xs", "md", "display", "stat"],
+      spacing: ["bar", "dock", (value: string) => /^safe-\d/.test(value)],
+    },
+  },
 })
 
 export function cn(...inputs: ClassValue[]) {

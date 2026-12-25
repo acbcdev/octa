@@ -9,7 +9,7 @@ export function Cheatsheet({ onClose }: { onClose: () => void }) {
           padding generoso — acá va más contenido sin sentirse listado. */}
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[min(85dvh,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2rem))] flex-col gap-0 overflow-hidden p-0 sm:w-4xl"
+        className="flex max-h-[min(85dvh,calc(var(--spacing-safe-screen)-2rem))] flex-col gap-0 overflow-hidden p-0 sm:w-4xl"
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-8 sm:px-12 sm:py-10">
           <div className="mx-auto max-w-3xl">

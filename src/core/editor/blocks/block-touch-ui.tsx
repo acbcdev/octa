@@ -57,9 +57,7 @@ export function BlockBar({ editor }: { editor: Editor }) {
       style={{ bottom: inset }}
       className={cn(
         "fixed inset-x-0 z-40 flex items-center gap-0.5 overflow-x-auto border-t bg-popover px-1",
-        inset > 0
-          ? "h-12"
-          : "h-[calc(3rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]",
+        inset > 0 ? "h-12" : "h-[calc(3rem+env(safe-area-inset-bottom))] pb-safe-0",
       )}
     >
       {convert ? (

@@ -109,7 +109,7 @@ export function Login() {
 
   return (
     // dvh, no screen: en iOS 100vh incluye la zona bajo la barra del navegador.
-    <main className="fade-in flex min-h-dvh flex-col items-center justify-center gap-4 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+    <main className="fade-in flex min-h-dvh flex-col items-center justify-center gap-4 px-4 pt-safe-4 pb-safe-4">
       {/* Anatomía de la card de Repaso (ADR 0023). Los dos pasos miden lo mismo: solo cambian el
           título, el campo y el texto del pie, que tiene su lugar reservado. */}
       <form
