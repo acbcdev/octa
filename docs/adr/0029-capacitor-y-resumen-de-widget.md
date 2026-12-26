@@ -40,6 +40,10 @@ con números del día muestran "abrí la app" en vez de números viejos. Es cach
 - Notificaciones **solo locales**. Un sonido custom por canal, dos canales. En nativo se oculta el
   selector de sonidos Web Audio (`SoundPicker` en Ajustes → Hábitos) porque los tonos viven fijos en
   cada canal Android. Solo dos momentos:
+  Además, mientras corre un Cronómetro hay una notificación fija y silenciosa con cronómetro nativo
+  (`TimerNotificationPlugin.kt`): Android pinta los segundos, sin foreground service. No es un aviso:
+  refleja el reloj de la app y se quita sola al llegar a la meta.
+
   1. **Alarma del Cronómetro**: adapter nativo del port `TimerEffects`, programada en el `deadline`
      al dar play, cancelada al pausar. Solo hábitos `good` por debajo de la meta. Usa alarma exacta
      (`isExactNotification: true`) solo cuando `SCHEDULE_EXACT_ALARM` ya está concedido; si no,
