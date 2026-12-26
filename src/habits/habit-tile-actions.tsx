@@ -59,9 +59,9 @@ export function HabitTileActions({
           size="icon-xs"
           onClick={() => openZoom(h.id)}
           aria-label={`Ampliar ${h.name}`}
-          className="relative opacity-100 transition-opacity focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          className="relative opacity-100 transition-opacity focus-visible:opacity-100 max-md:size-11 md:opacity-0 md:group-hover:opacity-100"
         >
-          <Maximize2 className="size-3.5" />
+          <Maximize2 className="size-3.5 max-md:size-5" />
         </Button>
       )}
       <HabitPanel habit={h} state={state} />
@@ -75,7 +75,7 @@ export function HabitTileActions({
         // color entero. Con default sólo queda hover:bg para pisar — el color nunca cambia.
         // Monocromo (ADR 0023): activo = primario sólido, reposo = chip neutro.
         className={cn(
-          "shrink-0",
+          "shrink-0 max-md:size-11",
           running
             ? "bg-primary text-primary-foreground hover:bg-primary"
             : "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_8%)]",

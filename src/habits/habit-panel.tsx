@@ -181,9 +181,9 @@ export function HabitPanel({ habit, state }: { habit: Habit; state: HabitState }
           // `@media (hover: hover)`, así que en un celular un `opacity-0 group-hover:opacity-100`
           // no se pinta NUNCA — y este botón es el único acceso a corregir desde el teléfono
           // (el click en ícono/nombre dispara la acción rápida, no el panel).
-          className="relative opacity-100 transition-opacity focus-visible:opacity-100 data-[state=open]:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          className="relative opacity-100 transition-opacity focus-visible:opacity-100 data-[state=open]:opacity-100 max-md:size-11 max-md:bg-secondary max-md:text-secondary-foreground md:opacity-0 md:group-hover:opacity-100"
         >
-          <ChevronDown className="size-3.5" />
+          <ChevronDown className="size-3.5 max-md:size-5" />
         </Button>
       </DropoverTrigger>
 
