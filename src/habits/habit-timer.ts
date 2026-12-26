@@ -24,7 +24,8 @@ const TIMER_KEY = "bita-timer:v1"
 // Capacitor). En web pide permiso/desbloquea audio al arrancar y suena/notifica al terminar; en
 // nativo agenda/cancela la alarma local usando el `deadline` calculado sincrónicamente al play.
 export type TimerEffects = {
-  onStart: (habit: Habit, deadline: number | null) => void
+  // `since` = epoch ms from which the visible clock counts (start minus accumulated time).
+  onStart: (habit: Habit, deadline: number | null, since: number) => void
   onCancel: () => void
   onFinish: (habit: Habit, totalSeconds: number) => void
 }
@@ -248,7 +249,7 @@ export function useHabitTimer(effects?: TimerEffects) {
       const nextState = deriveHabit(h, log, parseDay(startedDay))
       const deadline = timerDeadline(h, nextState.total, startedAt)
       setStored(TIMER_KEY, JSON.stringify({ habitId: h.id, startedAt, startedDay }))
-      fx.onStart(h, deadline)
+      fx.onStart(h, deadline, startedAt - nextState.total * 1000)
     },
     [timer, running, log, setDay, fx],
   )
