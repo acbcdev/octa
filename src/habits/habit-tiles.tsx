@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useMemo, useState } from "react"
 import {
   Check,
   Circle,
@@ -29,7 +29,7 @@ import { useHabitOverlay } from "@/habits/habit-overlay-context"
 import { HabitFold } from "@/habits/habit-fold"
 import { HabitListRow } from "@/habits/habit-list"
 import { LINGER, useHabitLinger } from "@/habits/use-habit-linger"
-import type { Habit, HabitMetric } from "@/core/types/database"
+import type { Habit } from "@/core/types/database"
 
 // La tira de hábitos de la pantalla Hoy. Sin pantalla nueva (ui-principles): vive entre el card de
 // repaso y la lista de Notebooks, que es donde el usuario ya entra 2–3 veces por día.
@@ -301,23 +301,11 @@ function HabitTile({
   )
 }
 
-// Etiqueta corta junto al nombre: dice en qué estado está, el número grande dice cuánto.
-const STATUS_METRIC: Record<HabitMetric, (m: HabitTileModel) => ReactNode> = {
-  check: (m) => (m.checked ? <Check size={14} strokeWidth={3} /> : "hoy"),
-  count: (m) => `${m.valueText}${m.subText}`,
-  time: (m) => `${m.valueText}${m.subText}`,
-}
-
+// Etiqueta corta junto al nombre: dice sólo lo que el número grande no dice.
 function StatusLabel({ h, total, model }: { h: Habit; total: number; model: HabitTileModel }) {
   const { tone, run: r } = model
-  // Corriendo el dato pasa a reloj con punto que pulsa; pausado = punto fijo.
-  if (r.running)
-    return (
-      <span className="inline-flex items-center gap-1.5 text-signal">
-        <i aria-hidden className="size-1.5 animate-pulse rounded-dot bg-current" />
-        {r.clock}
-      </span>
-    )
+  // Corriendo no dice nada: el reloj ya es el número grande y el puck muestra la pausa.
+  if (r.running) return null
   // Pasarse gana a "pausado": un `bad` time sobre el techo también cumple paused (!met).
   if (tone === "over")
     return <span className="text-destructive">+{displayAmount(h, total - h.target)}</span>
@@ -329,18 +317,15 @@ function StatusLabel({ h, total, model }: { h: Habit; total: number; model: Habi
       </span>
     )
   if (tone === "clean") return <span className="text-signal">limpio</span>
-  // Cumplido = check verde en count/time, junto a su fracción. En check el ✓ grande ya está en
-  // el hero: acá va texto para no repetirlo.
+  // Cumplido = check verde. En check el ✓ grande ya está en el hero: acá va texto para no repetirlo.
   if (tone === "done")
     return h.metric === "check" ? (
       <span className="text-signal">hecho</span>
     ) : (
-      <span className="inline-flex items-center gap-1 text-signal">
-        <Check role="img" aria-label="cumplido" size={14} strokeWidth={3} />
-        {STATUS_METRIC[h.metric](model)}
-      </span>
+      <Check role="img" aria-label="cumplido" size={14} strokeWidth={3} className="text-signal" />
     )
-  return <span>{STATUS_METRIC[h.metric](model)}</span>
+  if (h.metric !== "check") return null
+  return model.checked ? <Check size={14} strokeWidth={3} /> : <span>hoy</span>
 }
 
 function HabitTileInfo({ h, total, model }: { h: Habit; total: number; model: HabitTileModel }) {
@@ -349,7 +334,7 @@ function HabitTileInfo({ h, total, model }: { h: Habit; total: number; model: Ha
       <span className="block truncate text-base font-medium">{h.name}</span>
       <span
         className={cn(
-          "flex h-3.5 items-center font-mono text-xs leading-none tabular-nums",
+          "flex h-3.5 items-center font-mono text-xs leading-none tabular-nums empty:hidden",
           model.tone !== "over" && "text-muted-foreground",
         )}
       >

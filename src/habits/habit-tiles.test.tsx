@@ -13,7 +13,8 @@ test("doble tap rápido en count: 0/3 → 2/3", async () => {
   fireEvent.click(chip())
   fireEvent.click(chip())
 
-  await screen.findByText("2/3")
+  // El número grande es la única fracción del tile (la etiqueta ya no la repite).
+  await waitFor(() => expect(screen.getByText("/3").parentElement).toHaveTextContent("2/3"))
 })
 
 test("doble tap rápido en check: toggle 0→1→0", async () => {
