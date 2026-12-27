@@ -87,7 +87,7 @@ test("onStart con deadline cancela la alarma previa, limpia canal v1, crea timer
   const fx = createNativeTimerEffects({ loadPlugin: async () => plugin, notify })
   const deadline = NOW + 13 * 60 * 1000
 
-  fx.onStart(timeHabit({ name: "Meditar" }), deadline)
+  fx.onStart(timeHabit({ name: "Meditar" }), deadline, NOW)
   await flush()
 
   expect(TIMER_ALARM_CHANNEL_ID).toBe("timer_v2")
@@ -134,6 +134,7 @@ test("onStart degrada a isExactNotification=false cuando el permiso está denied
   createNativeTimerEffects({ loadPlugin: async () => denied.plugin, notify: vi.fn() }).onStart(
     timeHabit(),
     deadline,
+    NOW,
   )
   await flush()
   expect(denied.plugin.schedule).toHaveBeenCalledWith({
@@ -144,6 +145,7 @@ test("onStart degrada a isExactNotification=false cuando el permiso está denied
   createNativeTimerEffects({ loadPlugin: async () => unexpected.plugin, notify: vi.fn() }).onStart(
     timeHabit(),
     deadline,
+    NOW,
   )
   await flush()
   expect(unexpected.plugin.schedule).toHaveBeenCalledWith({
@@ -154,6 +156,7 @@ test("onStart degrada a isExactNotification=false cuando el permiso está denied
   createNativeTimerEffects({ loadPlugin: async () => missing.plugin, notify: vi.fn() }).onStart(
     timeHabit(),
     deadline,
+    NOW,
   )
   await flush()
   expect(missing.plugin.schedule).toHaveBeenCalledWith({
@@ -170,6 +173,7 @@ test("onStart degrada a isExactNotification=false cuando el permiso está denied
   createNativeTimerEffects({ loadPlugin: async () => failing.plugin, notify: vi.fn() }).onStart(
     timeHabit(),
     deadline,
+    NOW,
   )
   await flush()
   expect(failing.plugin.createChannel).toHaveBeenCalledTimes(1)
@@ -182,7 +186,7 @@ test("onStart con deadline=null cancela cualquier alarma previa y no programa na
   const { plugin } = fakePlugin()
   const fx = createNativeTimerEffects({ loadPlugin: async () => plugin, notify: vi.fn() })
 
-  fx.onStart(timeHabit(), null)
+  fx.onStart(timeHabit(), null, NOW)
   await flush()
 
   expect(plugin.cancel).toHaveBeenCalledWith({ notifications: [{ id: TIMER_ALARM_ID }] })
@@ -196,8 +200,8 @@ test("arrancar otro hábito cancela la alarma del anterior antes de programar la
   const d1 = NOW + 10 * 60 * 1000
   const d2 = NOW + 20 * 60 * 1000
 
-  fx.onStart(timeHabit({ id: "h1", name: "Leer" }), d1)
-  fx.onStart(timeHabit({ id: "h2", name: "Correr" }), d2)
+  fx.onStart(timeHabit({ id: "h1", name: "Leer" }), d1, NOW)
+  fx.onStart(timeHabit({ id: "h2", name: "Correr" }), d2, NOW)
   await flush()
 
   expect(calls).toEqual([
@@ -229,7 +233,7 @@ test("onStart pide permiso si no está otorgado y no programa si el usuario lo d
   const { plugin } = fakePlugin({ display: "prompt", requestDisplay: "denied" })
   const fx = createNativeTimerEffects({ loadPlugin: async () => plugin, notify: vi.fn() })
 
-  fx.onStart(timeHabit(), NOW + 60_000)
+  fx.onStart(timeHabit(), NOW + 60_000, NOW)
   await flush()
 
   expect(plugin.checkPermissions).toHaveBeenCalledTimes(1)
@@ -242,7 +246,7 @@ test("onStart programa cuando el permiso pasa de prompt a granted", async () => 
   const fx = createNativeTimerEffects({ loadPlugin: async () => plugin, notify: vi.fn() })
   const deadline = NOW + 60_000
 
-  fx.onStart(timeHabit(), deadline)
+  fx.onStart(timeHabit(), deadline, NOW)
   await flush()
 
   expect(plugin.requestPermissions).toHaveBeenCalledTimes(1)
@@ -299,7 +303,7 @@ test("default loader no invoca .then cuando LocalNotifications es un Proxy de Ca
   try {
     const { createNativeTimerEffects: createFresh } = await import("@/habits/native-timer-effects")
     const fx = createFresh({ notify: vi.fn() })
-    fx.onStart(timeHabit({ name: "Leer" }), NOW + 60_000)
+    fx.onStart(timeHabit({ name: "Leer" }), NOW + 60_000, NOW)
     await flush()
     expect(thenTrap).not.toHaveBeenCalled()
     expect(plugin.schedule).toHaveBeenCalledTimes(1)
@@ -314,7 +318,7 @@ test("si el plugin falta o falla en un APK viejo, no crashea y operaciones poste
   const loadMissing = vi.fn(async () => null)
   const fxMissing = createNativeTimerEffects({ loadPlugin: loadMissing, notify: vi.fn() })
 
-  expect(() => fxMissing.onStart(timeHabit(), NOW + 60_000)).not.toThrow()
+  expect(() => fxMissing.onStart(timeHabit(), NOW + 60_000, NOW)).not.toThrow()
   expect(() => fxMissing.onCancel()).not.toThrow()
   await flush()
 
@@ -324,10 +328,33 @@ test("si el plugin falta o falla en un APK viejo, no crashea y operaciones poste
   })
   const fxErr = createNativeTimerEffects({ loadPlugin: async () => plugin, notify: vi.fn() })
 
-  fxErr.onStart(timeHabit(), NOW + 60_000)
+  fxErr.onStart(timeHabit(), NOW + 60_000, NOW)
   fxErr.onCancel()
   await flush()
 
   expect(plugin.schedule).toHaveBeenCalledTimes(1)
   expect(plugin.cancel).toHaveBeenCalledTimes(2)
+})
+
+test("play shows the running notification; pause and finish hide it", async () => {
+  const { plugin } = fakePlugin()
+  const running = { show: vi.fn(async () => {}), hide: vi.fn(async () => {}) }
+  const fx = createNativeTimerEffects({
+    loadPlugin: async () => plugin,
+    loadRunning: async () => running,
+    notify: vi.fn(),
+  })
+
+  fx.onStart(timeHabit({ name: "Leer" }), null, NOW - 90_000)
+  await flush()
+  expect(running.show).toHaveBeenCalledWith({
+    title: "Leer",
+    since: NOW - 90_000,
+    deadline: undefined,
+  })
+
+  fx.onCancel()
+  fx.onFinish(timeHabit(), 60)
+  await flush()
+  expect(running.hide).toHaveBeenCalledTimes(2)
 })

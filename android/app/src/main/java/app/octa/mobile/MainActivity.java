@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         // sea el único responsable final de WindowInsets y estilos de barras sin sobreescrituras.
         EdgeToEdge.enable(this);
         registerPlugin(WidgetBridgePlugin.class);
+        registerPlugin(TimerNotificationPlugin.class);
         super.onCreate(savedInstanceState);
         saveDeepLinkIfPresent(getIntent());
     }

@@ -17,8 +17,15 @@ export type NativeTimerPlugin = Pick<
 > &
   Partial<Pick<LocalNotificationsPlugin, "deleteChannel" | "checkExactNotificationSetting">>
 
+// Ongoing notification with a native chronometer (TimerNotificationPlugin.kt).
+export type RunningTimerPlugin = {
+  show(options: { title: string; since: number; deadline?: number }): Promise<void>
+  hide(): Promise<void>
+}
+
 export type NativeTimerDeps = {
   loadPlugin: () => Promise<NativeTimerPlugin | null>
+  loadRunning: () => Promise<RunningTimerPlugin | null>
   notify: (message: string) => void
 }
 
@@ -34,6 +41,16 @@ async function loadDefaultPlugin(): Promise<{ plugin: NativeTimerPlugin } | null
   }
 }
 
+async function loadDefaultRunning(): Promise<{ plugin: RunningTimerPlugin } | null> {
+  if (!isNative()) return null
+  try {
+    const { registerPlugin } = await import("@capacitor/core")
+    return { plugin: registerPlugin<RunningTimerPlugin>("TimerNotification") }
+  } catch {
+    return null
+  }
+}
+
 export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): TimerEffects {
   const customLoad = deps.loadPlugin
   const loadBox = customLoad
@@ -42,6 +59,13 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
         return plugin ? { plugin } : null
       }
     : loadDefaultPlugin
+  const customRunning = deps.loadRunning
+  const loadRunningBox = customRunning
+    ? async () => {
+        const plugin = await customRunning()
+        return plugin ? { plugin } : null
+      }
+    : loadDefaultRunning
   const notify = deps.notify ?? ((message: string) => toast.success(message))
 
   // Cola secuencial: TimerEffects es síncrono, así garantizamos que cancelar siempre corre antes
@@ -60,8 +84,20 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
     })
   }
 
+  // Same queue as the alarm, so it runs after the permission request.
+  const enqueueRunning = (task: (plugin: RunningTimerPlugin) => Promise<void>) => {
+    queue = queue.then(async () => {
+      try {
+        const box = await loadRunningBox()
+        if (box) await task(box.plugin)
+      } catch {
+        // Older APK without the plugin, or permission denied: the timer keeps working.
+      }
+    })
+  }
+
   return {
-    onStart(habit, deadline) {
+    onStart(habit, deadline, since) {
       enqueue(async (plugin) => {
         await plugin.cancel({ notifications: [{ id: TIMER_ALARM_ID }] })
         if (deadline === null) return
@@ -107,9 +143,13 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
           ],
         })
       })
+      enqueueRunning((plugin) =>
+        plugin.show({ title: habit.name, since, deadline: deadline ?? undefined }),
+      )
     },
 
     onCancel() {
+      enqueueRunning((plugin) => plugin.hide())
       enqueue(async (plugin) => {
         await plugin.cancel({ notifications: [{ id: TIMER_ALARM_ID }] })
       })
@@ -118,6 +158,7 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
     onFinish(habit, totalSeconds) {
       // En nativo el sonido y la notificación ya los dispara la alarma local una sola vez.
       // Al llegar al finish (o si la app se abre tarde), sólo mostramos el toast.
+      enqueueRunning((plugin) => plugin.hide())
       const mins = Math.round(totalSeconds / 60)
       notify(`${habit.name} — ${mins} min listos`)
     },

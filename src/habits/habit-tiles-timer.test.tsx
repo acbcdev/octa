@@ -248,7 +248,11 @@ test("play en good por debajo de la meta calcula deadline sincrónicamente para 
 
   // 10 min hechos de 30 min -> faltan 20 min exactos desde now.
   expect(effects.onStart).toHaveBeenCalledTimes(1)
-  expect(effects.onStart).toHaveBeenCalledWith(h, now.getTime() + 20 * MIN * 1000)
+  expect(effects.onStart).toHaveBeenCalledWith(
+    h,
+    now.getTime() + 20 * MIN * 1000,
+    expect.any(Number),
+  )
 })
 
 test("play en good ya cumplido o en bad pasa deadline=null a onStart", async () => {
@@ -274,11 +278,11 @@ test("play en good ya cumplido o en bad pasa deadline=null a onStart", async () 
   const { effects } = mountTimerApp(<HabitTiles />, seed)
 
   fireEvent.click((await screen.findAllByRole("button", { name: "Registrar Leer" }))[0])
-  expect(effects.onStart).toHaveBeenLastCalledWith(doneGood, null)
+  expect(effects.onStart).toHaveBeenLastCalledWith(doneGood, null, expect.any(Number))
 
   fireEvent.click((await screen.findAllByRole("button", { name: "Registrar recaída de Redes" }))[0])
   expect(effects.onCancel).toHaveBeenCalledTimes(1)
-  expect(effects.onStart).toHaveBeenLastCalledWith(bad, null)
+  expect(effects.onStart).toHaveBeenLastCalledWith(bad, null, expect.any(Number))
 })
 
 test("cambiar de hábito guarda el anterior, cancela su alarma y arranca el nuevo con deadline", async () => {
@@ -307,7 +311,11 @@ test("cambiar de hábito guarda el anterior, cancela su alarma y arranca el nuev
     ])
   })
   expect(effects.onCancel).toHaveBeenCalledTimes(1)
-  expect(effects.onStart).toHaveBeenCalledWith(h2, NOW.getTime() + 15 * MIN * 1000)
+  expect(effects.onStart).toHaveBeenCalledWith(
+    h2,
+    NOW.getTime() + 15 * MIN * 1000,
+    expect.any(Number),
+  )
 })
 
 // ── Sincronización cross-tab (storage event) ────────────────────────────────

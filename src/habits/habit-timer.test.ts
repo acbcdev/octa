@@ -115,7 +115,7 @@ test("reanudar parte del acumulado de la DB, avanza en cada tick y calcula deadl
     expect(screen.getByTestId("shown")).toHaveTextContent("720")
     expect(screen.getByTestId("clock")).toHaveTextContent("12:00")
     // 12 min hechos de 25 min -> faltan 13 min (780s) exactos desde NOW.
-    expect(effects.onStart).toHaveBeenCalledWith(h, NOW + 13 * 60 * SEC)
+    expect(effects.onStart).toHaveBeenCalledWith(h, NOW + 13 * 60 * SEC, expect.any(Number))
 
     nowSpy.mockReturnValue(NOW + 60 * SEC)
     act(() => {
@@ -176,11 +176,11 @@ test("arrancar good ya cumplido o bad pasa deadline=null a onStart", async () =>
   })
 
   fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
-  expect(effects.onStart).toHaveBeenLastCalledWith(doneGood, null)
+  expect(effects.onStart).toHaveBeenLastCalledWith(doneGood, null, expect.any(Number))
 
   fireEvent.click(screen.getByRole("button", { name: "toggle-h2" }))
   expect(effects.onCancel).toHaveBeenCalledTimes(1)
-  expect(effects.onStart).toHaveBeenLastCalledWith(bad, null)
+  expect(effects.onStart).toHaveBeenLastCalledWith(bad, null, expect.any(Number))
 })
 
 // ── Cambio de hábito y auto-finish ──────────────────────────────────────────
@@ -201,7 +201,11 @@ test("cambiar de hábito guarda el anterior, cancela una vez y arranca el nuevo"
     ])
   })
   expect(effects.onCancel).toHaveBeenCalledTimes(1)
-  expect(effects.onStart).toHaveBeenLastCalledWith(h2, NOW + 120 * SEC + 15 * 60 * SEC)
+  expect(effects.onStart).toHaveBeenLastCalledWith(
+    h2,
+    NOW + 120 * SEC + 15 * 60 * SEC,
+    expect.any(Number),
+  )
   expect(screen.getByTestId("running")).toHaveTextContent("h2")
 })
 
