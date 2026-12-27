@@ -3,6 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CircleAlert, HardDrive, LoaderCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/core/ui/button"
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+} from "@/core/ui/code-block"
 import { useKey } from "@/core/hooks/use-key"
 import { store } from "@/core/store"
 import type { OAuthGrant } from "@/core/store/types"
@@ -136,11 +142,27 @@ export function McpConnectionsPage() {
     enabled: !isLocal,
   })
 
+  const installCommand = `claude mcp add --transport http octa ${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mcp`
+
   return (
     <Page
       title="Conexiones MCP"
       desc="Clientes externos autorizados para acceder a tu cuenta mediante OAuth 2.1."
     >
+      {!isLocal && (
+        <Group title="Claude Code">
+          <Block>
+            <CodeBlock size="sm">
+              <CodeBlockContent wrap className="pe-12 break-all">
+                {installCommand}
+              </CodeBlockContent>
+              <CodeBlockActions>
+                <CodeBlockCopyButton value={installCommand} />
+              </CodeBlockActions>
+            </CodeBlock>
+          </Block>
+        </Group>
+      )}
       {isLocal ? (
         <Group>
           <Block>

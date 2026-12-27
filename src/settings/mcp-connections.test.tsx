@@ -87,6 +87,7 @@ describe("Conexiones MCP en Ajustes", () => {
       screen.getByText(/solo (aplican|están disponibles) con una cuenta Supabase/i),
     ).toBeVisible()
     expect(mockStore.oauth.listGrants).not.toHaveBeenCalled()
+    expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
   })
 
   it("en modo Supabase lista clientes con origen, fecha y scopes", async () => {
@@ -126,6 +127,19 @@ describe("Conexiones MCP en Ajustes", () => {
     expect(screen.getByText(/2 nov 2026/i)).toBeVisible()
     expect(screen.getAllByRole("button", { name: "Revocar" })).toHaveLength(2)
     expect(mockStore.oauth.listGrants).toHaveBeenCalledTimes(1)
+  })
+
+  it("muestra el comando de instalación con la URL del proyecto", () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://ref.supabase.co")
+    renderSettings()
+    openMcpTab()
+
+    expect(
+      screen.getByText(
+        "claude mcp add --transport http octa https://ref.supabase.co/functions/v1/mcp",
+      ),
+    ).toBeVisible()
+    vi.unstubAllEnvs()
   })
 
   it("muestra estado vacío cuando listGrants() devuelve []", async () => {
