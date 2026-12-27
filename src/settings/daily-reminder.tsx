@@ -52,7 +52,7 @@ export function DailyReminderGroup() {
           type="time"
           value={settings.time}
           aria-label="Hora del recordatorio"
-          className="w-28 tabular-nums"
+          className="w-fit tabular-nums"
           onChange={(e) => {
             const next = e.target.value
             if (next) setSettings((prev) => ({ ...prev, time: next }))

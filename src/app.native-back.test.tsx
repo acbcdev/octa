@@ -39,6 +39,7 @@ vi.mock("@/core/native/widget/bridge", () => ({
 
 vi.mock("@/core/native/notifications/reminder-scheduler", () => ({
   syncDailyReminders: vi.fn().mockResolvedValue(undefined),
+  checkReminderPermission: vi.fn().mockResolvedValue("granted"),
 }))
 
 function LocationProbe() {
