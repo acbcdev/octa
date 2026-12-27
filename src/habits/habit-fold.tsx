@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type MouseEvent, type ReactNode } from "react"
 import { Check, ChevronDown, Target } from "lucide-react"
 import { cn } from "@/core/lib/utils"
 import { useIsMobile } from "@/core/hooks/use-mobile"
@@ -37,6 +37,22 @@ export function HabitFold<T extends { h: Habit; state: { met: boolean } }>({
   // Todo lo plegado cumplido: "2 más ✓ 2 cumplidos" diría el mismo número dos veces.
   const allDone = doneCount === rest.length
 
+  // The button sits below the content it collapses: without compensating the scroll, closing
+  // drops the user far down the page. Follow each resize so the button stays where it was tapped.
+  function toggle({ currentTarget: button }: MouseEvent<HTMLButtonElement>) {
+    setOpen(!open)
+    const main = button.closest("main")
+    const content = button.previousElementSibling
+    if (!open || !main || !content) return
+    const top = button.getBoundingClientRect().top
+    const observer = new ResizeObserver(() =>
+      main.scrollBy(0, button.getBoundingClientRect().top - top),
+    )
+    observer.observe(content)
+    // Outlives the 200ms transition. A timer, because reduced motion fires no transitionend.
+    setTimeout(() => observer.disconnect(), 300)
+  }
+
   return (
     <>
       <div className={grid}>{items.slice(0, visible).map(render)}</div>
@@ -58,7 +74,7 @@ export function HabitFold<T extends { h: Habit; state: { met: boolean } }>({
           {/* Fantasma: transparente en reposo, fondo solo en hover — hit target ancho sin peso. */}
           <button
             type="button"
-            onClick={() => setOpen((o) => !o)}
+            onClick={toggle}
             aria-expanded={open}
             className="group mt-2 flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           >
