@@ -161,7 +161,7 @@ function DrawerContent({
         {/* Vaul inyecta touch-action:none en el drawer entero. Reservar el gesto para el asa
             deja el pan y la selección de texto nativos en el resto del contenido. */}
         <DrawerPrimitive.Handle className="hidden! h-11! w-28! shrink-0 touch-none! bg-transparent! opacity-100! group-data-[vaul-drawer-direction=bottom]/drawer-content:grid! place-items-center">
-          <span className="h-1 w-25 rounded-dot bg-muted" />
+          <span className="block h-1 w-25 rounded-dot bg-muted-foreground/40" />
         </DrawerPrimitive.Handle>
         {children}
       </DrawerPrimitive.Content>

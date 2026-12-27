@@ -31,5 +31,9 @@ export function initWebAnalytics() {
 // Toda mutation que falla avisa con el mensaje real de Supabase y se reporta.
 export function onMutationError(e: Error) {
   Sentry.captureException(e)
-  toast.error(e.message)
+  // supabase-js reports a dropped request as "TypeError: Failed to fetch". The fixed id keeps
+  // several failures from stacking.
+  if (/Failed to fetch|NetworkError|Load failed/.test(e.message))
+    toast.error("Sin conexión. El cambio no se guardó.", { id: "offline" })
+  else toast.error(e.message)
 }

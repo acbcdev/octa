@@ -39,6 +39,17 @@ export function useReminderSettings() {
   return useLocalStorage(REMINDER_SETTINGS_KEY, reminderSettingsCodec)
 }
 
+export async function checkReminderPermission(): Promise<"granted" | "denied" | "unavailable"> {
+  const box = await loadPlugin()
+  if (!box) return "unavailable"
+  try {
+    const status = await box.plugin.checkPermissions()
+    return status.display === "granted" ? "granted" : "denied"
+  } catch {
+    return "unavailable"
+  }
+}
+
 export async function requestReminderPermission(): Promise<"granted" | "denied" | "unavailable"> {
   const box = await loadPlugin()
   const plugin = box?.plugin

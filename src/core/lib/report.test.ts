@@ -11,3 +11,10 @@ test("una mutation fallida se reporta a Sentry y sigue mostrando el toast", () =
   expect(Sentry.captureException).toHaveBeenCalledWith(e)
   expect(toast.error).toHaveBeenCalledWith("violates row-level security")
 })
+
+test("a network failure shows a readable toast", () => {
+  onMutationError(new Error("TypeError: Failed to fetch"))
+  expect(toast.error).toHaveBeenCalledWith("Sin conexión. El cambio no se guardó.", {
+    id: "offline",
+  })
+})
