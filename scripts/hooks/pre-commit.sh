@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pre-commit incremental y rápido (sin overhead de pnpm por cada paso).
-# La suite completa (vitest run + check:mcp) corre en CI.
+# La suite completa (vitest run + check:mcp) corre en pre-push.
 set -euo pipefail
 export GIT_PAGER=cat PAGER=cat
 

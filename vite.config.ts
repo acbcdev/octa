@@ -11,7 +11,10 @@ export default defineConfig({
     tailwindcss(),
     // Lee SENTRY_ORG / SENTRY_PROJECT / SENTRY_AUTH_TOKEN del env (CI / Cloudflare) o de
     // `.env.sentry-build-plugin` (local, gitignored). Sin token no sube nada.
-    sentryVitePlugin({ telemetry: false }),
+    sentryVitePlugin({
+      telemetry: false,
+      disable: !!process.env.SENTRY_UPLOAD_DISABLED,
+    }),
     {
       name: "remove-deploy-sourcemaps",
       apply: "build",
