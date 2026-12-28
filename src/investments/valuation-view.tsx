@@ -3,7 +3,13 @@ import { Check as Passed, Minus, X } from "lucide-react"
 import { cn } from "@/core/lib/utils"
 import type { Asset } from "@/core/types/database"
 import { money, percent, rate, share } from "@/investments/format"
-import { appraise, type Appraisal, type Check, type Verdict } from "@/investments/valuation"
+import {
+  appraise,
+  CHECK_TITLES,
+  type Appraisal,
+  type Check,
+  type Verdict,
+} from "@/investments/valuation"
 
 const ZONES: Verdict[] = ["Barata", "Justa", "Cara"]
 const NONE = "No calculable"
@@ -111,14 +117,13 @@ function FairValue({ appraisal }: { appraisal: Appraisal }) {
   )
 }
 
-const CHECKS: Record<Check["id"], { title: string; text: (value: number, of?: number) => string }> =
-  {
-    positive: { title: "Ganancias 10 años seguidos", text: (n, of) => `${n} de ${of}` },
-    growth: { title: "Ganancias +33% en 10 años", text: (n) => percent(n, 1) },
-    liquidity: { title: "Activos corrientes ≥ 2× pasivos", text: (n) => `${rate(n)}×` },
-    dividend: { title: "Paga dividendos", text: (n) => `${rate(n * 100)}%` },
-    multiple: { title: "P/E × P/B ≤ 22,5", text: rate },
-  }
+const CHECK_VALUES: Record<Check["id"], (value: number, of?: number) => string> = {
+  positive: (n, of) => `${n} de ${of}`,
+  growth: (n) => percent(n, 1),
+  liquidity: (n) => `${rate(n)}×`,
+  dividend: (n) => `${rate(n * 100)}%`,
+  multiple: rate,
+}
 
 const RESULTS = {
   true: { label: "Cumple", Icon: Passed, tone: "text-signal" },
@@ -134,14 +139,13 @@ function Graham({ checks }: { checks: Check[] }) {
       <Title id={headingId} text="Chequeo Graham" value={`${passed} de ${checks.length}`} />
       <ul className="mt-3 text-sm">
         {checks.map(({ id, pass, value, of }) => {
-          const { title, text } = CHECKS[id]
           const { label, Icon, tone } = RESULTS[`${pass}`]
           return (
             <li key={id} className="flex min-h-8 items-center gap-2">
               <Icon role="img" aria-label={label} className={cn("size-4 shrink-0", tone)} />
-              <span className="min-w-0 flex-1">{title}</span>
+              <span className="min-w-0 flex-1">{CHECK_TITLES[id]}</span>
               <span className="mono shrink-0 text-right">
-                {pass === null ? "sin dato" : value !== null && text(value, of)}
+                {pass === null ? "sin dato" : value !== null && CHECK_VALUES[id](value, of)}
               </span>
             </li>
           )

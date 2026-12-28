@@ -48,7 +48,7 @@ export type ImportDeps = {
 const symbolOf = ({ symbol }: Pick<Row, "symbol">) =>
   symbol.trim().toUpperCase().replace(/\.US$/, "")
 
-const VERBS = { buy: "compra", sell: "venta", dividend: "dividendo" }
+export const VERBS = { buy: "compra", sell: "venta", dividend: "dividendo" }
 // El monto de una compra o venta es cantidad × precio; un dividendo sólo tiene monto.
 const SIZE_FIELDS = {
   buy: ["quantity", "price"],

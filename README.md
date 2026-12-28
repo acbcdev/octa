@@ -41,7 +41,7 @@ pnpm check:mcp      # remote MCP typecheck + tests (Deno 2)
 
 ## Install the remote MCP
 
-The remote MCP server runs as a Supabase Edge Function (`supabase/functions/mcp`, Streamable HTTP + OAuth 2.1 + RLS) and exposes 9 tools for your notes, notebooks, habits, and investments (`get_overview`, `find_notes`, `read_note`, `get_habits`, `create`, `update`, `delete`, `log_habit_day`, `import_operations`).
+The remote MCP server runs as a Supabase Edge Function (`supabase/functions/mcp`, Streamable HTTP + OAuth 2.1 + RLS) and exposes 11 tools for your notes, notebooks, habits, and investments (`get_overview`, `find_notes`, `read_note`, `get_habits`, `get_portfolio`, `get_company`, `create`, `update`, `delete`, `log_habit_day`, `import_operations`). Stock prices and anything derived from them are not exposed, per Alpaca's market data terms.
 
 ### Claude Code
 
@@ -105,7 +105,7 @@ Most internal docs are currently written in Spanish:
 
 - [`CONTEXT.md`](./CONTEXT.md) — domain glossary, stack, and architecture.
 - [`skills/octa-mcp/README.md`](./skills/octa-mcp/README.md) — full remote MCP, OAuth 2.1, and client setup guide.
-- [`skills/octa-mcp/SKILL.md`](./skills/octa-mcp/SKILL.md) — external Agent Skill for safely using the 9 tools.
+- [`skills/octa-mcp/SKILL.md`](./skills/octa-mcp/SKILL.md) — external Agent Skill for safely using the 11 tools.
 - [`supabase/functions/mcp/README.md`](./supabase/functions/mcp/README.md) — Edge Function architecture and local verification.
 - [`docs/adr/0030-mcp-remoto-oauth-supabase.md`](./docs/adr/0030-mcp-remoto-oauth-supabase.md) — remote MCP decision record.
 - [`docs/ui-principles.md`](./docs/ui-principles.md) and [`docs/design-system.md`](./docs/design-system.md) — design system and UI principles.

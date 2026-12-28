@@ -1,4 +1,5 @@
 import { getSupabase } from "@/core/lib/supabase"
+import { allRows } from "@/core/store/all-rows"
 import type { Note } from "@/core/types/database"
 import type {
   MarketRefresh,
@@ -31,21 +32,6 @@ const mapOAuthClient = (c: {
 //
 // Lo que sí sigue igual: RLS aplica (`supabase-js` habla PostgREST directo, sin ORM — ADR 0006),
 // el borrado es lógico (ADR 0002) y read_log es append-only.
-
-// `max_rows` de PostgREST (supabase/config.toml): de ahí para arriba corta sin avisar.
-const PAGE = 1000
-
-async function allRows<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: Error | null }>,
-): Promise<T[]> {
-  const rows: T[] = []
-  for (;;) {
-    const { data, error } = await page(rows.length, rows.length + PAGE - 1)
-    if (error) throw error
-    rows.push(...(data ?? []))
-    if ((data?.length ?? 0) < PAGE) return rows
-  }
-}
 
 export function supabaseStore(): Store {
   return {

@@ -56,6 +56,15 @@ export type Check = {
   of?: number
 }
 
+// Como la nombran la pantalla y el MCP.
+export const CHECK_TITLES: Record<Check["id"], string> = {
+  positive: "Ganancias 10 años seguidos",
+  growth: "Ganancias +33% en 10 años",
+  liquidity: "Activos corrientes ≥ 2× pasivos",
+  dividend: "Paga dividendos",
+  multiple: "P/E × P/B ≤ 22,5",
+}
+
 export type Appraisal = {
   // null = "no calculable": por ganancias, por caja libre y el Valor razonable, que es su promedio.
   earnings: number | null
