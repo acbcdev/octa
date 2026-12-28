@@ -89,11 +89,13 @@ The `--no-verify-jwt` flag is required so RFC 9728 discovery, `OPTIONS` CORS pre
 
 ### Deploy the market Edge Function
 
-`market` brings stock and crypto prices and the exchange rate for Inversiones ([ADR 0033](./docs/adr/0033-edge-function-market.md)). Apply the database migrations first, set the `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` secrets, then:
+`market` brings stock and crypto prices, the exchange rate and each company's annual results for Inversiones ([ADR 0033](./docs/adr/0033-edge-function-market.md)). Apply the database migrations first, set the `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` and `SEC_USER_AGENT` secrets, then:
 
 ```bash
 pnpm market:deploy
 ```
+
+`SEC_USER_AGENT` is the User-Agent sent to SEC EDGAR, which requires a name and a contact email in it ([SEC developer resources](https://www.sec.gov/about/developer-resources)). Without it, stocks get no fair value.
 
 > Supabase Dashboard OAuth 2.1 checklist and external skill (`SKILL.md`): see [`skills/octa-mcp/README.md`](./skills/octa-mcp/README.md) (Spanish).
 

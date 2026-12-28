@@ -1,18 +1,29 @@
 import assert from "node:assert/strict"
+import type { Company } from "@/core/types/database"
+import { annualSeries, appraise } from "@/investments/valuation"
+import apple from "./fixtures/aapl-companyfacts.json" with { type: "json" }
 import { createMarketHandler, type MarketAsset, type MarketDeps } from "./handler.ts"
 
-// Los bordes son falsos: la base del usuario, Alpaca, Binance y la TRM. Los precios son inventados;
-// las formas de respuesta son las de la documentación de cada API.
+// Los bordes son falsos: la base del usuario, Alpaca, Binance, la SEC y la TRM. Los precios son
+// inventados; las formas de respuesta son las de la documentación de cada API. Los resultados de Apple
+// (`fixtures/`) son los reales de SEC EDGAR, recortados a las etiquetas que se leen.
 
 // Ya es el 11 en UTC, pero sigue siendo el 10 en Bogotá y en Nueva York.
 const NOW = new Date("2026-03-11T02:00:00.000Z")
 
-const stock = (id: string, symbol: string, price_at: string | null = null): MarketAsset => ({
+// Por defecto con los resultados anuales al día: sólo los tests de la empresa los piden.
+const stock = (
+  id: string,
+  symbol: string,
+  price_at: string | null = null,
+  company_at: string | null = NOW.toISOString(),
+): MarketAsset => ({
   id,
   symbol,
   name: `${symbol} Inc.`,
   kind: "stock",
   price_at,
+  company_at,
 })
 
 const coin = (id: string, symbol: string, price_at: string | null = null): MarketAsset => ({
@@ -21,6 +32,7 @@ const coin = (id: string, symbol: string, price_at: string | null = null): Marke
   name: symbol,
   kind: "crypto",
   price_at,
+  company_at: null,
 })
 
 const PRICES: Record<string, number> = { AAPL: 150, "BRK.B": 400, NVDA: 120, BTCUSDT: 50_000 }
@@ -35,18 +47,70 @@ const SPLITS: Record<string, object> = {
   },
 }
 
+type Facts = Record<string, { units: Record<string, object[]> }>
+
+// Los CIK de la SEC, y lo que responde por cada uno.
+const CIKS: Record<string, number> = { AAPL: 320193 }
+const FACTS: Record<string, Facts> = { AAPL: apple.facts["us-gaap"] }
+const SIC: Record<string, string> = { AAPL: "3571" }
+
+// Un cierre mensual por mes desde 2016, distinto en cada uno para saber cuál se tomó.
+const BARS = Array.from({ length: 12 * 11 }, (_, i) => {
+  const month = new Date(Date.UTC(2016, i, 1))
+  return { t: month.toISOString(), c: month.getUTCFullYear() * 100 + month.getUTCMonth() + 1 }
+})
+
 function world({
   assets = [] as MarketAsset[],
   trmAt = null as string | null,
   // Lo que está caído: un pedazo de URL, o "TRM".
   down = [] as string[],
+  // Empresas de la SEC además de Apple, por símbolo como lo escribe la SEC.
+  companies = {} as Record<string, { facts: Facts | null; sic: string }>,
+  secUserAgent = "octa-test contacto@example.com",
 } = {}) {
   const opened: string[] = []
   const requests: Request[] = []
   const saved: Record<string, unknown> = {}
   const rateDays: string[] = []
 
+  const ciks = {
+    ...CIKS,
+    ...Object.fromEntries(Object.keys(companies).map((symbol, i) => [symbol, i + 1])),
+  }
+  const bySymbol = (cik: string) =>
+    Object.keys(ciks).find((symbol) => `CIK${String(ciks[symbol]).padStart(10, "0")}.json` === cik)!
+
+  const sec = (url: URL) => {
+    if (url.pathname === "/files/company_tickers.json")
+      return Response.json(
+        Object.fromEntries(
+          Object.entries(ciks).map(([ticker, cik_str], i) => [
+            i,
+            { cik_str, ticker, title: ticker },
+          ]),
+        ),
+      )
+    const symbol = bySymbol(url.pathname.split("/").at(-1)!)
+    if (url.pathname.startsWith("/submissions/"))
+      return Response.json({ sic: companies[symbol]?.sic ?? SIC[symbol] })
+    const gaap = symbol in companies ? companies[symbol].facts : FACTS[symbol]
+    return gaap
+      ? Response.json({ facts: { "us-gaap": gaap } })
+      : new Response("<Error><Code>NoSuchKey</Code></Error>", { status: 404 })
+  }
+
   const answer = (url: URL) => {
+    if (url.host.endsWith("sec.gov")) return sec(url)
+    if (url.pathname === "/v2/stocks/bars") {
+      const symbol = url.searchParams.get("symbols")!
+      // En dos páginas: la API puede cortar antes de `limit`.
+      const second = url.searchParams.get("page_token") === "p2"
+      return Response.json({
+        bars: { [symbol]: second ? BARS.slice(60) : BARS.slice(0, 60) },
+        next_page_token: second ? null : "p2",
+      })
+    }
     if (url.host === "data-api.binance.vision") {
       const pair = url.searchParams.get("symbol")!
       return PRICES[pair]
@@ -88,10 +152,12 @@ function world({
     fetch: async (input, init) => {
       const request = new Request(input, init)
       requests.push(request)
-      if (down.some((part) => request.url.includes(part))) return new Response(null, { status: 500 })
+      if (down.some((part) => request.url.includes(part)))
+        return new Response(null, { status: 500 })
       return answer(new URL(request.url))
     },
     alpaca: { key: "key-id", secret: "secret-key" },
+    secUserAgent,
     rateOn: async (day) => {
       rateDays.push(day)
       if (down.includes("TRM")) throw new Error("datos.gov.co respondió 500")
@@ -240,4 +306,206 @@ Deno.test("market: junta todas las páginas de splits", async () => {
     { day: "2021-07-20", ratio: 4 },
     { day: "2024-06-10", ratio: 10 },
   ])
+})
+
+const SPLIT_4_1 = [{ day: "2020-08-31", ratio: 4 }]
+const companyOf = (saved: Record<string, unknown>, id: string) =>
+  (saved[id] as { company: Company }).company
+const cents = (values: (number | null)[]) => values.map((v) => v && Number(v.toFixed(2)))
+
+Deno.test("market: los resultados de Apple, ajustados por split, no saltan", async () => {
+  const { call, saved } = world({ assets: [stock("a", "AAPL", null, null)] })
+
+  const response = await call("good")
+
+  assert.deepEqual(await response.json(), { updated: 3, failed: [] })
+  const company = companyOf(saved, "a")
+  assert.equal(company.source, "SEC EDGAR")
+  assert.equal(company.fetched_at, NOW.toISOString())
+  assert.equal(company.sic, "3571")
+
+  // Sin ajustar, el último 10-K de cada año salta de 9,21 (FY2017) a 2,98 (FY2018).
+  const series = annualSeries(company, SPLIT_4_1)
+  assert.deepEqual(
+    series.map((y) => Number(y.end.slice(0, 4))),
+    [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026],
+  )
+  assert.deepEqual(
+    cents(series.map((y) => y.eps)),
+    [1.61, 2.31, 2.08, 2.3, 2.98, 2.97, 3.28, 5.61, 6.11, 6.13, 6.08, 7.46, 8.98],
+  )
+  assert.deepEqual(
+    cents(series.map((y) => y.fcf)),
+    [2.05, 3.02, 2.43, 2.46, 3.21, 3.17, 4.19, 5.51, 6.83, 6.3, 7.06, 6.58, 9.24],
+  )
+  // Apple cierra a fines de septiembre: el cierre es el de ese mes, también ajustado.
+  assert.deepEqual(
+    series.slice(0, 4).map((y) => y.close),
+    [null, null, 201609 / 4, 201709 / 4],
+  )
+  assert.equal(series.at(-1)!.close, 202609)
+
+  // A un precio inventado de 100: falla el balance (1,02) y el múltiplo (P/E × P/B ≈ 175).
+  const { graham } = appraise({ price: 100, splits: SPLIT_4_1, company })!
+  assert.deepEqual(
+    graham.map((c) => c.pass),
+    [true, true, false, true, false],
+  )
+  assert.deepEqual(cents(graham.slice(0, 3).map((c) => c.value)), [10, 1.73, 1.02])
+  assert.equal(Math.round(graham[4].value!), 175)
+})
+
+const isSec = (request: Request) => new URL(request.url).host.endsWith("sec.gov")
+const bars = (requests: Request[]) => requests.filter((r) => r.url.includes("/v2/stocks/bars"))
+
+Deno.test("market: a la SEC le manda el contacto del secreto; sin él no le pide nada", async () => {
+  const named = world({ assets: [stock("a", "AAPL", null, null)] })
+  await named.call("good")
+  const toSec = named.requests.filter(isSec)
+  assert.equal(toSec.length, 3)
+  for (const request of toSec) {
+    assert.equal(request.headers.get("user-agent"), "octa-test contacto@example.com")
+    assert.equal(request.headers.get("APCA-API-KEY-ID"), null)
+  }
+
+  const unnamed = world({ assets: [stock("a", "AAPL", null, null)], secUserAgent: "" })
+  const response = await unnamed.call("good")
+  assert.deepEqual(await response.json(), { updated: 2, failed: ["resultados de AAPL Inc."] })
+  assert.deepEqual(unnamed.requests.filter(isSec), [])
+  assert.ok(!("company" in (unnamed.saved.a as object)))
+})
+
+Deno.test("market: los resultados se piden cada 7 días, el botón no los adelanta", async () => {
+  const days = (n: number) => ago(n * 24 * 60)
+  for (const [company_at, asked] of [
+    [null, true],
+    [days(8), true],
+    [days(6), false],
+  ] as const) {
+    const { call, requests } = world({
+      assets: [stock("a", "AAPL", ago(1), company_at), coin("c", "BTC")],
+      trmAt: ago(1),
+    })
+    await call("good", { force: true })
+    assert.equal(requests.some(isSec), asked, `company_at=${company_at}`)
+  }
+})
+
+// Un 10-K mínimo, con cifras inventadas: un renglón por año fiscal.
+const tenK = (ends: string[], val: number, form = "10-K") => ({
+  USD: ends.map((end) => ({
+    start: new Date(Date.parse(end) - 364 * 86_400_000).toISOString().slice(0, 10),
+    end,
+    val,
+    form,
+    filed: "2026-02-01",
+  })),
+})
+
+Deno.test("market: sin 10-K la empresa queda sin datos", async () => {
+  const { call, saved, requests } = world({
+    assets: [
+      // Presenta 20-F, no está en la SEC, o la SEC no tiene sus cifras.
+      stock("arm", "ARM", ago(1), null),
+      stock("etf", "ZZZZ", ago(1), null),
+      stock("new", "BRK-B", ago(1), null),
+    ],
+    companies: {
+      ARM: { facts: { NetIncomeLoss: { units: tenK(["2025-03-31"], 5, "20-F") } }, sic: "3674" },
+      "BRK-B": { facts: null, sic: "6331" },
+    },
+  })
+
+  const response = await call("good")
+
+  assert.deepEqual((await response.json()).failed, [])
+  for (const id of ["arm", "etf", "new"]) {
+    const { sic, years } = companyOf(saved, id)
+    assert.deepEqual([sic, years], [null, []], id)
+  }
+  assert.deepEqual(bars(requests), [])
+})
+
+Deno.test("market: el símbolo con punto se busca en la SEC con guion", async () => {
+  const { call, saved } = world({
+    assets: [stock("b", "BRK.B", ago(1), null)],
+    companies: {
+      "BRK-B": {
+        facts: { NetIncomeLoss: { units: tenK(["2025-12-31"], 5) } },
+        sic: "6331",
+      },
+    },
+  })
+
+  await call("good")
+
+  assert.equal(companyOf(saved, "b").sic, "6331")
+})
+
+Deno.test("market: el cierre fiscal es el del mes que el año casi completa", async () => {
+  // Adobe puede cerrar a principios de diciembre y NVIDIA a fines de enero.
+  const { call, saved } = world({
+    assets: [stock("x", "ADBE", ago(1), null)],
+    companies: {
+      ADBE: {
+        facts: {
+          NetIncomeLoss: { units: tenK(["2016-12-02", "2018-01-28", "2018-12-30"], 5) },
+        },
+        sic: "7372",
+      },
+    },
+  })
+
+  await call("good")
+
+  assert.deepEqual(
+    companyOf(saved, "x").years.map((y) => y.close?.month),
+    ["2016-11", "2018-01", "2018-12"],
+  )
+})
+
+Deno.test("market: sin acciones diluidas las deduce de la EPS, y sin capex no hay caja libre", async () => {
+  const perShare = (ends: string[], val: number) => ({ "USD/shares": tenK(ends, val).USD })
+  const ends = ["2024-12-31", "2025-12-31"]
+  const { call, saved } = world({
+    assets: [stock("g", "GOOG", ago(1), null)],
+    companies: {
+      GOOG: {
+        facts: {
+          NetIncomeLoss: { units: tenK(ends, 1000) },
+          EarningsPerShareDiluted: { units: perShare(ends, 20) },
+          NetCashProvidedByUsedInOperatingActivities: { units: tenK(ends, 900) },
+          PaymentsToAcquirePropertyPlantAndEquipment: { units: tenK(["2025-12-31"], 100) },
+          PaymentsOfDividends: { units: tenK(["2025-12-31"], 150) },
+        },
+        sic: "7370",
+      },
+    },
+  })
+
+  await call("good")
+
+  // 1.000 ÷ 20 = 50 acciones.
+  const [before, last] = annualSeries(companyOf(saved, "g"), [])
+  assert.deepEqual([before.fcf, before.paysDividend, before.dividend], [null, false, null])
+  assert.deepEqual([last.fcf, last.paysDividend, last.dividend], [16, true, 3])
+})
+
+Deno.test("market: si fallan la SEC o los cierres, no pisa los resultados y lo nombra", async () => {
+  for (const down of ["company_tickers", "companyfacts", "submissions", "/v2/stocks/bars"]) {
+    const { call, saved } = world({
+      assets: [stock("a", "AAPL", ago(1), null)],
+      trmAt: ago(1),
+      down: [down],
+    })
+
+    const response = await call("good")
+
+    assert.deepEqual(
+      await response.json(),
+      { updated: 0, failed: ["resultados de AAPL Inc."] },
+      down,
+    )
+    assert.deepEqual(saved, {}, down)
+  }
 })

@@ -1,22 +1,29 @@
-// Precios y TRM (ADR 0033). Se escribe sólo lo que llegó completo: si una fuente falla, el dato
-// anterior queda como estaba, con su hora.
+// Precios, TRM y resultados de las empresas (ADR 0033). Se escribe sólo lo que llegó completo: si
+// una fuente falla, el dato anterior queda como estaba, con su hora.
 import { corsHeaders } from "@supabase/supabase-js/cors"
 import type { MarketRefresh } from "@/core/store/types"
-import type { Asset, Trm } from "@/core/types/database"
-import { STALE_MS } from "@/investments/market"
+import type { Asset, Company, Trm } from "@/core/types/database"
+import { COMPANY_STALE_MS, STALE_MS } from "@/investments/market"
 import { bearerToken, type VerifiedUser } from "../_shared/auth.ts"
-import { cryptoQuote, dayIn, stockQuote, type Quote, type Sources } from "./sources.ts"
+import { companyData, type CompanySources } from "./edgar.ts"
+import { cryptoQuote, dayIn, stockQuote, type Quote } from "./sources.ts"
 
-export type MarketAsset = Pick<Asset, "id" | "symbol" | "name" | "kind" | "price_at">
+// `company_at` = cuándo se trajeron los resultados de la empresa.
+export type MarketAsset = Pick<Asset, "id" | "symbol" | "name" | "kind" | "price_at"> & {
+  company_at: string | null
+}
 
 // La base del usuario, con su JWT: RLS aplica.
 export type MarketSession = {
   load(): Promise<{ assets: MarketAsset[]; trmAt: string | null }>
-  saveAsset(id: string, values: Quote & { price_at: string }): Promise<void>
+  saveAsset(
+    id: string,
+    values: (Quote & { price_at: string }) | { company: Company },
+  ): Promise<void>
   saveTrm(values: Omit<Trm, "user_id">): Promise<void>
 }
 
-export type MarketDeps = Sources & {
+export type MarketDeps = CompanySources & {
   verifyToken(jwt: string): Promise<VerifiedUser | null>
   openSession(jwt: string, userId: string): MarketSession
   // COP por dólar vigente ese día.
@@ -59,7 +66,23 @@ async function refresh(
 
   const results = await Promise.allSettled(jobs.map(([, run]) => run()))
   const failed = jobs.flatMap(([name], i) => (results[i].status === "rejected" ? [name] : []))
-  return { updated: jobs.length - failed.length, failed }
+  let updated = jobs.length - failed.length
+
+  // Los resultados no son un precio: el botón no los pide de nuevo. Van de a una empresa, porque cada
+  // archivo de la SEC pesa varios MB y la SEC limita los pedidos.
+  const company = companyData(deps)
+  for (const a of assets) {
+    const fresh = a.company_at && now.getTime() - Date.parse(a.company_at) <= COMPANY_STALE_MS
+    if (a.kind !== "stock" || fresh) continue
+    try {
+      const data = await company(a.symbol)
+      await session.saveAsset(a.id, { company: { source: "SEC EDGAR", fetched_at: at, ...data } })
+      updated++
+    } catch {
+      failed.push(`resultados de ${a.name}`)
+    }
+  }
+  return { updated, failed }
 }
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: corsHeaders })

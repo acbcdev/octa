@@ -1,5 +1,5 @@
 import { EMPTY_SNAPSHOT, type MarketRefresh, type Store } from "@/core/store/types"
-import type { Asset, Operation, Trm } from "@/core/types/database"
+import type { Asset, Company, FiscalYear, Operation, Trm } from "@/core/types/database"
 
 // Filas de Inversiones para tests. `day` hace también de `created_at`.
 
@@ -20,6 +20,37 @@ export function asset(over: Partial<Asset> = {}): Asset {
     created_at: "2026-01-01",
     ...over,
   }
+}
+
+// Una empresa con cifras inventadas: un año fiscal por cada EPS, el último 2025, y 100 acciones. Sin
+// más, la caja libre por acción es igual a la EPS, el valor en libros 10 y el cierre 10 veces el
+// promedio de 3 años de la EPS, así que cada método da 10 veces ese promedio.
+export function company(
+  eps: number[],
+  year: (y: FiscalYear, i: number) => Partial<FiscalYear> = () => ({}),
+  sic = "3571",
+): Company {
+  const years = eps.map((value, i): FiscalYear => {
+    const end = 2026 - eps.length + i
+    const filed = `${end + 1}-02-01`
+    const last3 = eps.slice(Math.max(0, i - 2), i + 1)
+    const base: FiscalYear = {
+      end: `${end}-12-31`,
+      eps: { val: value, filed },
+      shares: { val: 100, filed },
+      dividend: { val: 1, filed },
+      paysDividend: true,
+      netIncome: value * 100,
+      cfo: value * 100 + 100,
+      capex: 100,
+      equity: 1000,
+      assetsCurrent: 300,
+      liabilitiesCurrent: 100,
+      close: { month: `${end}-12`, price: (10 * last3.reduce((a, b) => a + b, 0)) / last3.length },
+    }
+    return { ...base, ...year(base, i) }
+  })
+  return { source: "SEC EDGAR", fetched_at: "2026-03-10T00:00:00.000Z", sic, years }
 }
 
 type Common = Partial<

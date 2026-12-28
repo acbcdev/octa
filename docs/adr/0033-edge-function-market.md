@@ -22,6 +22,16 @@ una **Supabase Edge Function** (`supabase/functions/market`) que la app llama de
   valoración ajusta con ellos los resultados por acción desde 2016.
 - **Clientes OAuth.** No escriben precios, datos de empresa (trigger de 0018) ni TRM (policies de
   0020).
+- **Resultados de las empresas** (ticket 06). La misma función trae de SEC EDGAR un renglón por año
+  fiscal de los 10-K, y de Alpaca el cierre mensual sin ajustar del mes en que termina cada uno, y
+  los guarda en `assets.company`. Los valores por acción van como se presentaron, con su fecha: el
+  ajuste por split se hace al derivar (`src/investments/valuation.ts`), así un split posterior a la
+  descarga no los deja mal.
+- **Cada cuánto, los resultados.** Cada 7 días, porque cambian una vez al año. `force` no los pide:
+  el botón actualiza precios. Van de a una empresa, por el tamaño de los archivos y el límite de 10
+  pedidos por segundo de la SEC.
+- **Contacto para la SEC.** El User-Agent sale del secreto `SEC_USER_AGENT`; lo elige el dueño del
+  proyecto. Sin él no se le pide nada a la SEC y la respuesta nombra lo que faltó.
 
 ## Considered Options
 
