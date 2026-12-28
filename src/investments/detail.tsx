@@ -1,13 +1,21 @@
 import { useId } from "react"
 import { cn } from "@/core/lib/utils"
-import type { Asset } from "@/core/types/database"
-import { heldText, money, signed, tone, type Cur } from "@/investments/format"
+import type { Asset, Trm } from "@/core/types/database"
+import { heldText, money, rate, signed, timeText, tone, type Cur } from "@/investments/format"
 import { Excluded } from "@/investments/overview"
 import type { Portfolio } from "@/investments/portfolio"
 import type { Statement } from "@/investments/position"
 
 // Las cuentas de un Activo, o de todo el portafolio cuando no se pasa ninguno.
-export function Detail({ portfolio, asset }: { portfolio: Portfolio; asset?: Asset }) {
+export function Detail({
+  portfolio,
+  trm,
+  asset,
+}: {
+  portfolio: Portfolio
+  trm: Trm | null
+  asset?: Asset
+}) {
   const headingId = useId()
   const position = portfolio.holdings.find((h) => h.asset.id === asset?.id)?.position
   const own = position && !position.incomplete ? position : null
@@ -17,11 +25,17 @@ export function Detail({ portfolio, asset }: { portfolio: Portfolio; asset?: Ass
 
   return (
     <section aria-labelledby={headingId}>
-      <div className="flex items-baseline gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id={headingId} className="truncate text-lg font-semibold tracking-tight">
           {asset?.name ?? "Todo"}
         </h2>
         {!asset && <Excluded names={portfolio.excluded} />}
+        {asset?.price != null && asset.price_at && (
+          <p className="ml-auto font-mono text-sm" title={asset.price_source ?? undefined}>
+            {money(asset.price, "usd")}{" "}
+            <span className="text-xs text-muted-foreground">· {timeText(asset.price_at)}</span>
+          </p>
+        )}
       </div>
       {held && <p className="mono-dim mt-1">{held}</p>}
       {position?.incomplete && (
@@ -34,6 +48,12 @@ export function Detail({ portfolio, asset }: { portfolio: Portfolio; asset?: Ass
         <div className="overflow-x-auto">
           <Figures figures={figures} open={open} />
         </div>
+      )}
+      {/* Con la que se pasó a pesos lo que se tiene. */}
+      {figures && open && trm && (
+        <p className="mono-dim mt-3" title={trm.source}>
+          TRM ${rate(trm.rate)} · {timeText(trm.fetched_at)}
+        </p>
       )}
     </section>
   )

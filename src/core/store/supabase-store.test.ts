@@ -28,12 +28,20 @@ const from = (table: string) => {
           },
     )
   const query = (): object =>
-    Object.assign(reply(), { select: query, is: query, order: query, range: reply })
+    Object.assign(reply(), {
+      select: query,
+      is: query,
+      order: query,
+      range: reply,
+      maybeSingle: () => reply().then((r) => ({ ...r, data: r.data?.[0] ?? null })),
+    })
   return query()
 }
 
+const functions = { invoke: vi.fn() }
+
 vi.mock("@/core/lib/supabase", () => ({
-  getSupabase: () => ({ auth, from }),
+  getSupabase: () => ({ auth, from, functions }),
 }))
 
 const store = supabaseStore()
@@ -215,4 +223,19 @@ test.each([1000, 2500])("snapshot trae %i Operaciones sin perder ni repetir", as
 test("snapshot falla si no puede leer las Operaciones, en vez de devolverlas vacías", async () => {
   failing.operations = new Error("sin red")
   await expect(store.snapshot()).rejects.toThrow("sin red")
+})
+
+test("snapshot trae la última TRM, o null si todavía no llegó ninguna", async () => {
+  expect((await store.snapshot()).trm).toBeNull()
+  tables.trm = [{ id: "u", rate: 4000 } as { id: string }]
+  expect((await store.snapshot()).trm).toMatchObject({ rate: 4000 })
+})
+
+test("refreshMarket llama a la función market y propaga su error", async () => {
+  functions.invoke.mockResolvedValue({ data: { updated: 2, failed: ["Apple"] }, error: null })
+  await expect(store.refreshMarket(true)).resolves.toEqual({ updated: 2, failed: ["Apple"] })
+  expect(functions.invoke).toHaveBeenCalledWith("market", { body: { force: true } })
+
+  functions.invoke.mockResolvedValue({ data: null, error: new Error("sin red") })
+  await expect(store.refreshMarket(false)).rejects.toThrow("sin red")
 })

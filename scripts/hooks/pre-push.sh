@@ -10,6 +10,7 @@ pnpm check:standards
 pnpm test
 pnpm supabase:config:validate
 pnpm check:mcp
+pnpm check:market
 
 # Dummy env so the budget measures the prod build. No Sentry upload from local builds.
 SENTRY_UPLOAD_DISABLED=1 \

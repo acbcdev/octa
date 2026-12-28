@@ -30,6 +30,7 @@ import { ErrorBoundary } from "@/core/components/error-boundary"
 import { Review } from "@/review/review"
 import { HabitsDialog } from "@/habits/habits-dialog"
 import { HabitTimerHost } from "@/habits/habit-timer"
+import { MarketSync } from "@/investments/market.api"
 import { HabitZoomHost } from "@/habits/habit-zoom"
 import { HabitOverlayContext, useHabitOverlay } from "@/habits/habit-overlay-context"
 import { AgentSurface } from "@/agent/agent-ui"
@@ -281,6 +282,7 @@ function ShellContent({
         />
       )}
       <HabitTimerHost />
+      <MarketSync />
       {jumps.map(([n, c]) => (
         <NotebookHotkey key={n} n={n} id={c.id} />
       ))}

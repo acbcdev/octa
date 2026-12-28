@@ -26,7 +26,7 @@ Notion sirve para **escribir**, pero no para:
 ## Stack (cerrado)
 
 Vite + React + **Tiptap** (editor WYSIWYG, licencia MIT) + **Supabase** (Postgres + Auth + RLS)
-→ SPA instalable (manifest, sin service worker: ADR 0031) en **Cloudflare Workers** (solo assets), empaquetada con **Capacitor** para Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Única excepción server-side planificada: el **MCP remoto** en Supabase Edge Function con OAuth 2.1 nativo (ADR 0030).
+→ SPA instalable (manifest, sin service worker: ADR 0031) en **Cloudflare Workers** (solo assets), empaquetada con **Capacitor** para Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Dos excepciones server-side en Supabase Edge Functions: el **MCP remoto** con OAuth 2.1 nativo (ADR 0030) y `market`, que trae precios y TRM (ADR 0033).
 
 Terceros que reciben datos: **Sentry**, solo errores (sin Replay, sin PII), y **Cloudflare Web
 Analytics** (vitals, sin cookies, vía snippet JS). Analytics de uso (PostHog o similar) recién con un segundo
@@ -108,7 +108,7 @@ Notas de licencia/tier:
 | **Desplegable** | Bloque con un título siempre visible y un cuerpo que se pliega. Plegado/abierto es estado de **vista**, no del documento: no se guarda, toda nota abre con sus desplegables cerrados. Se crea con `> ` + espacio o `/desplegable` (la cita queda solo por `/cita`). No decir "toggle" ni "acordeón". |
 | **Callout** | Bloque destacado para una nota al margen, en tres tipos — nota, aviso, tip — que se distinguen **solo por el ícono** lucide (`Info` / `TriangleAlert` / `Lightbulb`, nunca emoji): sin color propio, fondo gris suave (ADR 0023). No es una cita: cita = texto de otro; callout = comentario propio. |
 | **Ecuación** | LaTeX renderizado en la nota, inline (dentro de una línea) o en bloque (línea propia). Se escribe LaTeX, no hay editor visual. También cubre sub/superíndices (`H_2O`, `x^2`): no existen como formato aparte. |
-| **Inversiones (en construcción)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Construido: la pantalla de portafolio, las Operaciones a mano y la Importación; faltan precios y comparación. Ver ADR 0032 y `.scratch/inversiones/spec.md`. |
+| **Inversiones (en construcción)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Construido: la pantalla de portafolio, las Operaciones a mano, la Importación y los precios con la TRM vigente; faltan la valoración y la comparación. Ver ADR 0032 y `.scratch/inversiones/spec.md`. |
 | **Activo** | Una acción de EE. UU. o una crypto spot que el usuario sigue, **la tenga o no**. Tenerla se deriva de sus Operaciones; no existe una watchlist aparte. |
 | **Operación** | Un hecho sobre un Activo: compra, venta o dividendo, con fecha, monto y moneda original (compra y venta llevan además cantidad y precio). No decir "transacción" ni "trade". |
 | **Posición** | Cuánto tiene hoy el usuario de un Activo y a qué costo. Derivada de las Operaciones, no se guarda ni se edita. |
@@ -153,6 +153,8 @@ assets(id, user_id, symbol, name, kind, price, price_currency, price_source, pri
 operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, fee, rate, reason, import_key, deleted_at, created_at)
   -- Operación. type: 'buy' | 'sell' (quantity + price) | 'dividend' (amount).
   -- rate: Tasa de compra · import_key: clave de Importación, unique por usuario incluso borrada.
+trm(user_id, rate, source, fetched_at)
+  -- TRM vigente, una fila por usuario; la escribe la función `market`. Un cliente OAuth sólo la lee.
 ```
 
 - RLS en todas las tablas: `auth.uid() = user_id`.

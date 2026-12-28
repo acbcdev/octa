@@ -2,7 +2,8 @@
 
 **Status:** Accepted (2026-12-20). Excepción puntual a [ADR 0027](0027-agente-byok-en-el-cliente.md):
 el **Agente** BYOK del browser sigue 100% client-side y el Worker de Cloudflare sigue siendo solo
-assets; **solo** el **MCP remoto** agrega superficie server-side.
+assets; **solo** el **MCP remoto** agrega superficie server-side. Enmendado por
+[ADR 0033](0033-edge-function-market.md): la función `market` es la segunda.
 
 Los clientes MCP externos (Claude Code, Claude Desktop, Cursor, etc.) necesitan un endpoint HTTP
 remoto con login estándar OAuth 2.1 — sin `SUPABASE_SERVICE_ROLE_KEY` ni scripts `stdio` en la

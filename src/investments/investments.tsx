@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
-import { ChevronLeft, Plus } from "lucide-react"
+import { ChevronLeft, CircleAlert, Plus, RotateCw } from "lucide-react"
 import { useIsMobile } from "@/core/hooks/use-mobile"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { cn } from "@/core/lib/utils"
@@ -11,11 +11,13 @@ import { Card } from "@/core/ui/card"
 import { Skeleton } from "@/core/ui/skeleton"
 import { AddAsset } from "@/investments/add-asset"
 import { Detail } from "@/investments/detail"
+import { timeText } from "@/investments/format"
 import { useInvestments } from "@/investments/investments.api"
+import { useMarket } from "@/investments/market.api"
 import { Operations } from "@/investments/operations"
 import { ALL, Overview } from "@/investments/overview"
 import type { Portfolio as PortfolioData } from "@/investments/portfolio"
-import type { Asset } from "@/core/types/database"
+import type { Asset, Trm } from "@/core/types/database"
 
 const PAGE = "fade-in mx-auto max-w-shell px-4 pt-9 pb-16 max-md:pt-3 sm:px-8"
 const TITLE = "text-2xl font-semibold tracking-tight max-md:text-xl"
@@ -56,6 +58,9 @@ function Account() {
   const [adding, setAdding] = useState(false)
   const { data } = useInvestments()
   const assets = data ? [...data.holdings.map((h) => h.asset), ...data.watched] : []
+  const market = useMarket()
+  // Sin Activos no hay nada que actualizar ni de qué avisar.
+  const marketError = assets.length > 0 && market.error
 
   // El detalle tiene URL propia (ADR 0032). Con las dos columnas, cambiar de fila reemplaza la
   // entrada: así "atrás" vuelve al portafolio y no recorre cada selección.
@@ -78,6 +83,21 @@ function Account() {
     <div ref={measure} className={PAGE}>
       <header className="mb-6 flex items-center gap-2">
         <h1 className={cn(TITLE, "mr-auto")}>Inversiones</h1>
+        {assets.length > 0 && (
+          <Button
+            variant="ghost"
+            onClick={market.refresh}
+            disabled={market.refreshing}
+            title="Actualizar precios"
+            className="font-mono text-xs text-muted-foreground max-md:h-11 max-md:px-2"
+          >
+            <RotateCw
+              className={cn(market.refreshing && "animate-spin motion-reduce:animate-none")}
+            />
+            <span className="sr-only">Actualizar precios</span>
+            {pricesAt(assets, data?.trm)}
+          </Button>
+        )}
         <Button
           variant="secondary"
           onClick={() => setAdding(true)}
@@ -88,6 +108,12 @@ function Account() {
           <span className="max-md:hidden">Agregar activo</span>
         </Button>
       </header>
+      {marketError && (
+        <p role="alert" className="-mt-4 mb-6 flex items-start gap-2 text-sm">
+          <CircleAlert className="mt-0.5 shrink-0 text-destructive" />
+          {marketError}
+        </p>
+      )}
       {!data ? (
         <Loading stacked={stacked} />
       ) : (
@@ -115,6 +141,14 @@ function Account() {
   )
 }
 
+// La hora del dato más viejo que se muestra: todo lo demás es por lo menos así de nuevo.
+function pricesAt(assets: Asset[], trm: Trm | null | undefined) {
+  const prices = assets.flatMap((a) => (a.price_at ? [a.price_at] : []))
+  if (prices.length === 0) return "Sin precios"
+  const times = trm ? [...prices, trm.fetched_at] : prices
+  return timeText(times.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b)))
+}
+
 function Portfolio({
   data,
   assets,
@@ -123,7 +157,7 @@ function Portfolio({
   onSelect,
   onBack,
 }: {
-  data: PortfolioData
+  data: PortfolioData & { trm: Trm | null }
   assets: Asset[]
   assetId: string | undefined
   stacked: boolean
@@ -157,7 +191,7 @@ function Portfolio({
             !stacked && "sticky top-6 max-h-[calc(100dvh-5.5rem)] overflow-y-auto",
           )}
         >
-          <Detail portfolio={data} asset={asset} />
+          <Detail portfolio={data} trm={data.trm} asset={asset} />
           <Operations holdings={data.holdings} asset={asset} />
         </Card>
       )}

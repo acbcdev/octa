@@ -1,5 +1,5 @@
-import { EMPTY_SNAPSHOT, type Store } from "@/core/store/types"
-import type { Asset, Operation } from "@/core/types/database"
+import { EMPTY_SNAPSHOT, type MarketRefresh, type Store } from "@/core/store/types"
+import type { Asset, Operation, Trm } from "@/core/types/database"
 
 // Filas de Inversiones para tests. `day` hace también de `created_at`.
 
@@ -63,19 +63,37 @@ export const dividend = (asset_id: string, amount: number, over: Common = {}): O
   amount,
 })
 
+// La función `market`: cada test decide qué hace.
+export const market = {
+  refresh: async (_force: boolean): Promise<MarketRefresh> => ({ updated: 0, failed: [] }),
+}
+
 // Las tablas de Inversiones en memoria, con la semántica del adapter de Supabase: sin `id` es alta,
 // con `id` edición, `create` es alta con id del cliente, y el borrado es lógico. El modo local no
 // sirve para esto: no soporta Inversiones.
-export const db = { assets: [] as Asset[], operations: [] as Operation[] }
+export const db = {
+  assets: [] as Asset[],
+  operations: [] as Operation[],
+  trm: null as Trm | null,
+}
 
 type Row = { id: string; deleted_at: string | null }
 const live = <T extends Row>(rows: T[]) => rows.filter((r) => !r.deleted_at)
 
-export function fakeStore(): Pick<Store, "mode" | "snapshot" | "save" | "softDelete"> {
+export function fakeStore(): Pick<
+  Store,
+  "mode" | "snapshot" | "save" | "softDelete" | "refreshMarket"
+> {
   return {
     mode: "supabase",
+    refreshMarket: (force) => market.refresh(force),
     async snapshot() {
-      return { ...EMPTY_SNAPSHOT, assets: live(db.assets), operations: live(db.operations) }
+      return {
+        ...EMPTY_SNAPSHOT,
+        assets: live(db.assets),
+        operations: live(db.operations),
+        trm: db.trm,
+      }
     },
     async save(entity, input, opts) {
       const rows = db[entity as keyof typeof db] as Row[]

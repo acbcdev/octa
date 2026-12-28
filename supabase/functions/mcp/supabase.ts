@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js"
 import type { AgentView, Op } from "@/core/agent/tool"
 import type { Database } from "@/core/types/database"
 import type { ImportedOperation } from "@/investments/import"
-import type { McpSession, VerifiedUser } from "./handler.ts"
+import type { McpSession } from "./handler.ts"
 
 const EMPTY_PENDING: ReadonlySet<string> = new Set<string>()
 
@@ -12,19 +12,6 @@ function must<T>(res: { data: T | null; error: { message?: string } | null }): T
     throw new Error(res.error.message ?? JSON.stringify(res.error))
   }
   return res.data as T
-}
-
-export async function verifyBearerToken(
-  supabaseUrl: string,
-  anonKey: string,
-  jwt: string,
-): Promise<VerifiedUser | null> {
-  const authClient = createClient<Database>(supabaseUrl, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const { data, error } = await authClient.auth.getUser(jwt)
-  if (error || !data.user) return null
-  return { userId: data.user.id }
 }
 
 // Every query and write runs with the caller's Bearer JWT + anon key so RLS is enforced.
@@ -55,6 +42,7 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
         // No tool reads investments yet (.scratch/inversiones/issues/08-lectura-mcp.md).
         assets: [],
         operations: [],
+        trm: null,
       }
     },
     async note(id: string) {

@@ -8,9 +8,10 @@ import {
 import { agentTools } from "@/agent/tools"
 import type { AgentView, Op } from "@/core/agent/tool"
 import { importTool, type ImportDeps } from "@/investments/import"
+import { bearerToken, type VerifiedUser } from "../_shared/auth.ts"
 import { validateToolArgs } from "./validation.ts"
 
-export type VerifiedUser = { userId: string }
+export type { VerifiedUser }
 
 export type McpSession = {
   view: AgentView
@@ -165,15 +166,6 @@ function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, 
   })
 }
 
-function extractBearerToken(req: Request): string | null {
-  const header = req.headers.get("authorization")
-  if (!header) return null
-  const match = header.match(/^Bearer\s+(.+)$/i)
-  if (!match) return null
-  const token = match[1].trim()
-  return token.length > 0 ? token : null
-}
-
 function unauthorizedResponse(metadataUrl: string, error?: "invalid_token"): Response {
   const challenge = error
     ? `Bearer error="${error}", resource_metadata="${metadataUrl}"`
@@ -210,7 +202,7 @@ export function createMcpHandler(deps: McpHandlerDeps): (req: Request) => Promis
       })
     }
 
-    const jwt = extractBearerToken(req)
+    const jwt = bearerToken(req)
     if (!jwt) {
       return unauthorizedResponse(metadataUrl)
     }

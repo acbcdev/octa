@@ -300,6 +300,7 @@ export function localStore(): Store {
         })),
         assets: [],
         operations: [],
+        trm: null,
       }
     },
 
@@ -385,6 +386,11 @@ export function localStore(): Store {
         entity,
         read(entity).map((row) => (row.id === id ? { ...row, deleted_at: now() } : row)),
       )
+    },
+
+    // Sin Inversiones no hay nada que actualizar.
+    async refreshMarket() {
+      return { updated: 0, failed: [] }
     },
 
     async uploadNotebookIcon(file) {

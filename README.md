@@ -8,7 +8,7 @@ Your fast, keyboard-first second brain: notebooks, daily review, habits, and a B
 
 ## Install
 
-Prerequisites: Node.js 24+ and `pnpm` (`^11.5.0`; Deno 2 only if running the MCP Edge Function checks).
+Prerequisites: Node.js 24+ and `pnpm` (`^11.5.0`; Deno 2 only if running the Edge Function checks).
 
 ```bash
 git clone https://github.com/acbcdev/octa.git && cd octa && pnpm install
@@ -86,6 +86,14 @@ pnpm exec supabase functions deploy mcp --no-verify-jwt
 ```
 
 The `--no-verify-jwt` flag is required so RFC 9728 discovery, `OPTIONS` CORS preflight, and `401` responses with `WWW-Authenticate` reach the function (which validates each Bearer JWT internally). To revoke connected clients, go to **Ajustes → Conexiones MCP** in octa.
+
+### Deploy the market Edge Function
+
+`market` brings stock and crypto prices and the exchange rate for Inversiones ([ADR 0033](./docs/adr/0033-edge-function-market.md)). Apply the database migrations first, set the `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY` secrets, then:
+
+```bash
+pnpm market:deploy
+```
 
 > Supabase Dashboard OAuth 2.1 checklist and external skill (`SKILL.md`): see [`skills/octa-mcp/README.md`](./skills/octa-mcp/README.md) (Spanish).
 

@@ -76,6 +76,17 @@ test("un split 4:1 multiplica la cantidad previa y deja igual el costo", () => {
   expect(ops[0].quantity).toBe(10)
 })
 
+test("los splits anteriores a una Operación no la cambian", () => {
+  // `assets.splits` trae toda la historia, también la anterior a la primera compra.
+  const ops = [trade("buy", "2024-01-02", 10, 100), trade("sell", "2024-06-03", 4, 150)]
+  const splits = [
+    { day: "2016-06-09", ratio: 7 },
+    { day: "2020-08-31", ratio: 4 },
+  ]
+  expect(complete(ops, { splits })).toEqual(complete(ops))
+  expect(complete(ops, { splits }).quantity).toBe(6)
+})
+
 test("vender más de lo comprado es historial incompleto", () => {
   const ops = [trade("buy", "2026-01-01", 1, 100), trade("sell", "2026-01-02", 2, 100)]
   expect(position(ops, market())).toEqual({ incomplete: true })

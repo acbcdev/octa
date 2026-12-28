@@ -41,6 +41,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - run: deno check --config supabase/functions/mcp/deno.json supabase/functions/mcp/index.ts && deno test --config supabase/functions/mcp/deno.json supabase/functions/mcp/mcp.test.ts
+      - run: deno check --config supabase/functions/market/deno.json supabase/functions/market/index.ts && deno test --config supabase/functions/market/deno.json supabase/functions/market/market.test.ts
 
   android:
     runs-on: ubuntu-latest
