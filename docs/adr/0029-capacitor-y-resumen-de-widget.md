@@ -43,6 +43,8 @@ con números del día muestran "abrí la app" en vez de números viejos. Es cach
   Además, mientras corre un Cronómetro hay una notificación fija y silenciosa con cronómetro nativo
   (`TimerNotificationPlugin.kt`): Android pinta los segundos, sin foreground service. No es un aviso:
   refleja el reloj de la app y se quita sola al llegar a la meta.
+  Pausar y Reanudar corren en un receiver nativo aunque la app esté cerrada: mueven la notificación y
+  la alarma al instante, y guardan la hora del toque para que la web acredite el tiempo al abrirse.
 
   1. **Alarma del Cronómetro**: adapter nativo del port `TimerEffects`, programada en el `deadline`
      al dar play, cancelada al pausar. Solo hábitos `good` por debajo de la meta. Usa alarma exacta

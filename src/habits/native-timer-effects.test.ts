@@ -7,6 +7,7 @@ import {
   TIMER_ALARM_SOUND,
   type NativeTimerPlugin,
 } from "@/habits/native-timer-effects"
+import type { TimerCommand } from "@/habits/habit-timer"
 import { habit } from "@/test/harness"
 
 const NOW = 1_800_000_000_000
@@ -73,6 +74,17 @@ function fakePlugin(
   }
 
   return { plugin, calls }
+}
+
+function fakeRunning() {
+  return {
+    show: vi.fn(async () => {}),
+    hide: vi.fn(async () => {}),
+    takeActions: vi.fn(async () => ({ actions: [] as TimerCommand[] })),
+    addListener: vi.fn(async (_event: "timerAction", _listener: () => void) => ({
+      remove: vi.fn(async () => {}),
+    })),
+  }
 }
 
 async function flush() {
@@ -338,7 +350,7 @@ test("si el plugin falta o falla en un APK viejo, no crashea y operaciones poste
 
 test("play shows the running notification; pause and finish hide it", async () => {
   const { plugin } = fakePlugin()
-  const running = { show: vi.fn(async () => {}), hide: vi.fn(async () => {}) }
+  const running = fakeRunning()
   const fx = createNativeTimerEffects({
     loadPlugin: async () => plugin,
     loadRunning: async () => running,
@@ -348,6 +360,7 @@ test("play shows the running notification; pause and finish hide it", async () =
   fx.onStart(timeHabit({ name: "Leer" }), null, NOW - 90_000)
   await flush()
   expect(running.show).toHaveBeenCalledWith({
+    habitId: "h1",
     title: "Leer",
     since: NOW - 90_000,
     deadline: undefined,
@@ -357,4 +370,30 @@ test("play shows the running notification; pause and finish hide it", async () =
   fx.onFinish(timeHabit(), 60)
   await flush()
   expect(running.hide).toHaveBeenCalledTimes(2)
+})
+
+test("notification taps reach the handler: pending ones first, then each new one", async () => {
+  const pause: TimerCommand = { action: "pause", habitId: "h1", at: NOW }
+  const resume: TimerCommand = { action: "resume", habitId: "h1", at: NOW + 1000 }
+  const running = fakeRunning()
+  running.takeActions
+    .mockResolvedValueOnce({ actions: [pause] })
+    .mockResolvedValueOnce({ actions: [resume] })
+  const handler = vi.fn()
+  createNativeTimerEffects({ loadRunning: async () => running }).onCommands?.(handler)
+  await flush()
+  running.addListener.mock.calls[0]?.[1]()
+  await flush()
+
+  expect(handler.mock.calls).toEqual([[[pause]], [[resume]]])
+})
+
+test("an APK without the notification buttons reports nothing pending", async () => {
+  const running = fakeRunning()
+  running.takeActions.mockRejectedValue(new Error("not implemented"))
+  const handler = vi.fn()
+  createNativeTimerEffects({ loadRunning: async () => running }).onCommands?.(handler)
+  await flush()
+
+  expect(handler).toHaveBeenCalledExactlyOnceWith([])
 })

@@ -20,6 +20,10 @@ type Timer = { habitId: string; startedAt: number; startedDay: string }
 // Versión en la clave: si la forma cambia, cambiar la clave descarta lo viejo sin crashear.
 const TIMER_KEY = "bita-timer:v1"
 
+// A tap on the running notification's buttons, at the time it happened. The native side has already
+// updated the notification and the alarm.
+export type TimerCommand = { action: "pause" | "resume"; habitId: string; at: number }
+
 // Puerto de efectos secundarios del Cronómetro (listo para ADR 0029 — Alarma del Cronómetro en
 // Capacitor). En web pide permiso/desbloquea audio al arrancar y suena/notifica al terminar; en
 // nativo agenda/cancela la alarma local usando el `deadline` calculado sincrónicamente al play.
@@ -28,6 +32,9 @@ export type TimerEffects = {
   onStart: (habit: Habit, deadline: number | null, since: number) => void
   onCancel: () => void
   onFinish: (habit: Habit, totalSeconds: number) => void
+  // Calls `handler` once with the taps made while the app was closed (maybe none), then on each new
+  // tap. Returns the unsubscribe.
+  onCommands?: (handler: (commands: TimerCommand[]) => void) => () => void
 }
 
 export const webTimerEffects: TimerEffects = {
@@ -137,6 +144,26 @@ function writePause(
   if (value !== null) setDay.mutate({ habit: h, day: t.startedDay, value })
 }
 
+// Replays taps in one go: between two of them the log on screen may not have the first one yet.
+// A pause followed by a resume moves `startedAt` forward by the gap, so the time already counted
+// stays in the timer. `pausedAt` set = the timer ended paused at that instant.
+export function replayCommands(timer: Timer | null, commands: TimerCommand[]) {
+  let current = timer
+  let pausedAt: number | null = null
+  for (const { action, habitId, at } of commands) {
+    if (current && current.habitId !== habitId) continue
+    if (action === "pause") {
+      if (current && pausedAt === null) pausedAt = at
+    } else if (!current) {
+      current = { habitId, startedAt: at, startedDay: dayKey(new Date(at)) }
+    } else if (pausedAt !== null) {
+      current = { ...current, startedAt: current.startedAt + (at - pausedAt) }
+      pausedAt = null
+    }
+  }
+  return { timer: current, pausedAt }
+}
+
 function useRunningTimerState(effects?: TimerEffects) {
   const ctx = useContext(TimerEffectsContext)
   const fx = effects ?? ctx
@@ -153,14 +180,17 @@ function useRunningTimerState(effects?: TimerEffects) {
     [running, timer, log],
   )
 
-  return { fx, log, setDay, timer, running, startedState }
+  return { fx, habits, log, setDay, timer, running, startedState }
 }
 
 // Host de auto-finish a nivel app (montado una sola vez en Shell, retorna null).
 // Corre únicamente el timeout exacto al `deadline` — cero setInterval de 1s, así nunca repinta
 // Shell cada segundo y sigue activo en cualquier ruta, en ?focus=1 y en mobile fuera de Hoy.
 export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
-  const { fx, log, setDay, timer, running, startedState } = useRunningTimerState(effects)
+  const { fx, habits, log, setDay, timer, running, startedState } = useRunningTimerState(effects)
+  // null = still asking the native side. Auto-finish waits: a pending pause changes the total.
+  const [commands, setCommands] = useState<TimerCommand[] | null>(fx.onCommands ? null : [])
+  const settled = commands?.length === 0
   const deadline =
     running && startedState && timer
       ? timerDeadline(running, startedState.total, timer.startedAt)
@@ -186,10 +216,33 @@ export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
     return () => window.removeEventListener("storage", onStorage)
   }, [fx])
 
+  useEffect(
+    () => fx.onCommands?.((next) => setCommands((prev) => [...(prev ?? []), ...next])),
+    [fx],
+  )
+
+  useEffect(() => {
+    if (!commands?.length || habits.length === 0) return
+    setCommands([])
+    const before = readTimer()
+    const { timer: next, pausedAt } = replayCommands(before, commands)
+    const habit = habits.find((h) => h.id === next?.habitId)
+    if (!next || !habit) return
+    if (pausedAt !== null) {
+      setStored(TIMER_KEY, null)
+      writePause(setDay, log, habit, next, pausedAt)
+      return
+    }
+    if (next === before) return
+    setStored(TIMER_KEY, JSON.stringify(next))
+    const { total } = deriveHabit(habit, log, parseDay(next.startedDay))
+    fx.onStart(habit, timerDeadline(habit, total, next.startedAt), next.startedAt - total * 1000)
+  }, [commands, habits, log, setDay, fx])
+
   // Idempotente entre pestañas: relee TIMER_KEY y sólo actúa si `startedAt` coincide. La primera
   // instancia lo limpia; las demás ven null y no escriben ni avisan.
   useEffect(() => {
-    if (deadline === null || !running || !timer || !startedState) return
+    if (!settled || deadline === null || !running || !timer || !startedState) return
     let id: ReturnType<typeof setTimeout> | undefined
     const finish = () => {
       if (readTimer()?.startedAt !== timer.startedAt) return
@@ -210,7 +263,7 @@ export function HabitTimerHost({ effects }: { effects?: TimerEffects } = {}) {
     }
     id = setTimeout(finish, delay)
     return () => clearTimeout(id)
-  }, [deadline, running, timer, startedState, log, setDay, fx])
+  }, [settled, deadline, running, timer, startedState, log, setDay, fx])
 
   return null
 }

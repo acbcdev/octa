@@ -9,7 +9,12 @@ import { useEffect, useState, type ReactNode } from "react"
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { HabitTiles } from "@/habits/habit-tiles"
 import { MiniTimer } from "@/habits/mini-timer"
-import { HabitTimerHost, TimerEffectsContext, type TimerEffects } from "@/habits/habit-timer"
+import {
+  HabitTimerHost,
+  TimerEffectsContext,
+  type TimerCommand,
+  type TimerEffects,
+} from "@/habits/habit-timer"
 import { HabitZoomHost } from "@/habits/habit-zoom"
 import { HabitOverlayContext } from "@/habits/habit-overlay-context"
 import { dayKey } from "@/core/lib/day"
@@ -388,4 +393,75 @@ test("el botón Ampliar de HabitTiles abre el zoom; el número del zoom pausa; E
 
   fireEvent.keyDown(zoom, { key: "Escape" })
   await waitFor(() => expect(screen.queryByRole("dialog")).toBe(null))
+})
+
+// ── Notification buttons (native) ───────────────────────────────────────────
+
+function withCommands(pending: TimerCommand[]) {
+  const effects = fakeEffects()
+  let send: (commands: TimerCommand[]) => void = () => {}
+  effects.onCommands = (handler) => {
+    send = handler
+    handler(pending)
+    return () => {}
+  }
+  return { effects, send: (commands: TimerCommand[]) => act(() => send(commands)) }
+}
+
+const at = (minutes: number) => STARTED_AT + minutes * MIN * 1000
+
+test("pausing from the notification with the app closed credits up to the tap, not to the reopening", async () => {
+  // Goal of 15 min already crossed by the clock at NOW (20 min): auto-finish must not win.
+  const h = timeHabit({ target: 15 * MIN })
+  const { effects } = withCommands([{ action: "pause", habitId: "h1", at: at(5) }])
+  const { store } = mountTimerApp(null, { habits: [h] }, effects, {})
+
+  await waitFor(async () => {
+    expect((await store.snapshot()).habitLog).toEqual([
+      expect.objectContaining({ habit_id: "h1", day: DAY_START, amount: 5 * MIN }),
+    ])
+  })
+  expect(localStorage.getItem(TIMER_KEY)).toBe(null)
+  expect(effects.onFinish).not.toHaveBeenCalled()
+})
+
+test("pause, resume and pause made with the app closed add up without the gap", async () => {
+  const { effects } = withCommands([
+    { action: "pause", habitId: "h1", at: at(5) },
+    { action: "resume", habitId: "h1", at: at(12) },
+    { action: "pause", habitId: "h1", at: at(15) },
+  ])
+  const { store } = mountTimerApp(null, { habits: [timeHabit()] }, effects, {})
+
+  await waitFor(async () => {
+    expect((await store.snapshot()).habitLog).toEqual([
+      expect.objectContaining({ habit_id: "h1", day: DAY_START, amount: 8 * MIN }),
+    ])
+  })
+})
+
+test("resuming from the notification with the app open starts the timer from the saved time", async () => {
+  const h = timeHabit()
+  const day = dayKey(NOW)
+  const { effects, send } = withCommands([])
+  mountTimerApp(
+    <HabitTiles />,
+    { habits: [h], habitLog: [habitLogRow({ habit_id: "h1", day, amount: 5 * MIN })] },
+    effects,
+  )
+  await screen.findAllByText("Leer")
+  send([{ action: "resume", habitId: "h1", at: NOW.getTime() }])
+
+  await waitFor(() =>
+    expect(effects.onStart).toHaveBeenCalledWith(
+      h,
+      NOW.getTime() + 55 * MIN * 1000,
+      NOW.getTime() - 5 * MIN * 1000,
+    ),
+  )
+  expect(JSON.parse(localStorage.getItem(TIMER_KEY)!)).toEqual({
+    habitId: "h1",
+    startedAt: NOW.getTime(),
+    startedDay: day,
+  })
 })

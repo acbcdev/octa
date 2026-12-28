@@ -2,7 +2,7 @@ import { toast } from "sonner"
 import { isNative } from "@/core/native/platform"
 import { checkExactAlarmWith } from "@/core/native/notifications/exact-alarm"
 import type { LocalNotificationsPlugin } from "@capacitor/local-notifications"
-import type { TimerEffects } from "@/habits/habit-timer"
+import type { TimerCommand, TimerEffects } from "@/habits/habit-timer"
 
 // ID fijo y canal propio para la Alarma del Cronómetro (ADR 0029).
 // Un solo timer a la vez → un solo ID, distinto de los IDs del Recordatorio diario (2000..2006).
@@ -19,8 +19,10 @@ export type NativeTimerPlugin = Pick<
 
 // Ongoing notification with a native chronometer (TimerNotificationPlugin.kt).
 export type RunningTimerPlugin = {
-  show(options: { title: string; since: number; deadline?: number }): Promise<void>
+  show(options: { habitId: string; title: string; since: number; deadline?: number }): Promise<void>
   hide(): Promise<void>
+  takeActions(): Promise<{ actions: TimerCommand[] }>
+  addListener(event: "timerAction", listener: () => void): Promise<{ remove(): Promise<void> }>
 }
 
 export type NativeTimerDeps = {
@@ -41,11 +43,15 @@ async function loadDefaultPlugin(): Promise<{ plugin: NativeTimerPlugin } | null
   }
 }
 
+// Capacitor warns when the same plugin is registered twice.
+let runningBox: { plugin: RunningTimerPlugin } | undefined
+
 async function loadDefaultRunning(): Promise<{ plugin: RunningTimerPlugin } | null> {
   if (!isNative()) return null
   try {
     const { registerPlugin } = await import("@capacitor/core")
-    return { plugin: registerPlugin<RunningTimerPlugin>("TimerNotification") }
+    runningBox ??= { plugin: registerPlugin<RunningTimerPlugin>("TimerNotification") }
+    return runningBox
   } catch {
     return null
   }
@@ -144,7 +150,12 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
         })
       })
       enqueueRunning((plugin) =>
-        plugin.show({ title: habit.name, since, deadline: deadline ?? undefined }),
+        plugin.show({
+          habitId: habit.id,
+          title: habit.name,
+          since,
+          deadline: deadline ?? undefined,
+        }),
       )
     },
 
@@ -153,6 +164,32 @@ export function createNativeTimerEffects(deps: Partial<NativeTimerDeps> = {}): T
       enqueue(async (plugin) => {
         await plugin.cancel({ notifications: [{ id: TIMER_ALARM_ID }] })
       })
+    },
+
+    onCommands(handler) {
+      let stopped = false
+      let remove: (() => Promise<void>) | undefined
+      const take = async (plugin: RunningTimerPlugin) => {
+        const { actions } = await plugin.takeActions()
+        if (!stopped) handler(actions)
+      }
+      void (async () => {
+        try {
+          const box = await loadRunningBox()
+          if (!box) return handler([])
+          const listener = await box.plugin.addListener("timerAction", () => void take(box.plugin))
+          remove = () => listener.remove()
+          if (stopped) return void remove()
+          await take(box.plugin)
+        } catch {
+          // Older APK without the actions: nothing pending, the timer keeps working.
+          if (!stopped) handler([])
+        }
+      })()
+      return () => {
+        stopped = true
+        void remove?.()
+      }
     },
 
     onFinish(habit, totalSeconds) {
