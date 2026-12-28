@@ -42,6 +42,7 @@ comparación con competidores, saldo en dólares sin invertir ni análisis guard
   La parte del dólar en lo no realizado es `costo USD × (TRM vigente − tasa promedio)`.
   Ejemplo: US$1.000 a 4.000, el Activo sube 10% y el dólar baja a 3.700 → +70.000 COP
   (+370.000 del Activo, −300.000 del dólar).
+- En una venta, la parte del dólar es `costo vendido USD × (tasa de la venta − tasa promedio)`.
 - Los splits ajustan las Operaciones anteriores al derivar; la fila guardada no cambia.
 - Si se vendió más de lo comprado, se muestra "historial incompleto", nunca una cantidad negativa.
 
@@ -91,4 +92,4 @@ datos se muestra "sin dato" y no cuenta como falla.
 
 1. `01` Probar Alpaca · 2. `02` Operaciones y Posición · 3. `03` Importación por MCP ·
 4. `04` Pantalla de portafolio · 5. `05` Precios y TRM · 6. `06` Valoración y detalle ·
-7. `07` Bloque en Hoy · 8. `08` Lectura por MCP
+7. `07` Sección en Hoy · 8. `08` Lectura por MCP
