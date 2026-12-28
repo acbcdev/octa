@@ -55,5 +55,7 @@ la SEC, los años fiscales y los splits quedan adentro.
   usuario), 2) `pnpm market:deploy`, 3) publicar la app. No hay migración nueva; la 0020 sigue siendo
   requisito. La primera llamada (y una por semana) trae las empresas de a una: los precios aparecen
   cuando termina todo.
+- Un fallo al traer los resultados sale en el mismo aviso que los precios ("No se actualizó:
+  resultados de Apple."), también en la sección de Hoy (ticket 07).
 - **Para el ticket 08:** `company.years[].close` es dato de mercado de Alpaca, y el Margen de
   seguridad junto al Valor razonable permite recalcular el precio. Ver los términos en el ticket 01.

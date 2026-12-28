@@ -34,8 +34,8 @@ export const tone = (n: number) =>
 export const percent = (gain: number, bought: number) =>
   `${clean(gain) < 0 ? "−" : "+"}${PERCENT.format(Math.abs(gain / bought) * 100)}%`
 
-// Una parte de algo, sin signo.
-export const share = (ratio: number) => `${PERCENT.format(ratio * 100)}%`
+// La parte que es del total.
+export const share = (part: number, whole: number) => `${PERCENT.format((part / whole) * 100)}%`
 
 export const units = (n: number) => UNITS.format(n)
 export const rate = (n: number) => RATE.format(n)

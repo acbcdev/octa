@@ -101,7 +101,7 @@ function FairValue({ appraisal }: { appraisal: Appraisal }) {
         {margin && (
           <Metric
             title="Precio"
-            value={`${share(Math.abs(margin.ratio))} ${margin.ratio > 0 ? "por encima" : "por debajo"}`}
+            value={`${share(Math.abs(margin.ratio), 1)} ${margin.ratio > 0 ? "por encima" : "por debajo"}`}
           />
         )}
         <Metric title="Por ganancias" value={perShare(earnings)} />
