@@ -2,6 +2,7 @@ import { agentTools } from "@/agent/tools"
 import type { AgentTool } from "@/core/agent/tool"
 import { habitsTools } from "@/habits/habits.tools"
 import { importTool } from "@/investments/import"
+import { investmentTools } from "@/investments/investments.tools"
 import { notebooksTools } from "@/notebooks/notebooks.tools"
 import { notesTools } from "@/notes/notes.tools"
 
@@ -111,7 +112,7 @@ function schemaFor(toolName: string, args: Record<string, unknown>): {
     return { schema, checkKeys, label: entity }
   }
 
-  const tool = [...agentTools, importTool].find((t) => t.name === toolName)
+  const tool = [...agentTools, ...investmentTools, importTool].find((t) => t.name === toolName)
   if (!tool) throw new Error(`Tool desconocida: ${toolName}`)
   const schema = tool.schema as unknown as JsonObjectSchema
   return { schema, checkKeys: Object.keys(args), label: toolName }

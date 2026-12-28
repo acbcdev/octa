@@ -42,6 +42,12 @@ mismas policies RLS; la función nunca usa `service_role`.
 - **`import_operations` no se comparte** (2026-12-28): es una 9ª tool que sólo existe en el MCP,
   porque el **Agente** todavía no propone Inversiones. Escribe por una función SQL
   (`0019_import_operations.sql`) para que el lote entre entero o no entre.
+- **Leer Inversiones tampoco** (2026-12-28): `get_portfolio` y `get_company` sólo existen en el MCP.
+  Alpaca prohíbe poner sus datos en un servidor MCP (`.scratch/inversiones/issues/01-probar-alpaca.md`),
+  así que de una acción no salen precio, cierres, valor, ganancia sin vender, Valor razonable ni Margen
+  de seguridad; sí la etiqueta y cada condición de Graham como cumple o falla. Los splits ajustan las
+  cantidades y las cifras por acción, pero no se listan. Falta que el usuario decida (otra fuente de
+  precios o permiso de Alpaca).
 - **Dos superficies de consentimiento/gestión:** `/oauth/consent` (puerta de auth externa, como
   `/login`, no una cuarta pantalla de uso diario) y una sección **Conexiones MCP** en Ajustes
   (`listGrants` / `revokeGrant`).

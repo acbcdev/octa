@@ -1,6 +1,7 @@
 // Direct @supabase/supabase-js import: Deno Edge Function outside src/ (explicit exception to ADR 0011).
 import { createClient } from "@supabase/supabase-js"
 import type { AgentView, Op } from "@/core/agent/tool"
+import { allRows } from "@/core/store/all-rows"
 import type { Database } from "@/core/types/database"
 import type { ImportedOperation } from "@/investments/import"
 import type { McpSession } from "./handler.ts"
@@ -39,7 +40,7 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
         reads: must(reads),
         habits: must(habits),
         habitLog: must(habitLog),
-        // No tool reads investments yet (.scratch/inversiones/issues/08-lectura-mcp.md).
+        // Inversiones se lee aparte (`investments`), sólo para sus tools.
         assets: [],
         operations: [],
         trm: null,
@@ -76,5 +77,22 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
     return must(await db.rpc("import_operations", { batch }))
   }
 
-  return { view, applyOp, importOperations }
+  async function investments() {
+    const [assets, operations, trm] = await Promise.all([
+      db.from("assets").select("*").is("deleted_at", null),
+      allRows((from, to) =>
+        db
+          .from("operations")
+          .select("*")
+          .is("deleted_at", null)
+          // Sin un orden único, dos páginas pueden repetir o saltear filas.
+          .order("id")
+          .range(from, to),
+      ),
+      db.from("trm").select("*").maybeSingle(),
+    ])
+    return { assets: must(assets), operations, trm: must(trm) }
+  }
+
+  return { view, applyOp, importOperations, investments }
 }
