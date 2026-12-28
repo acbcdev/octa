@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": { "types": [], "tsBuildInfoFile": "../node_modules/.tmp/proto.tsbuildinfo" },
+  "include": [".", "../src/vite-env.d.ts"]
+}
