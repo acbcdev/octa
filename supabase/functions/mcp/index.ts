@@ -1,6 +1,7 @@
 import { trmOn } from "@/investments/trm"
+import { verifyBearerToken } from "../_shared/auth.ts"
 import { createMcpHandler } from "./handler.ts"
-import { createUserSession, verifyBearerToken } from "./supabase.ts"
+import { createUserSession } from "./supabase.ts"
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")
 const anonKey =

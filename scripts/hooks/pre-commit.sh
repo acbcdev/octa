@@ -15,6 +15,7 @@ lint_files=()
 src_code_files=()
 ts_changed=0
 mcp_changed=0
+market_changed=0
 supabase_cfg_changed=0
 
 while IFS= read -r f; do
@@ -37,8 +38,13 @@ while IFS= read -r f; do
     src/*.ts|src/*.tsx|src/*.js|src/*.jsx) src_code_files+=("$f") ;;
   esac
   case "$f" in
-    supabase/functions/mcp/*|src/agent/tools.ts|src/core/agent/*|src/core/lib/day-key.ts|src/core/lib/tiptap-markdown.ts|src/core/store/derive.ts|src/core/store/types.ts|src/core/types/database.ts|src/habits/habits.tools.ts|src/notebooks/notebooks.tools.ts|src/notes/notes.tools.ts|src/investments/import.ts|src/investments/trm.ts)
+    supabase/functions/mcp/*|supabase/functions/_shared/*|src/agent/tools.ts|src/core/agent/*|src/core/lib/day-key.ts|src/core/lib/tiptap-markdown.ts|src/core/store/derive.ts|src/core/store/types.ts|src/core/types/database.ts|src/habits/habits.tools.ts|src/notebooks/notebooks.tools.ts|src/notes/notes.tools.ts|src/investments/import.ts|src/investments/trm.ts)
       mcp_changed=1
+      ;;
+  esac
+  case "$f" in
+    supabase/functions/market/*|supabase/functions/_shared/*|src/core/types/database.ts|src/investments/market.ts|src/investments/trm.ts)
+      market_changed=1
       ;;
   esac
   case "$f" in
@@ -67,6 +73,10 @@ fi
 
 if [ "$mcp_changed" -eq 1 ] && command -v deno >/dev/null 2>&1; then
   pnpm check:mcp
+fi
+
+if [ "$market_changed" -eq 1 ] && command -v deno >/dev/null 2>&1; then
+  pnpm check:market
 fi
 
 if [ "$supabase_cfg_changed" -eq 1 ]; then
