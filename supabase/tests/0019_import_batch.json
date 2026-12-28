@@ -1,0 +1,47 @@
+[
+  {
+    "kind": "stock",
+    "symbol": "AAPL",
+    "name": "Apple",
+    "type": "buy",
+    "day": "2026-01-02",
+    "quantity": 10,
+    "price": 100,
+    "amount": null,
+    "currency": "USD",
+    "fee": 0,
+    "rate": 4000,
+    "reason": null,
+    "import_key": "xtb|2026-01-02|AAPL|buy|10.00000000|1000.00|1"
+  },
+  {
+    "kind": "crypto",
+    "symbol": "BTC",
+    "name": "BTC",
+    "type": "sell",
+    "day": "2026-01-03",
+    "quantity": 0.5,
+    "price": 90000,
+    "amount": null,
+    "currency": "USDT",
+    "fee": 45,
+    "rate": 4100,
+    "reason": "Rebalanceo",
+    "import_key": "xtb|2026-01-03|BTC|sell|0.50000000|45000.00|1"
+  },
+  {
+    "kind": "stock",
+    "symbol": "BRK.B",
+    "name": "BRK.B",
+    "type": "dividend",
+    "day": "2026-01-05",
+    "quantity": null,
+    "price": null,
+    "amount": 2.4,
+    "currency": "COP",
+    "fee": 0,
+    "rate": 3990,
+    "reason": null,
+    "import_key": "xtb|2026-01-05|BRK.B|dividend||2.40|1"
+  }
+]

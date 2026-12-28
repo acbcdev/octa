@@ -1,3 +1,4 @@
+import { trmOn } from "@/investments/trm"
 import { createMcpHandler } from "./handler.ts"
 import { createUserSession, verifyBearerToken } from "./supabase.ts"
 
@@ -13,6 +14,7 @@ if (!supabaseUrl || !anonKey) {
 const handler = createMcpHandler({
   supabaseUrl,
   resourceUrl,
+  rateOn: trmOn,
   verifyToken: (jwt) => verifyBearerToken(supabaseUrl, anonKey, jwt),
   openSession: (jwt) => createUserSession(supabaseUrl, anonKey, jwt),
 })

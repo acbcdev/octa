@@ -9,6 +9,8 @@
     "@/core/store/types": "../../../src/core/store/types.ts",
     "@/core/types/database": "../../../src/core/types/database.ts",
     "@/habits/habits.tools": "../../../src/habits/habits.tools.ts",
+    "@/investments/import": "../../../src/investments/import.ts",
+    "@/investments/trm": "../../../src/investments/trm.ts",
     "@/notebooks/notebooks.tools": "../../../src/notebooks/notebooks.tools.ts",
     "@/notes/notes.tools": "../../../src/notes/notes.tools.ts",
     "@modelcontextprotocol/sdk/server/index.js": "npm:@modelcontextprotocol/sdk@1.32.2/server/index.js",

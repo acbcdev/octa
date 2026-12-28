@@ -6,11 +6,15 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
 ## Arquitectura
 
 - **Reuso directo de `src/agent/tools.ts`:** [`deno.json`](./deno.json) mapea los aliases `@/*`
-  del grafo de las 8 `agentTools` hacia `../../../src/*.ts` sin duplicar lógica ni schemas. El
+  del grafo de las 8 `agentTools` (y de `src/investments/`) hacia `../../../src/*.ts` sin duplicar lógica ni schemas. El
   helper puro `dayKey` se extrajo a `src/core/lib/day-key.ts` para evitar el import de `react` en
   `day.ts`. `deno.json` incluye `"lib": ["deno.window", "dom"]` porque `tiptap-markdown.ts`
   referencia `document` dentro de `downloadMarkdown()` (nunca invocada por las tools).
 - **`delete`:** soft delete de notebook, nota o hábito. Requiere la migración `0017_oauth_soft_delete.sql`.
+- **`import_operations`:** sólo existe en este servidor (el Agente del browser no propone
+  Inversiones). Las reglas están en `src/investments/import.ts`; la escritura es la función SQL
+  `import_operations`, que corre con los permisos del caller. Requiere las migraciones
+  `0018_investments.sql` y `0019_import_operations.sql`. La TRM sale de datos.gov.co.
 - **Sin `service_role`:** la función usa únicamente la anon/publishable key y el Bearer JWT del
   caller: valida con `auth.getUser(jwt)` y ejecuta toda lectura/escritura con
   `Authorization: Bearer <jwt>` para que RLS aplique en cada query.
@@ -22,13 +26,14 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
   Si falta el token o es inválido, responde `401` con
   `WWW-Authenticate: Bearer resource_metadata="<resource>/.well-known/oauth-protected-resource"`.
 - **Confirmación antes de escribir:** `initialize` devuelve `instructions` que exigen pedir
-  confirmación explícita con los datos exactos antes de `create`, `update`, `delete` o `log_habit_day` (y
-  llamar a `read_note` antes de `update` de una nota). Las descripciones de las 4 tools de
-  escritura repiten la misma regla.
+  confirmación explícita con los datos exactos antes de `create`, `update`, `delete`, `log_habit_day`
+  o `import_operations` (y llamar a `read_note` antes de `update` de una nota). Las descripciones de
+  las 5 tools de escritura repiten la misma regla.
 - **Validación estricta (`validation.ts`):** antes de abrir sesión de DB se validan `entity`,
   claves permitidas/requeridas, strings no vacíos (`title`, `name`, `id`, `notebook_id`,
   `habit_id`), `day` (`YYYY-MM-DD` real), `amount`/`target` (finito `>= 0`), `limit` (entero
-  `>= 1`), `offset` (entero `>= 0`) y enums derivados de los schemas de dominio.
+  `>= 1`), `offset` (entero `>= 0`) y enums derivados de los schemas de dominio. Las listas de objetos
+  (`operations`) se validan fila por fila y el error dice cuál falló.
   - Nota sobre `find_notes.query`: siguiendo el contrato de `notes.tools.ts` (ticket 01), omitirlo
     o pasarlo vacío/espacios activa el modo listado; pasar un tipo distinto de string se rechaza.
 - **`view.pending()`:** devuelve un `Set` vacío (sin borradores server-side en v1).

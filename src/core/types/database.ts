@@ -248,6 +248,11 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      // Migración 0019: devuelve las claves de Importación creadas.
+      import_operations: {
+        Args: { batch: unknown }
+        Returns: string[]
+      }
       review_queue: {
         Args: Record<string, never>
         Returns: Database["public"]["Tables"]["notes"]["Row"][]

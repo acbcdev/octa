@@ -1,0 +1,219 @@
+import type { AssetKind, Currency, Operation } from "@/core/types/database"
+
+// Importación (.scratch/inversiones/spec.md): un lote leído de un archivo del broker → las filas que
+// escribe la función SQL `import_operations` (migración 0019).
+
+const BROKERS = ["xtb", "binance", "arq"] as const
+const CURRENCIES = ["USD", "USDT", "USDC", "COP"] as const
+
+type Row = {
+  instrument: AssetKind | "etf" | "cfd"
+  symbol: string
+  name?: string
+  type: Operation["type"]
+  day: string
+  quantity?: number
+  price?: number
+  amount?: number
+  currency: Currency
+  fee?: number
+  fee_currency?: string
+  rate?: number
+  reason?: string
+}
+
+export type ImportedOperation = {
+  kind: AssetKind
+  symbol: string
+  name: string
+  type: Operation["type"]
+  day: string
+  quantity: number | null
+  price: number | null
+  amount: number | null
+  currency: Currency
+  fee: number
+  rate: number
+  reason: string | null
+  import_key: string
+}
+
+export type ImportDeps = {
+  // COP por dólar vigente ese día.
+  rateOn(day: string): Promise<number>
+  // Escribe todo o nada y devuelve las claves creadas; las que ya existían se omiten.
+  save(batch: ImportedOperation[]): Promise<string[]>
+}
+
+const symbolOf = (row: Row) => row.symbol.trim().toUpperCase().replace(/\.US$/, "")
+
+const VERBS = { buy: "compra", sell: "venta", dividend: "dividendo" }
+// El monto de una compra o venta es cantidad × precio; un dividendo sólo tiene monto.
+const SIZE_FIELDS = {
+  buy: ["quantity", "price"],
+  sell: ["quantity", "price"],
+  dividend: ["amount"],
+}
+
+// Acciones como las nombra XTB; de una crypto, la moneda sola, sin el par (BTCUSDT) ni separadores.
+const SYMBOLS = {
+  stock: {
+    valid: /^[A-Z0-9]+([.-][A-Z0-9]+)?\.US$/,
+    hint: "sólo acciones de EE. UU., con sufijo .US (AAPL.US)",
+  },
+  crypto: {
+    valid: /^(?!.+(USDT|USDC)$)[A-Z0-9]+$/,
+    hint: "de una crypto va solo la moneda (BTC, no BTCUSDT)",
+  },
+}
+
+const unitOf = (currency: string) => (["USD", "USDT", "USDC"].includes(currency) ? "USD" : currency)
+
+function feeProblem({ fee = 0, fee_currency, currency }: Row): string | undefined {
+  if (fee < 0) return "fee no puede ser negativa"
+  if (fee_currency === undefined) return fee > 0 ? "con fee falta fee_currency" : undefined
+  const paidIn = fee_currency.trim().toUpperCase()
+  // Se guarda en la moneda de la Operación y no se convierte.
+  if (unitOf(paidIn) !== unitOf(currency))
+    return `comisión en ${paidIn}: tiene que venir en la moneda de la Operación (${currency})`
+}
+
+function problemOf(row: Row): string | undefined {
+  if (row.instrument === "etf" || row.instrument === "cfd")
+    return `${row.instrument.toUpperCase()} no se importa: sólo acciones de EE. UU. y crypto spot`
+  const symbol = SYMBOLS[row.instrument]
+  if (!symbol.valid.test(row.symbol.trim().toUpperCase())) return symbol.hint
+  for (const field of ["quantity", "price", "amount"] as const) {
+    const wanted = SIZE_FIELDS[row.type].includes(field)
+    if (wanted && row[field] === undefined) return `falta ${field}`
+    if (!wanted && row[field] !== undefined) return `no lleva ${field}`
+  }
+  if (row.quantity !== undefined && row.quantity <= 0) return "quantity debe ser mayor que 0"
+  if (row.price !== undefined && row.price < 0) return "price no puede ser negativo"
+  if (row.amount !== undefined && row.amount <= 0) return "amount debe ser mayor que 0"
+  if (row.rate !== undefined && row.rate <= 0) return "rate debe ser mayor que 0"
+  if (row.reason?.includes("\n")) return "reason es de una sola línea"
+  return feeProblem(row)
+}
+
+const rowError = (row: Row, i: number, problem: string) =>
+  new Error(
+    `fila ${i + 1} (${VERBS[row.type]} ${symbolOf(row)} ${row.day}): ${problem}. No se guardó ninguna fila.`,
+  )
+
+async function planImport(
+  broker: string,
+  rows: Row[],
+  rateOn: ImportDeps["rateOn"],
+): Promise<ImportedOperation[]> {
+  // Las reglas primero, sin red: un lote inválido no consulta la TRM.
+  rows.forEach((row, i) => {
+    const problem = problemOf(row)
+    if (problem) throw rowError(row, i, problem)
+  })
+
+  const rates = new Map<string, Promise<number>>()
+  const rateFor = (day: string) => rates.get(day) ?? rates.set(day, rateOn(day)).get(day)!
+
+  // Contador de idénticas dentro del lote: dos compras iguales el mismo día son dos Operaciones.
+  const seen = new Map<string, number>()
+
+  return Promise.all(
+    rows.map(async (row, i) => {
+      const symbol = symbolOf(row)
+      const quantity = row.quantity ?? null
+      const price = row.price ?? null
+      const amount = row.amount ?? null
+      // La clave sale de lo que dice el archivo: día, símbolo, tipo, cantidad y monto.
+      const total = amount ?? quantity! * price!
+      const base = [broker, row.day, symbol, row.type, quantity?.toFixed(8), total.toFixed(2)].join(
+        "|",
+      )
+      const nth = (seen.get(base) ?? 0) + 1
+      seen.set(base, nth)
+      return {
+        // `problemOf` ya rechazó etf y cfd.
+        kind: row.instrument as AssetKind,
+        symbol,
+        name: row.name ?? symbol,
+        type: row.type,
+        day: row.day,
+        quantity,
+        price,
+        amount,
+        currency: row.currency,
+        fee: row.fee ?? 0,
+        rate:
+          row.rate ??
+          (await rateFor(row.day).catch((e: Error) => {
+            throw rowError(row, i, e.message)
+          })),
+        reason: row.reason?.trim() || null,
+        import_key: `${base}|${nth}`,
+      }
+    }),
+  )
+}
+
+const rowSchema = {
+  type: "object",
+  properties: {
+    instrument: { enum: ["stock", "crypto", "etf", "cfd"] },
+    symbol: { type: "string" },
+    name: { type: "string" },
+    type: { enum: ["buy", "sell", "dividend"] },
+    day: { type: "string" },
+    quantity: { type: "number" },
+    price: { type: "number" },
+    amount: { type: "number" },
+    currency: { enum: CURRENCIES },
+    fee: { type: "number" },
+    fee_currency: { type: "string" },
+    rate: { type: "number" },
+    reason: { type: "string" },
+  },
+  required: ["instrument", "symbol", "type", "day", "currency"],
+  additionalProperties: false,
+} as const
+
+// Cada fila se nombra por su posición en el lote, que es como el cliente la mostró al confirmar.
+function report(broker: string, batch: ImportedOperation[], created: Set<string>): string {
+  const lines = batch.map((op, i) => {
+    const size = op.type === "dividend" ? op.amount : `${op.quantity} × ${op.price}`
+    return `- fila ${i + 1}: ${VERBS[op.type]} ${op.symbol} ${op.day}, ${size} ${op.currency}, comisión ${op.fee}, tasa ${op.rate}`
+  })
+  const added = lines.filter((_, i) => created.has(batch[i].import_key))
+  const skipped = lines.filter((_, i) => !created.has(batch[i].import_key))
+  return [
+    `Importación ${broker}: ${added.length} creadas, ${skipped.length} omitidas por repetidas.`,
+    ...(added.length ? ["Creadas:", ...added] : []),
+    ...(skipped.length ? ["Omitidas por repetidas:", ...skipped] : []),
+  ].join("\n")
+}
+
+export const importTool = {
+  name: "import_operations",
+  description: [
+    "Importa un lote de Operaciones de inversión (compra, venta, dividendo) leídas de un archivo o screenshot del broker y crea los Activos que falten.",
+    "Es todo o nada: con una fila inválida no se guarda ninguna. Repetir una importación no duplica.",
+    "Acciones de EE. UU.: symbol con sufijo .US, como en XTB (AAPL.US). Crypto spot: solo la moneda (BTC, no BTCUSDT).",
+    "instrument es lo que la fila ES: un ETF o un CFD se declara como tal, y se rechaza.",
+    "currency: USD, USDT, USDC o COP. Con fee, fee_currency es obligatoria.",
+    "Compra y venta llevan quantity y price; dividendo lleva amount.",
+    "rate = COP por dólar de esa Operación; sin rate se usa la TRM oficial del día.",
+  ].join(" "),
+  schema: {
+    type: "object",
+    properties: {
+      broker: { enum: BROKERS },
+      operations: { type: "array", minItems: 1, items: rowSchema },
+    },
+    required: ["broker", "operations"],
+    additionalProperties: false,
+  },
+  async run(args: Record<string, unknown>, { rateOn, save }: ImportDeps): Promise<string> {
+    const { broker, operations } = args as { broker: string; operations: Row[] }
+    const batch = await planImport(broker, operations, rateOn)
+    return report(broker, batch, new Set(await save(batch)))
+  },
+}
