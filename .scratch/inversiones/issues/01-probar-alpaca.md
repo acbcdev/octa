@@ -34,4 +34,7 @@ Los precios no se copian al repo.
   - §1: el uso por un "AI Tool" es *Non-Display Use*, y entregarlos por un servidor MCP está nombrado
     ("Machine Context Interface"). La licencia cubre sólo los usos declarados. "Market Data" incluye
     los datos derivados que permitan recalcular el precio. Afecta al ticket 08.
+  - §9(i): prohíbe poner Market Data en una "Machine Context Interface" (nombra los servidores MCP) o
+    en una AI Tool que la retenga, entrene o use para sí, salvo que los Product T&Cs o un Order Form lo
+    permitan. Guardarla en la DB no la saca de "Market Data".
   - Sin revisar: los términos por producto (NYSE, Nasdaq).

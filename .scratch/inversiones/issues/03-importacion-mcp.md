@@ -1,6 +1,6 @@
 # 03: Importar Operaciones por MCP
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 02
 
 Una tool que recibe un lote de Operaciones. `validation.ts` hoy no valida arrays ni objetos anidados.
@@ -21,9 +21,9 @@ Una tool que recibe un lote de Operaciones. `validation.ts` hoy no valida arrays
   - No guarda ninguna — MET src/investments/import.ts:126, supabase/tests/0019_import_operations.test.sql:72, supabase/functions/mcp/mcp.test.ts:613
   - Dice cuál falló — MET src/investments/import.ts:117, supabase/functions/mcp/validation.ts:130, supabase/functions/mcp/mcp.test.ts:601
 - [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/import.ts:163
-- [ ] Se rechazan ETFs, CFDs, símbolos que no son `.US` y monedas fuera del spec. — PARTIAL src/investments/import.ts:98
-  - ETFs — PARTIAL src/investments/import.ts:98, sólo si el cliente declara `instrument: "etf"`
-  - CFDs — PARTIAL src/investments/import.ts:98, sólo si el cliente declara `instrument: "cfd"`
+- [x] Se rechazan las filas declaradas como ETF o CFD, los símbolos que no son `.US` y las monedas fuera del spec. — MET src/investments/import.ts:98
+  - ETF declarado — MET src/investments/import.ts:98, supabase/functions/mcp/mcp.test.ts:643
+  - CFD declarado — MET src/investments/import.ts:98, supabase/functions/mcp/mcp.test.ts:644
   - Símbolos que no son `.US` — MET src/investments/import.ts:101, supabase/functions/mcp/mcp.test.ts:641
   - Monedas fuera del spec — MET src/investments/import.ts:185, src/investments/import.ts:93, supabase/functions/mcp/mcp.test.ts:653
 - [x] Las instrucciones del MCP y `skills/octa-mcp/SKILL.md` exigen mostrar el lote completo y pedir confirmación antes de importar. — MET supabase/functions/mcp/handler.ts:33
@@ -32,11 +32,10 @@ Una tool que recibe un lote de Operaciones. `validation.ts` hoy no valida arrays
 
 ## Comments
 
-- **Abierto** por ETFs y CFDs (`PARTIAL`). ETF y CFD se rechazan por el `instrument` que declara el cliente: octa no tiene un catálogo de
+- ETF y CFD se rechazan por el `instrument` que declara el cliente: octa no tiene un catálogo de
   instrumentos, así que un ETF declarado como `stock` (p. ej. `VOO.US`) entra. La tool y el skill
-  piden declarar lo que la fila es, y el usuario ve el lote antes de confirmar.
-  Decide el usuario: aceptar que la regla se apoya en lo declarado (y reescribir el criterio), o
-  validar el símbolo contra un catálogo de instrumentos.
+  piden declarar lo que la fila es, y el usuario ve el lote antes de confirmar. El usuario aceptó que
+  la regla se apoye en lo declarado (2026-12-28).
 - De una crypto, además de USDT y USDC, se rechaza el par de BTC, ETH, BNB, SOL, XRP, ADA o DOGE
   contra USD, BUSD, FDUSD, TUSD, EUR, COP, BTC, ETH o BNB. Otros pares (`LTCBTC`, `AVAXUSD`) siguen
   entrando: por el nombre no se distinguen de una moneda como `WBTC` o `PYUSD`.
