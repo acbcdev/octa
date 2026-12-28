@@ -8,7 +8,7 @@ los **Skill** internos del chat de octa (ADR 0028).
 
 ## Endpoint remoto y OAuth 2.1
 
-- **URL del MCP remoto:** `https://<project-ref>.supabase.co/functions/v1/mcp`
+- **URL del MCP remoto:** `https://octa.acbc.dev/mcp`
 - **Transporte:** Streamable HTTP stateless sobre Supabase Edge Function (Deno 2).
 - **Deploy:** `supabase functions deploy mcp --no-verify-jwt` (necesario para que el discovery
   RFC 9728, `OPTIONS` CORS y el `401` con `WWW-Authenticate` lleguen a la función).
@@ -20,7 +20,9 @@ los **Skill** internos del chat de octa (ADR 0028).
   `/mcp/.well-known/oauth-protected-resource` y
   `/functions/v1/mcp/.well-known/oauth-protected-resource`), apuntando al issuer
   `https://<project-ref>.supabase.co/auth/v1`.
-  - Si corre detrás de dominio custom o proxy, definí la env var opcional `MCP_RESOURCE_URL`.
+  - `octa.acbc.dev/mcp` es un proxy del Worker (`worker/index.js`) hacia la Edge Function. Requiere
+    `MCP_RESOURCE_URL=https://octa.acbc.dev/mcp` en los secrets de Supabase, definido después de
+    desplegar el Worker.
 - **Flujo OAuth 2.1:**
   1. Un request sin token Bearer válido recibe `401 Unauthorized` con
      `WWW-Authenticate: Bearer resource_metadata="<resource>/.well-known/oauth-protected-resource"`.
@@ -38,12 +40,10 @@ los **Skill** internos del chat de octa (ADR 0028).
 
 ## Conectar clientes MCP
 
-Reemplazá `<project-ref>` por el ref de tu proyecto Supabase.
-
 ### Claude Code
 
 ```bash
-claude mcp add --transport http octa https://<project-ref>.supabase.co/functions/v1/mcp
+claude mcp add --transport http octa https://octa.acbc.dev/mcp
 ```
 
 Después ejecutá `/mcp` dentro de Claude Code para completar la autorización OAuth en el navegador
@@ -52,9 +52,9 @@ Después ejecutá `/mcp` dentro de Claude Code para completar la autorización O
 ### Claude Desktop
 
 - **Vía Connectors (recomendado):** Settings → Connectors → Add custom connector, pegá
-  `https://<project-ref>.supabase.co/functions/v1/mcp` y completá el login OAuth en el navegador.
+  `https://octa.acbc.dev/mcp` y completá el login OAuth en el navegador.
 - **Si tu versión solo acepta servidores locales en `claude_desktop_config.json`:** usá un puente
-  Streamable HTTP → stdio (por ejemplo `pnpm dlx mcp-remote https://<project-ref>.supabase.co/functions/v1/mcp`).
+  Streamable HTTP → stdio (por ejemplo `pnpm dlx mcp-remote https://octa.acbc.dev/mcp`).
 
 ### Cursor
 
@@ -64,7 +64,7 @@ En `.cursor/mcp.json` (o Settings → MCP → Add new global MCP server):
 {
   "mcpServers": {
     "octa": {
-      "url": "https://<project-ref>.supabase.co/functions/v1/mcp"
+      "url": "https://octa.acbc.dev/mcp"
     }
   }
 }
@@ -101,6 +101,6 @@ prompt injection.
 4. **Deploy y verificación post-configuración**
    - [ ] Desplegar `supabase functions deploy mcp --no-verify-jwt` (verificando el bundling de imports `../../../src/*.ts` desde `supabase/functions/mcp/deno.json`; si el bundler remoto falla con rutas fuera de `supabase/functions/`, agregar un paso previo con `deno bundle`).
    - [ ] Comprobar que `GET https://<project-ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1` responde `200 OK` con `issuer`, `authorization_endpoint`, `token_endpoint` y `registration_endpoint`.
-   - [ ] Comprobar que `GET https://<project-ref>.supabase.co/functions/v1/mcp/.well-known/oauth-protected-resource` responde `200 OK` con `resource` y `authorization_servers`.
-   - [ ] Comprobar que un request sin token a `POST https://<project-ref>.supabase.co/functions/v1/mcp` responde `401` con `WWW-Authenticate: Bearer resource_metadata="..."`.
+   - [ ] Comprobar que `GET https://octa.acbc.dev/mcp/.well-known/oauth-protected-resource` responde `200 OK` con `resource` y `authorization_servers`.
+   - [ ] Comprobar que un request sin token a `POST https://octa.acbc.dev/mcp` responde `401` con `WWW-Authenticate: Bearer resource_metadata="..."`.
    - [ ] Ejecutar un flujo de autorización completo desde un cliente MCP real contra `/oauth/consent` y verificar la revocación desde **Ajustes → Conexiones MCP**.

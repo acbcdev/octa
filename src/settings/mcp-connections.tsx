@@ -142,7 +142,7 @@ export function McpConnectionsPage() {
     enabled: !isLocal,
   })
 
-  const installCommand = `claude mcp add --transport http octa ${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mcp`
+  const installCommand = "claude mcp add --transport http octa https://octa.acbc.dev/mcp"
 
   return (
     <Page

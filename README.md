@@ -43,12 +43,10 @@ pnpm check:mcp      # remote MCP typecheck + tests (Deno 2)
 
 The remote MCP server runs as a Supabase Edge Function (`supabase/functions/mcp`, Streamable HTTP + OAuth 2.1 + RLS) and exposes 8 tools for your notes, notebooks, and habits (`get_overview`, `find_notes`, `read_note`, `get_habits`, `create`, `update`, `delete`, `log_habit_day`).
 
-Replace `<project-ref>` with your Supabase project ref.
-
 ### Claude Code
 
 ```bash
-claude mcp add --transport http octa https://<project-ref>.supabase.co/functions/v1/mcp
+claude mcp add --transport http octa https://octa.acbc.dev/mcp
 ```
 
 Then run `/mcp` inside Claude Code to complete the OAuth authorization flow at `/oauth/consent`.
@@ -61,7 +59,7 @@ In `.cursor/mcp.json` (or Settings → MCP → Add new global MCP server):
 {
   "mcpServers": {
     "octa": {
-      "url": "https://<project-ref>.supabase.co/functions/v1/mcp"
+      "url": "https://octa.acbc.dev/mcp"
     }
   }
 }
@@ -72,13 +70,13 @@ In `.cursor/mcp.json` (or Settings → MCP → Add new global MCP server):
 In **Settings → Connectors → Add custom connector**, paste:
 
 ```text
-https://<project-ref>.supabase.co/functions/v1/mcp
+https://octa.acbc.dev/mcp
 ```
 
 If your version only supports local `stdio` servers, use the bridge:
 
 ```bash
-pnpm dlx mcp-remote https://<project-ref>.supabase.co/functions/v1/mcp
+pnpm dlx mcp-remote https://octa.acbc.dev/mcp
 ```
 
 ### Deploy the MCP Edge Function

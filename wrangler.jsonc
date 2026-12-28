@@ -1,9 +1,13 @@
 {
   "name": "octa",
   "compatibility_date": "2026-11-04",
+  "main": "./worker/index.js",
+  "vars": { "SUPABASE_URL": "https://sudgmyjhbwowuuexwstb.supabase.co" },
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/mcp", "/mcp/*", "/.well-known/oauth-protected-resource/mcp"]
   },
   // Required by `wrangler preview` (branch builds), even when empty.
   "previews": {},

@@ -129,17 +129,13 @@ describe("Conexiones MCP en Ajustes", () => {
     expect(mockStore.oauth.listGrants).toHaveBeenCalledTimes(1)
   })
 
-  it("muestra el comando de instalación con la URL del proyecto", () => {
-    vi.stubEnv("VITE_SUPABASE_URL", "https://ref.supabase.co")
+  it("muestra el comando de instalación con la URL pública", () => {
     renderSettings()
     openMcpTab()
 
     expect(
-      screen.getByText(
-        "claude mcp add --transport http octa https://ref.supabase.co/functions/v1/mcp",
-      ),
+      screen.getByText("claude mcp add --transport http octa https://octa.acbc.dev/mcp"),
     ).toBeVisible()
-    vi.unstubAllEnvs()
   })
 
   it("muestra estado vacío cuando listGrants() devuelve []", async () => {
