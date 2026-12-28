@@ -100,6 +100,9 @@ insert into cases values
   ($q$insert into assets (symbol, name, kind, company) values ('KO', 'Coca-Cola', 'stock', '{}')$q$, 1, -1),
   ($q$insert into assets (symbol, name, kind, splits)
       values ('KO', 'Coca-Cola', 'stock', '[{"day":"2026-01-01","ratio":2}]')$q$, 1, -1),
+  -- Ni cambiar de quién son esos datos: quedarían pegados a otro Activo.
+  ($q$update assets set symbol = 'KO'$q$, 1, -1),
+  ($q$update assets set kind = 'crypto'$q$, 1, -1),
   -- import_key inmutable para todos.
   ('update operations set import_key = null', -1, -1),
   ($q$update operations set import_key = 'k2'$q$, -1, -1);

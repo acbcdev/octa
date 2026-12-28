@@ -8,6 +8,7 @@ create table assets (
   name text not null,
   kind text not null check (kind in ('stock', 'crypto')),
   -- Datos de mercado y de la empresa: los escribe la app, nunca un cliente OAuth (trigger de abajo).
+  -- Son de un symbol + kind: el cliente OAuth tampoco puede cambiar esos dos.
   price numeric check (price > 0),
   price_currency text,
   price_source text,
@@ -80,9 +81,11 @@ begin
       and new.splits = '[]' then
       return new;
     end if;
-  elsif (new.price, new.price_currency, new.price_source, new.price_at, new.company, new.splits)
+  elsif (new.symbol, new.kind,
+      new.price, new.price_currency, new.price_source, new.price_at, new.company, new.splits)
     is not distinct from
-    (old.price, old.price_currency, old.price_source, old.price_at, old.company, old.splits) then
+    (old.symbol, old.kind,
+      old.price, old.price_currency, old.price_source, old.price_at, old.company, old.splits) then
     return new;
   end if;
   raise insufficient_privilege using message = 'Un cliente OAuth no puede escribir datos de mercado';

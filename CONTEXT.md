@@ -41,8 +41,9 @@ Nivel medio (ver `docs/adr/0005-frontend-stack.md`):
   `supabaseStore` (default, `supabase-js` + tipos generados) y `localStore` (todo en el
   navegador). Ninguna pantalla importa `supabase-js`. **Sin ORM** (ADR 0006) — `Store` no genera
   SQL ni mapea entidades. Ver ADR 0011.
-- **Derivación:** toda en `src/core/store/derive.ts`, funciones puras sobre el `Snapshot`,
-  compartidas por los dos adapters. Las pantallas no piden tablas: piden hechos derivados.
+- **Derivación:** funciones puras sobre el `Snapshot`, compartidas por los dos adapters:
+  `src/core/store/derive.ts`, y las de Inversiones (Posición, ganancia, portafolio) en
+  `src/investments/`. Las pantallas no piden tablas: piden hechos derivados.
 - **Tokens + "monocromo + una señal"** (ADR 0023), sin Storybook. Las guías visuales viven en `docs/ui-principles.md`
   (keyboard-first, nota grande, chrome mínimo).
 
@@ -97,8 +98,8 @@ Notas de licencia/tier:
 | **Recordatorio diario** | El aviso local, uno por día y a una hora global **por device**, de que queda algún hábito `good` de `period:day` sin cumplir (incluida la Meta de lectura). Los `bad`, semanales y mensuales no cuentan. Apagado por default. No confundir con `days` ni con la Alarma del Cronómetro (ADR 0029). |
 | **Día de atribución (`startedDay`)** | El día LOCAL en que un Cronómetro **arrancó** (`dayKey(new Date(startedAt))`), congelado al `startTimer`. TODO el `elapsed` se acredita a ese día — pausar 00:19 tras arrancar 23:59 escribe en el día de ayer. Nunca se parte a medianoche, sin cap de 24h. La base del upsert es la fila de `startedDay` y el auto-finish se evalúa contra el período que lo contiene. |
 | **Store** | El seam de datos (`src/core/store/`). Seis métodos, no uno por query: el adapter trae filas y las escribe, nada más. Decir **Store** y **adapter**, no "repositorio", "servicio" ni "cliente". |
-| **Snapshot** | Lo que devuelve `store.snapshot()`: todas las filas VIVAS de las 5 tablas, con las notas **sin `content`**. Es la única query de lectura de la app — todo lo demás es un `select` sobre esto. |
-| **Derivación** | Las funciones puras de `derive.ts` que convierten un `Snapshot` en hechos del dominio (cola de repaso, página de notebooks, retención, racha). Las comparten los dos adapters: una regla, un lugar. |
+| **Snapshot** | Lo que devuelve `store.snapshot()`: todas las filas VIVAS de las 7 tablas, con las notas **sin `content`**. Es la única query de lectura de la app — todo lo demás es un `select` sobre esto. |
+| **Derivación** | Las funciones puras (`derive.ts`; las de Inversiones en `src/investments/`) que convierten un `Snapshot` en hechos del dominio (cola de repaso, página de notebooks, retención, racha, Posición). Las comparten los dos adapters: una regla, un lugar. |
 | **Modo local** | El adapter que corre entero en el navegador (`localStorage`), sin cuenta y sin red. **Excluyente**, no offline-first: o Supabase o local, nunca los dos, sin sync (ADR 0011). |
 | **Outline** | El rail de headings al margen derecho de una nota: ticks siempre visibles + panel de títulos al hover, marca la sección actual y salta al click. No decir "TOC", "índice" ni "minimapa". Vive en el `Editor`, así aparece en las 3 superficies que renderizan una nota (Nota standalone, Nota en curso, dialog de Repaso). Ver `docs/adr/0007-outline-desde-el-dom.md`. |
 | **Menú slash** | El menú `/` del editor: elegir tipo de bloque escribiendo (`/h1`, `/tabla`…). Trigger al inicio de bloque o tras espacio; transformaciones convierten el bloque entero, inserciones parten en el cursor. Lógica de detección = `@tiptap/suggestion`; UI = `cmdk` en portal. Ver `.scratch/editor-notion-ux/spec.md` (borrado, en git `0bff194`) (historia 2). |
@@ -148,7 +149,7 @@ habit_log(id, user_id, habit_id, day, amount, target)
   -- habit_id uuid references habits(id) on delete set null
 
 assets(id, user_id, symbol, name, kind, price, price_currency, price_source, price_at, splits, company, deleted_at, created_at)
-  -- Activo. kind: 'stock' | 'crypto'. De price a company: un cliente OAuth no los puede escribir.
+  -- Activo. kind: 'stock' | 'crypto'. De price a company: un cliente OAuth no los puede escribir, ni cambiar symbol o kind.
 operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, fee, rate, reason, import_key, deleted_at, created_at)
   -- Operación. type: 'buy' | 'sell' (quantity + price) | 'dividend' (amount).
   -- rate: Tasa de compra · import_key: clave de Importación, unique por usuario incluso borrada.

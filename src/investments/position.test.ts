@@ -125,3 +125,26 @@ test("una posición cerrada conoce su ganancia aunque no haya precio, sin polvo 
   expect(p.cost).toEqual({ usd: 0, cop: 0 })
   expect(p.total?.usd).toBeCloseTo(30)
 })
+
+// Con millones de unidades el error de sumar decimales pasa de una milmillonésima.
+test.each([
+  { bought: [12000004.11, 7000006.33], sold: [19000010.44] },
+  { bought: [12000008.22, 7000012.66], sold: [19000020.88] },
+  // El error de la suma grande queda en el resto chico, y se ve al vender el último pedazo.
+  { bought: [12000004.11, 7000006.33], sold: [19000010, 0.44] },
+])("vender $sold de $bought cierra la posición", ({ bought, sold }) => {
+  const p = complete([
+    ...bought.map((quantity) => trade("buy", "2026-01-01", quantity, 1)),
+    ...sold.map((quantity, i) => trade("sell", `2026-02-0${i + 1}`, quantity, 1)),
+  ])
+  expect(p.quantity).toBe(0)
+  expect(p.cost).toEqual({ usd: 0, cop: 0 })
+})
+
+test("una unidad que sobra entre millones no es ruido", () => {
+  const p = complete([
+    trade("buy", "2026-01-01", 19_000_000, 1),
+    trade("sell", "2026-01-02", 18_999_999.99999, 1),
+  ])
+  expect(p.quantity).toBeCloseTo(0.00001, 6)
+})

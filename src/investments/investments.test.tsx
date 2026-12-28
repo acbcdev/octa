@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { Route, Routes } from "react-router-dom"
+import { store } from "@/core/store"
 import { importTool } from "@/investments/import"
 import { Investments } from "@/investments/investments"
 import { asset, buy, db, sell } from "@/test/investments"
@@ -221,6 +222,21 @@ test("un dividendo guarda un monto, sin cantidad ni precio", async () => {
   )
 })
 
+// La DB exige amount > 0; un precio 0 sí existe (acciones regaladas).
+test("un dividendo de cero no pasa el formulario, una compra a precio cero sí", async () => {
+  db.assets = [asset({ id: "a", name: "Apple" })]
+  open("/inversiones/a")
+
+  const form = await newOperation()
+  const passes = (name: string) => (field(form, name) as HTMLInputElement).checkValidity()
+  type(field(form, "Precio"), "0")
+  expect(passes("Precio")).toBe(true)
+  fireEvent.click(form.getByRole("radio", { name: "Dividendo" }))
+  expect(passes("Monto")).toBe(false)
+  type(field(form, "Monto"), "0.01")
+  expect(passes("Monto")).toBe(true)
+})
+
 test("sin TRM publicada la Tasa de compra queda vacía y no se puede guardar sin ella", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
   open("/inversiones/a")
@@ -234,6 +250,50 @@ test("sin TRM publicada la Tasa de compra queda vacía y no se puede guardar sin
   expect((field(form, "COP por dólar").closest("form") as HTMLFormElement).checkValidity()).toBe(
     false,
   )
+})
+
+// Un `store.save` que no responde hasta que el test lo hace fallar.
+function pendingSave() {
+  let fail = () => {}
+  const spy = vi
+    .spyOn(store, "save")
+    .mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = () => reject(new Error("sin red")))),
+    )
+  onTestFinished(() => spy.mockRestore())
+  return () => act(async () => fail())
+}
+
+test("una Operación se ve antes de que el server responda, y si falla se retira", async () => {
+  db.assets = [asset({ id: "a", name: "Apple" })]
+  open("/inversiones/a")
+
+  const form = await newOperation()
+  type(field(form, "Cantidad"), "1")
+  type(field(form, "Precio"), "10")
+  type(field(form, "COP por dólar"), "4000")
+  const fail = pendingSave()
+  save(form)
+  expect(await screen.findByRole("button", { name: /Compra/ })).toBeInTheDocument()
+
+  await fail()
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: /Compra/ })).not.toBeInTheDocument(),
+  )
+  // El formulario sigue ahí para reintentar.
+  expect(field(form, "Cantidad")).toHaveValue(1)
+})
+
+test("un Activo se ve antes de que el server responda, y si falla se retira", async () => {
+  open()
+  const fail = pendingSave()
+  await addAsset("msft", "Microsoft")
+  const microsoft = { name: "Microsoft", hidden: true }
+  expect(await screen.findByRole("button", microsoft)).toBeInTheDocument()
+
+  await fail()
+  await waitFor(() => expect(screen.queryByRole("button", microsoft)).not.toBeInTheDocument())
+  expect(screen.getByRole("dialog", { name: "Agregar activo" })).toBeInTheDocument()
 })
 
 async function editOperation(name: RegExp) {
@@ -338,6 +398,25 @@ test("un historial incompleto no muestra cifras y queda nombrado fuera del total
   expect(screen.getByRole("button", { name: /Venta/ })).toBeInTheDocument()
 })
 
+test("lo que el total no incluye se dice una sola vez", async () => {
+  db.assets = [
+    asset({ id: "i", name: "Intel", symbol: "INTC" }),
+    asset({ id: "g", name: "Alphabet", symbol: "GOOGL" }),
+  ]
+  db.operations = [buy("i", 2, 20), sell("i", 2, 45, { day: "2026-02-01" }), sell("g", 1, 200)]
+  open()
+
+  const nav = await list()
+  // Lista y "Todo" a la vista a la vez.
+  expect(screen.getByRole("region", { name: "Todo" })).toBeInTheDocument()
+  expect(screen.getAllByText("sin Alphabet")).toHaveLength(1)
+
+  // Con otro Activo abierto el total de la lista sigue a la vista, y lo dice.
+  fireEvent.click(within(nav).getByRole("button", { name: /Intel/ }))
+  await screen.findByRole("region", { name: "Intel" })
+  expect(screen.getAllByText("sin Alphabet")).toHaveLength(1)
+})
+
 test("Todo junta las Operaciones de todos los Activos con su símbolo, y Esc vuelve ahí", async () => {
   db.assets = [asset({ id: "a", name: "Apple" }), asset({ id: "k", name: "KO", symbol: "KO" })]
   db.operations = [buy("a", 1, 100), buy("k", 2, 50, { day: "2026-03-01" })]
@@ -419,6 +498,8 @@ test("si el detalle no cabe junto a la lista van por separado, sin perder lo esc
   expect(screen.getByLabelText("Cantidad")).toHaveValue(3)
 })
 
+const CRYPTO_HINT = "Solo la moneda: BTC, no BTCUSDT."
+
 // Lo que la Importación guarda para un símbolo de broker.
 async function imported(instrument: "stock" | "crypto", symbol: string) {
   let saved: { kind: "stock" | "crypto"; symbol: string }[] = []
@@ -476,19 +557,33 @@ test("escribir un Activo importado con su sufijo .US lo abre en vez de duplicarl
 })
 
 test.each([
-  { typed: "BTCUSDT", kind: "Crypto", message: "Solo la moneda: BTC, no BTCUSDT." },
-  { typed: "BTC/USD", kind: "Crypto", message: "Solo la moneda: BTC, no BTCUSDT." },
-  { typed: "AAPL US", kind: undefined, message: "Símbolo no válido." },
+  { typed: "BTCUSDT", broker: "BTCUSDT", kind: "Crypto", message: CRYPTO_HINT },
+  { typed: "BTC/USD", broker: "BTC/USD", kind: "Crypto", message: CRYPTO_HINT },
+  // Un par partiría en dos un Activo que ya es BTC o ETH.
+  { typed: "BTCUSD", broker: "BTCUSD", kind: "Crypto", message: CRYPTO_HINT },
+  { typed: "ETHBTC", broker: "ETHBTC", kind: "Crypto", message: CRYPTO_HINT },
+  { typed: "BTCBUSD", broker: "BTCBUSD", kind: "Crypto", message: CRYPTO_HINT },
+  { typed: "AAPL US", broker: "AAPL US.US", kind: undefined, message: "Símbolo no válido." },
+  // Otros mercados, escritos como los trae el archivo del broker.
+  { typed: "CSPX.UK", broker: "CSPX.UK", kind: undefined, message: "Símbolo no válido." },
+  { typed: "SAP.DE", broker: "SAP.DE", kind: undefined, message: "Símbolo no válido." },
+  { typed: "AAPL.MX", broker: "AAPL.MX", kind: undefined, message: "Símbolo no válido." },
 ] as const)(
   "un símbolo que la Importación rechaza no se puede agregar a mano: $typed",
-  async ({ typed, kind, message }) => {
+  async ({ typed, broker, kind, message }) => {
     open()
     await addAsset(typed, "", kind)
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message)
     expect(db.assets).toEqual([])
-    await expect(
-      imported(kind ? "crypto" : "stock", kind ? typed : `${typed}.US`),
-    ).rejects.toThrow()
+    await expect(imported(kind ? "crypto" : "stock", broker)).rejects.toThrow()
+  },
+)
+
+// Monedas cuyo nombre termina como un par.
+test.each(["WBTC", "STETH", "TUSD", "BUSD", "PYUSD"])(
+  "%s es una moneda, no un par",
+  async (coin) => {
+    expect(await imported("crypto", coin)).toEqual({ kind: "crypto", symbol: coin })
   },
 )

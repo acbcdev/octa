@@ -10,6 +10,7 @@ import { Input } from "@/core/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { dayText, money, price, rate, units } from "@/investments/format"
+import { CURRENCIES } from "@/investments/import"
 import { useDeleteOperation, useSaveOperation, useTrm } from "@/investments/investments.api"
 import { FOCUS } from "@/investments/overview"
 import type { Holding } from "@/investments/portfolio"
@@ -100,7 +101,6 @@ export function Operations({ holdings, asset }: { holdings: Holding[]; asset?: A
   )
 }
 
-const CURRENCIES: Currency[] = ["USD", "USDT", "USDC", "COP"]
 const CONTROL = "h-9 max-md:h-11"
 
 type NumberField = "quantity" | "price" | "fee" | "rate"
@@ -169,7 +169,8 @@ function OperationForm({
         type="number"
         inputMode="decimal"
         step="any"
-        min={optional || name === "price" ? 0 : 0.00000001}
+        // Sólo la comisión y el precio admiten cero; en un dividendo "price" es el monto.
+        min={optional || (name === "price" && !dividend) ? 0 : 0.00000001}
         required={!optional}
         placeholder={optional ? "0" : undefined}
         autoFocus={!operation && name === "quantity"}

@@ -36,6 +36,10 @@ export const percent = (gain: number, bought: number) =>
 export const units = (n: number) => UNITS.format(n)
 export const rate = (n: number) => RATE.format(n)
 
+// Lo que se tiene y su costo promedio en dólares. null = hoy no se tiene nada.
+export const heldText = ({ quantity, cost }: { quantity: number; cost: { usd: number } }) =>
+  quantity > 0 ? `${units(quantity)} a ${price(cost.usd / quantity, "USD")}` : null
+
 // Un precio en la moneda original de la Operación.
 export function price(value: number, currency: Operation["currency"]) {
   if (currency === "COP") return money(value, "cop")

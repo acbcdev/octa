@@ -1,7 +1,7 @@
 import { useId } from "react"
 import { cn } from "@/core/lib/utils"
 import type { Asset } from "@/core/types/database"
-import { money, price, signed, tone, units, type Cur } from "@/investments/format"
+import { heldText, money, signed, tone, type Cur } from "@/investments/format"
 import { Excluded } from "@/investments/overview"
 import type { Portfolio } from "@/investments/portfolio"
 import type { Statement } from "@/investments/position"
@@ -12,7 +12,8 @@ export function Detail({ portfolio, asset }: { portfolio: Portfolio; asset?: Ass
   const position = portfolio.holdings.find((h) => h.asset.id === asset?.id)?.position
   const own = position && !position.incomplete ? position : null
   const figures = asset ? own : portfolio.holdings.length > 0 ? portfolio.total : null
-  const open = asset ? !!own && own.quantity > 0 : portfolio.total.open
+  const held = own && heldText(own)
+  const open = asset ? !!held : portfolio.total.open
 
   return (
     <section aria-labelledby={headingId}>
@@ -22,11 +23,7 @@ export function Detail({ portfolio, asset }: { portfolio: Portfolio; asset?: Ass
         </h2>
         {!asset && <Excluded names={portfolio.excluded} />}
       </div>
-      {asset && own && own.quantity > 0 && (
-        <p className="mono-dim mt-1">
-          {units(own.quantity)} a {price(own.cost.usd / own.quantity, "USD")}
-        </p>
-      )}
+      {held && <p className="mono-dim mt-1">{held}</p>}
       {position?.incomplete && (
         <p role="alert" className="mt-4 text-sm">
           <span className="text-destructive">Historial incompleto.</span> Falta una compra.

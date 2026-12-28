@@ -4,7 +4,7 @@ import type { AssetKind, Currency, Operation } from "@/core/types/database"
 // escribe la función SQL `import_operations` (migración 0019).
 
 const BROKERS = ["xtb", "binance", "arq"] as const
-const CURRENCIES = ["USD", "USDT", "USDC", "COP"] as const
+export const CURRENCIES: Currency[] = ["USD", "USDT", "USDC", "COP"]
 
 type Row = {
   instrument: AssetKind | "etf" | "cfd"
@@ -63,17 +63,24 @@ const SYMBOLS = {
     hint: "sólo acciones de EE. UU., con sufijo .US (AAPL.US)",
   },
   crypto: {
-    valid: /^(?!.+(USDT|USDC)$)[A-Z0-9]+$/,
+    // Un par son dos tickers pegados. Rechazar todo lo que termine en USD, BTC o ETH se llevaría
+    // monedas reales (PYUSD, WBTC, STETH): salvo USDT y USDC, sólo se reconoce el par de una grande.
+    valid:
+      /^(?!.+(USDT|USDC)$|(BTC|ETH|BNB|SOL|XRP|ADA|DOGE)(USD|BUSD|FDUSD|TUSD|EUR|COP|BTC|ETH|BNB)$)[A-Z0-9]+$/,
     hint: "de una crypto va solo la moneda (BTC, no BTCUSDT)",
   },
 }
 
+// Una acción sin el `.US`: el ticker y, como mucho, su clase (BRK.B). Un sufijo más largo es otro
+// mercado (CSPX.UK, SAP.DE, AAPL.MX).
+const BARE_TICKER = /^[A-Z0-9]+([.-][A-Z])?$/
+
 // El alta manual de un Activo guarda el mismo símbolo que la Importación: si no, importar crearía un
 // segundo Activo. A mano una acción se escribe con o sin `.US`. null = la Importación lo rechazaría.
 export function assetSymbol(kind: AssetKind, typed: string): string | null {
-  const symbol = symbolOf({ symbol: typed })
-  const asBroker = kind === "stock" ? `${symbol}.US` : symbol
-  return SYMBOLS[kind].valid.test(asBroker) ? symbol : null
+  const raw = typed.trim().toUpperCase()
+  const asBroker = kind === "stock" && BARE_TICKER.test(raw) ? `${raw}.US` : raw
+  return SYMBOLS[kind].valid.test(asBroker) ? symbolOf({ symbol: raw }) : null
 }
 
 const unitOf = (currency: string) => (["USD", "USDT", "USDC"].includes(currency) ? "USD" : currency)

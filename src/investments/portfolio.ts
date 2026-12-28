@@ -1,6 +1,8 @@
 import type { Asset, Operation } from "@/core/types/database"
 import {
+  add,
   position,
+  ZERO,
   type Gain,
   type Money,
   type Position,
@@ -42,16 +44,7 @@ const byRelevance = (a: Holding, b: Holding) =>
 
 const money = (values: Money[]) =>
   values.reduce((a, b) => ({ usd: a.usd + b.usd, cop: a.cop + b.cop }), { usd: 0, cop: 0 })
-const gains = (values: Gain[]) =>
-  values.reduce(
-    (a, b) => ({
-      usd: a.usd + b.usd,
-      cop: a.cop + b.cop,
-      asset: a.asset + b.asset,
-      dollar: a.dollar + b.dollar,
-    }),
-    { usd: 0, cop: 0, asset: 0, dollar: 0 },
-  )
+const gains = (values: Gain[]) => values.reduce(add, ZERO)
 
 function totals(holdings: Holding[]): { total: Total; counted: Holding[] } {
   const complete = holdings.filter(isComplete)
