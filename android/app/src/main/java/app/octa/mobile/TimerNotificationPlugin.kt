@@ -3,12 +3,15 @@ package app.octa.mobile
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationCompat.Metric
 import androidx.core.app.NotificationManagerCompat
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.time.Instant
 
 private const val CHANNEL_ID = "timer_running"
 // Shares the ID space with local-notifications: 9001 is the timer alarm.
@@ -35,8 +38,24 @@ class TimerNotificationPlugin : Plugin() {
             .setSmallIcon(R.drawable.ic_stat_octa)
             .setContentTitle(title)
             .setWhen(since)
-            .setUsesChronometer(true)
+            // On Android 17+ the metric below shows the time; the header would repeat it.
+            .setUsesChronometer(Build.VERSION.SDK_INT < 37)
             .setOngoing(true)
+            // Android 16+: status bar chip, always expanded.
+            .setRequestPromotedOngoing(true)
+            // Android 17+: the time is the headline. Older versions keep the standard layout.
+            .setStyle(
+                NotificationCompat.MetricStyle().addMetric(
+                    Metric(
+                        Metric.TimeDifference.forStopwatch(
+                            Instant.ofEpochMilli(since),
+                            Metric.TimeDifference.FORMAT_CHRONOMETER
+                        ),
+                        // The platform rejects an empty label.
+                        "Cronómetro"
+                    )
+                )
+            )
             .setContentIntent(
                 PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE)
             )
