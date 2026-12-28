@@ -51,7 +51,7 @@ if [ "${#fmt_files[@]}" -gt 0 ]; then
 fi
 
 if [ "${#lint_files[@]}" -gt 0 ]; then
-  ./node_modules/.bin/oxlint --deny-warnings "${lint_files[@]}"
+  ./node_modules/.bin/oxlint --deny-warnings --no-error-on-unmatched-pattern "${lint_files[@]}"
 fi
 
 scripts/check-standards.sh
