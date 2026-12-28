@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import type { Company } from "@/core/types/database"
-import { annualSeries } from "@/investments/valuation"
+import { annualSeries, appraise } from "@/investments/valuation"
 import apple from "./fixtures/aapl-companyfacts.json" with { type: "json" }
 import { createMarketHandler, type MarketAsset, type MarketDeps } from "./handler.ts"
 
@@ -344,6 +344,15 @@ Deno.test("market: los resultados de Apple, ajustados por split, no saltan", asy
     [null, null, 201609 / 4, 201709 / 4],
   )
   assert.equal(series.at(-1)!.close, 202609)
+
+  // A un precio inventado de 100: falla el balance (1,02) y el múltiplo (P/E × P/B ≈ 175).
+  const { graham } = appraise({ price: 100, splits: SPLIT_4_1, company })!
+  assert.deepEqual(
+    graham.map((c) => c.pass),
+    [true, true, false, true, false],
+  )
+  assert.deepEqual(cents(graham.slice(0, 3).map((c) => c.value)), [10, 1.73, 1.02])
+  assert.equal(Math.round(graham[4].value!), 175)
 })
 
 const isSec = (request: Request) => new URL(request.url).host.endsWith("sec.gov")
