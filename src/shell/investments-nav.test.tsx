@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from "@testing-library/react"
+import { focusManager } from "@tanstack/react-query"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { useLocation } from "react-router-dom"
 import { App } from "@/app"
 import { renderApp } from "@/test/harness"
-import { db } from "@/test/investments"
+import { db, market } from "@/test/investments"
 
 vi.mock("@/core/store", async () => {
   const { fakeStore } = await import("@/test/investments")
@@ -56,6 +57,30 @@ test("el sidebar lleva a Inversiones, sin badge con cuenta", async () => {
   await onScreen()
   expect(where()).toHaveTextContent("/inversiones")
   expect(link).toHaveAttribute("aria-current", "page")
+})
+
+test("abrir octa pide los precios viejos, y volver pasados 15 minutos también", async () => {
+  const asked: boolean[] = []
+  market.refresh = async (force) => {
+    asked.push(force)
+    return { updated: 0, failed: [] }
+  }
+  const leaveAndReturn = () => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+  }
+  // En Hoy: no hace falta entrar a Inversiones.
+  open()
+  await waitFor(() => expect(asked).toEqual([false]))
+  leaveAndReturn()
+
+  const opened = Date.now()
+  const clock = vi.spyOn(Date, "now").mockReturnValue(opened + 16 * 60_000)
+  leaveAndReturn()
+  // false = sólo lo que tenga más de 15 minutos; el servidor decide.
+  await waitFor(() => expect(asked).toEqual([false, false]))
+  clock.mockRestore()
+  focusManager.setFocused(undefined)
 })
 
 test("⌘K lleva a Inversiones", async () => {

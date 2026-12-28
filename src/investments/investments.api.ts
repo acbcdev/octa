@@ -7,8 +7,11 @@ import { portfolio } from "@/investments/portfolio"
 import { trmOn } from "@/investments/trm"
 
 export function useInvestments() {
-  // Sin TRM vigente ni precios todavía: el valor y la ganancia de lo que se tiene quedan vacíos.
-  return useSnapshot((snap) => portfolio(snap.assets, snap.operations, null))
+  // Sin precio o sin TRM, el valor y la ganancia de lo que se tiene quedan vacíos.
+  return useSnapshot((snap) => ({
+    ...portfolio(snap.assets, snap.operations, snap.trm?.rate ?? null),
+    trm: snap.trm,
+  }))
 }
 
 type NewAsset = Pick<Asset, "id" | "symbol" | "name" | "kind">

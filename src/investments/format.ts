@@ -1,3 +1,4 @@
+import { dayKey } from "@/core/lib/day-key"
 import type { Operation } from "@/core/types/database"
 
 // Cifras de Inversiones. La pantalla y (más adelante) la sección de Hoy formatean igual.
@@ -45,6 +46,19 @@ export function price(value: number, currency: Operation["currency"]) {
   if (currency === "COP") return money(value, "cop")
   const usd = money(value, "usd")
   return currency === "USD" ? usd : usd.replace("US$", `${currency} `)
+}
+
+// Cuándo se trajo un precio: la hora, y el día si no es de hoy.
+export function timeText(iso: string) {
+  const at = new Date(iso)
+  const time = at.toLocaleTimeString("es-CO", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
+  if (dayKey(at) === dayKey(new Date())) return time
+  const day = at.toLocaleDateString("es-CO", { day: "numeric", month: "short" })
+  return `${day.replace(" de ", " ")}, ${time}`
 }
 
 export const dayText = (day: string) =>
