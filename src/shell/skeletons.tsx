@@ -1,6 +1,7 @@
 import { Card } from "@/core/ui/card"
 import { Skeleton } from "@/core/ui/skeleton"
 import { readSample } from "@/core/lib/sample"
+import { store } from "@/core/store"
 import { HISTORY_DAYS } from "@/core/store/derive"
 import { useIsMobile } from "@/core/hooks/use-mobile"
 import { PAGE_SIZE, PAGE_SIZE_MOBILE } from "@/notebooks/notebooks.api"
@@ -162,6 +163,55 @@ export function SidebarGroupSkeleton({
   )
 }
 
+// La sección de Inversiones: cabecera, la cuenta a la izquierda y la barra con su lista a la derecha.
+// Sólo si la última carga la tenía: quien no invirtió no ve un hueco que después desaparece.
+export function InvestmentsSkeleton() {
+  const count = readSample().investments
+  if (count === 0 || store.mode === "local") return null
+  return (
+    <div data-slot="investments-skeleton" className="@container mb-8">
+      <div className="mb-4 flex h-8 items-center gap-3">
+        <Skeleton className="h-5 w-[110px]" />
+        <Skeleton className="h-3 w-14 max-md:hidden" />
+        <div className="ml-auto flex items-center gap-3">
+          <Skeleton className="h-8 w-[72px] rounded-pill" />
+          <Skeleton className="h-8 w-[66px] rounded-pill max-md:h-10" />
+        </div>
+      </div>
+      <Card className="grid gap-x-12 gap-y-6 p-6 max-md:p-4 @3xl:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="flex flex-col">
+          <Skeleton className="h-9 w-48" />
+          <Skeleton className="mt-3 h-3 w-32" />
+          <div className="mt-6 flex flex-col">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="flex h-8 items-center justify-between">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="mt-4 h-10 w-full" />
+        </div>
+        <div>
+          <Skeleton className="mb-4 h-3 w-full rounded-xs" />
+          <ul>
+            {/* Cinco Activos y "N más" como mucho. */}
+            {Array.from({ length: Math.min(count, 6) }, (_, i) => (
+              <li key={i} className="flex h-11 items-center gap-3">
+                <Skeleton className="size-2.5 rounded-xs" />
+                <Skeleton
+                  className="h-3.5"
+                  style={{ width: NAME_WIDTHS[i % NAME_WIDTHS.length] }}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Card>
+    </div>
+  )
+}
+
 // Contenido de la hero card de Repaso (NoteCard). Lo usa también Repaso adentro de su Card
 // cuando la nota completa todavía no llegó y no hay card anterior: la página queda montada.
 export function ReviewCardSkeleton() {
@@ -258,6 +308,7 @@ function ReviewSkeletonMobile() {
           ))}
         </div>
       </div>
+      <InvestmentsSkeleton />
       <div className="mb-4 flex h-[31.2px] items-center gap-3">
         <Skeleton className="h-5 w-[129px]" />
         <Skeleton className="h-3 w-[86px]" />
@@ -295,6 +346,7 @@ export function ReviewSkeleton() {
       </Card>
 
       <HabitsSkeleton />
+      <InvestmentsSkeleton />
 
       {/* Notebooks embebido: título + contador, toolbar de chips (buscar · estado · orden · ViewPill · nuevo) */}
       <div className="mb-4 flex h-[31.2px] items-center gap-3">

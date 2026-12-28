@@ -16,7 +16,7 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 
 | Path | Component | Archivo | Notas |
 |---|---|---|---|
-| `/` | `<Review />` | `src/review/review.tsx` | **Hoy**: header (racha + cumplimiento diario), tira de hábitos, card de Repaso one-by-one y lista de notebooks (`?new=1` abre creación) |
+| `/` | `<Review />` | `src/review/review.tsx` | **Hoy**: header (racha + cumplimiento diario), tira de hábitos, sección de Inversiones (`src/investments/today.tsx`), card de Repaso one-by-one y lista de notebooks (`?new=1` abre creación) |
 | `/notebook/:id` | `<Notebook />` | `src/notebooks/notebook.tsx` | Notebook + índice de notas + pestaña del Agente (lazy) |
 | `/notebook/:id/:noteId` | `<Notebook />` | `src/notebooks/notebook.tsx` | Misma pantalla con nota abierta (`?focus=1` entra en focus mode) |
 | `/note/:id` | `<Note />` | `src/notes/note.tsx` | Solo notas sin notebook (`notebook_id` null, lazy). Con notebook, usar `/notebook/:id/:noteId` |
