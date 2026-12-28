@@ -24,11 +24,8 @@ export type Position =
 
 export type Market = { price: number | null; trm: number | null; splits: Split[] }
 
-const ZERO: Gain = { usd: 0, cop: 0, asset: 0, dollar: 0 }
-// Ruido de punto flotante al sumar fracciones de crypto, no una tenencia real.
-const DUST = 1e-9
-
-const add = (a: Gain, b: Gain): Gain => ({
+export const ZERO: Gain = { usd: 0, cop: 0, asset: 0, dollar: 0 }
+export const add = (a: Gain, b: Gain): Gain => ({
   usd: a.usd + b.usd,
   cop: a.cop + b.cop,
   asset: a.asset + b.asset,
@@ -64,6 +61,10 @@ export function position(operations: Operation[], { price, trm, splits }: Market
   let bought: Money = { usd: 0, cop: 0 }
   let realized = ZERO
   let dividends = ZERO
+  let unitsBought = 0
+  // Las cantidades son decimales sumados en punto flotante: cada suma puede errar en un EPSILON de lo
+  // comprado, y con millones de unidades eso es mucho más que en fracciones. Por debajo es ruido.
+  const dust = () => operations.length * unitsBought * Number.EPSILON
 
   for (const op of operations.toSorted(byDay)) {
     if (op.type === "dividend") {
@@ -75,20 +76,20 @@ export function position(operations: Operation[], { price, trm, splits }: Market
     if (op.type === "buy") {
       const paid = netUsd(op)
       quantity += units
+      unitsBought += units
       cost = { usd: cost.usd + paid, cop: cost.cop + paid * op.rate }
       bought = { usd: bought.usd + paid, cop: bought.cop + paid * op.rate }
       continue
     }
-    if (units > quantity + DUST) return { incomplete: true }
+    if (units > quantity + dust()) return { incomplete: true }
     const part = Math.min(1, units / quantity)
     const sold = { usd: cost.usd * part, cop: cost.cop * part }
     realized = add(realized, gain(netUsd(op), sold, op.rate))
     quantity -= units
-    cost =
-      quantity > DUST ? { usd: cost.usd - sold.usd, cop: cost.cop - sold.cop } : { usd: 0, cop: 0 }
+    if (quantity <= dust()) quantity = 0
+    cost = quantity ? { usd: cost.usd - sold.usd, cop: cost.cop - sold.cop } : { usd: 0, cop: 0 }
   }
 
-  if (quantity <= DUST) quantity = 0
   const closed = quantity === 0
   const usd = closed ? 0 : price === null ? null : quantity * price
   const rate = closed ? 0 : trm

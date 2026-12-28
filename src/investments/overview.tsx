@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react"
 import { cn } from "@/core/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
-import { money, percent, price, signed, tone, units } from "@/investments/format"
+import { heldText, money, percent, signed, tone } from "@/investments/format"
 import type { Holding, Portfolio, Total } from "@/investments/portfolio"
 import type { Gain } from "@/investments/position"
 
@@ -50,7 +50,8 @@ export function Overview({
       >
         <span>
           <span className="font-medium">Todo</span>
-          <Headline total={total} excluded={excluded} />
+          {/* Con "Todo" abierto al lado, el detalle ya nombra lo que queda afuera. */}
+          <Headline total={total} excluded={compact && selected === ALL ? [] : excluded} />
         </span>
         {!compact && <ChevronRight className="text-muted-foreground" />}
       </button>
@@ -125,10 +126,7 @@ function Headline({ total, excluded }: { total: Total; excluded: string[] }) {
   return (
     <>
       <span
-        className={cn(
-          "mt-1 block text-2xl font-semibold tracking-tight tabular-nums",
-          tone(gain.cop),
-        )}
+        className={cn("mt-1 block font-mono text-2xl font-semibold tracking-tight", tone(gain.cop))}
       >
         {signed(gain.cop, "cop")}
       </span>
@@ -181,8 +179,8 @@ function BarRow({
   onSelect: () => void
 }) {
   const gain = p.incomplete ? null : p.total
-  const open = !p.incomplete && p.quantity > 0
-  const sold = !p.incomplete && !open && operations.some((op) => op.type === "sell")
+  const held = p.incomplete ? null : heldText(p)
+  const sold = !p.incomplete && !held && operations.some((op) => op.type === "sell")
   const x = (n: number) => ((n - lo) / (hi - lo)) * 100
   const segment = (from: number, size: number, fill: string) =>
     Math.abs(size) >= 1 && (
@@ -211,11 +209,7 @@ function BarRow({
     >
       <span className="min-w-0">
         <span className="block truncate font-medium">{asset.name}</span>
-        {open && (
-          <span className="mono-dim mt-1 block truncate">
-            {units(p.quantity)} a {price(p.cost.usd / p.quantity, "USD")}
-          </span>
-        )}
+        {held && <span className="mono-dim mt-1 block truncate">{held}</span>}
         {sold && <span className="mt-1 block text-xs text-muted-foreground">Vendido</span>}
       </span>
       <span className={cn("relative", UNDER, bars ? "h-3" : "hidden @lg:block")}>
@@ -258,7 +252,7 @@ function BarRow({
           <span className="text-right font-mono">{signed(gain.asset, "cop")}</span>
           <span>Del dólar</span>
           <span className="text-right font-mono">{signed(gain.dollar, "cop")}</span>
-          {open && p.value && (
+          {held && p.value && (
             <>
               <span>Valor</span>
               <span className="text-right font-mono">{money(p.value.cop, "cop")}</span>
