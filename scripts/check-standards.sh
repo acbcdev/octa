@@ -53,13 +53,14 @@ check_scratch_file() {
     return 0
   fi
   while IFS= read -r line; do
-    if ! printf '%s' "$line" | grep -qE '[A-Za-z0-9_./@-]+:[0-9]+(-[0-9]+)?'; then
+    if ! printf '%s' "${line##* — MET }" | grep -qE '[A-Za-z0-9_./@-]+:[0-9]+(-[0-9]+)?'; then
       echo "✗ $f: '— MET' sin cita path:line → $line" >&2
       fail=1
     fi
   done < <(grep -E '^- \[x\]' "$f" || true)
   local refs ref path range start end
-  refs=$(grep -E '^- \[x\]' "$f" | grep -oE '[A-Za-z0-9_./@-]+:[0-9]+(-[0-9]+)?' || true)
+  # Sólo lo que sigue a "— MET": el texto del checkbox puede traer un "4:1".
+  refs=$(grep -E '^- \[x\]' "$f" | sed 's/.* — MET //' | grep -oE '[A-Za-z0-9_./@-]+:[0-9]+(-[0-9]+)?' || true)
   for ref in $refs; do
     path=${ref%%:*}
     range=${ref#*:}
