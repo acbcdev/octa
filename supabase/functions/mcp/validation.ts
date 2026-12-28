@@ -1,10 +1,11 @@
 import { agentTools } from "@/agent/tools"
 import type { AgentTool } from "@/core/agent/tool"
 import { habitsTools } from "@/habits/habits.tools"
+import { importTool } from "@/investments/import"
 import { notebooksTools } from "@/notebooks/notebooks.tools"
 import { notesTools } from "@/notes/notes.tools"
 
-type JsonProp = { type?: string; enum?: readonly string[] }
+type JsonProp = { type?: string; enum?: readonly string[]; items?: JsonObjectSchema }
 type JsonObjectSchema = {
   properties: Record<string, JsonProp>
   required?: readonly string[]
@@ -110,14 +111,31 @@ function schemaFor(toolName: string, args: Record<string, unknown>): {
     return { schema, checkKeys, label: entity }
   }
 
-  const tool = agentTools.find((t) => t.name === toolName)
+  const tool = [...agentTools, importTool].find((t) => t.name === toolName)
   if (!tool) throw new Error(`Tool desconocida: ${toolName}`)
   const schema = tool.schema as unknown as JsonObjectSchema
   return { schema, checkKeys: Object.keys(args), label: toolName }
 }
 
+// Una lista de objetos, p. ej. el lote de `import_operations`: el error dice qué fila falló.
+function validateRows(key: string, value: unknown, items: JsonObjectSchema): void {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`${key} inválido: se esperaba una lista no vacía`)
+  }
+  value.forEach((row, i) => {
+    try {
+      if (!isPlainObject(row)) throw new Error("se esperaba un objeto")
+      validateObject("la fila", items, row, Object.keys(row))
+    } catch (e) {
+      throw new Error(`${key}, fila ${i + 1}: ${(e as Error).message}. No se guardó ninguna fila.`, { cause: e })
+    }
+  })
+}
+
 function validateField(key: string, value: unknown, prop: JsonProp | undefined): void {
   if (value === undefined) return
+
+  if (prop?.items) return validateRows(key, value, prop.items)
 
   if (prop?.enum) {
     if (typeof value !== "string" || !prop.enum.includes(value)) {
@@ -141,7 +159,17 @@ export function validateToolArgs(toolName: string, rawArgs: unknown): Record<str
   }
 
   const { schema, checkKeys, label } = schemaFor(toolName, input)
+  validateObject(label, schema, input, checkKeys)
 
+  return input
+}
+
+function validateObject(
+  label: string,
+  schema: JsonObjectSchema,
+  input: Record<string, unknown>,
+  checkKeys: string[],
+): void {
   const unknown = checkKeys.filter((k) => !Object.hasOwn(schema.properties, k))
   if (unknown.length > 0) {
     const valid = Object.keys(schema.properties)
@@ -158,6 +186,4 @@ export function validateToolArgs(toolName: string, rawArgs: unknown): Record<str
   for (const key of checkKeys) {
     validateField(key, input[key], schema.properties[key])
   }
-
-  return input
 }

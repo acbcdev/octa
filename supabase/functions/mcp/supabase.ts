@@ -2,6 +2,7 @@
 import { createClient } from "@supabase/supabase-js"
 import type { AgentView, Op } from "@/core/agent/tool"
 import type { Database } from "@/core/types/database"
+import type { ImportedOperation } from "@/investments/import"
 import type { McpSession, VerifiedUser } from "./handler.ts"
 
 const EMPTY_PENDING: ReadonlySet<string> = new Set<string>()
@@ -82,5 +83,10 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
     if (error) throw new Error(error.message)
   }
 
-  return { view, applyOp }
+  // Una función SQL y no dos inserts: Activos y Operaciones entran en la misma transacción.
+  async function importOperations(batch: ImportedOperation[]): Promise<string[]> {
+    return must(await db.rpc("import_operations", { batch }))
+  }
+
+  return { view, applyOp, importOperations }
 }

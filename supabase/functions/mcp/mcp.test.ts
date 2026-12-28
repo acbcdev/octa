@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import type { Op } from "@/core/agent/tool"
 import { EMPTY_SNAPSHOT } from "@/core/store/types"
+import type { ImportedOperation } from "@/investments/import"
+import fixture from "../../tests/0019_import_batch.json" with { type: "json" }
 import { createMcpHandler, type McpHandlerDeps } from "./handler.ts"
 import { validateToolArgs } from "./validation.ts"
 
@@ -109,6 +111,10 @@ function makeHandler(overrides: Partial<McpHandlerDeps> = {}) {
     supabaseUrl: SUPABASE_URL,
     resourceUrl: RESOURCE_URL,
     verifyToken: async (token) => (token === "valid-jwt" ? { userId: "user-1" } : null),
+    rateOn: async (day) => {
+      if (!TRM[day]) throw new Error(`No hay TRM publicada para ${day}`)
+      return TRM[day]
+    },
     openSession: () => ({
       view: {
         snapshot: async () => EMPTY_SNAPSHOT,
@@ -118,6 +124,7 @@ function makeHandler(overrides: Partial<McpHandlerDeps> = {}) {
         pending: () => new Set<string>(),
       },
       applyOp: async (_op: Op) => {},
+      importOperations: async () => [],
     }),
     ...overrides,
   })
@@ -215,9 +222,10 @@ Deno.test("mcp: initialize returns instructions requiring confirmation before wr
   assert.match(instructions, /delete/)
   assert.match(instructions, /log_habit_day/)
   assert.match(instructions, /read_note/)
+  assert.match(instructions, /import_operations[^.]*lote completo[^.]*confirmaci/i)
 })
 
-Deno.test("mcp: tools/list returns the exact 8 agentTools with annotations and write confirmation notices", async () => {
+Deno.test("mcp: tools/list returns the 8 agentTools plus import_operations, with annotations and write confirmation notices", async () => {
   const handle = makeHandler()
   const body = await rpc(handle, "tools/list")
   const tools = body.result?.tools as Array<{
@@ -227,7 +235,17 @@ Deno.test("mcp: tools/list returns the exact 8 agentTools with annotations and w
   }>
   assert.deepEqual(
     tools.map((t) => t.name),
-    ["get_overview", "find_notes", "read_note", "get_habits", "log_habit_day", "create", "update", "delete"],
+    [
+      "get_overview",
+      "find_notes",
+      "read_note",
+      "get_habits",
+      "log_habit_day",
+      "create",
+      "update",
+      "delete",
+      "import_operations",
+    ],
   )
 
   const byName = new Map(tools.map((t) => [t.name, t]))
@@ -245,7 +263,11 @@ Deno.test("mcp: tools/list returns the exact 8 agentTools with annotations and w
   assert.equal(byName.get("delete")?.annotations.readOnlyHint, false)
   assert.equal(byName.get("delete")?.annotations.destructiveHint, true)
 
-  for (const writeName of ["create", "update", "delete", "log_habit_day"]) {
+  assert.equal(byName.get("import_operations")?.annotations.readOnlyHint, false)
+  assert.equal(byName.get("import_operations")?.annotations.destructiveHint, false)
+  assert.match(byName.get("import_operations")?.description ?? "", /lote completo/)
+
+  for (const writeName of ["create", "update", "delete", "log_habit_day", "import_operations"]) {
     assert.match(byName.get(writeName)?.description ?? "", /confirmaci/i, writeName)
   }
   assert.match(byName.get("update")?.description ?? "", /read_note/)
@@ -271,6 +293,10 @@ Deno.test("mcp: tools/call rejects invalid arguments before touching view or app
       },
       applyOp: async () => {
         dbCalls++
+      },
+      importOperations: async () => {
+        dbCalls++
+        return []
       },
     }),
   })
@@ -364,6 +390,7 @@ Deno.test("mcp: tools/call executes find_notes, create, log_habit_day and delete
         applyOp: async (op) => {
           applied.push(op)
         },
+        importOperations: async () => [],
       }
     },
   })
@@ -428,4 +455,218 @@ Deno.test("mcp: tools/call executes find_notes, create, log_habit_day and delete
 
   const unknownRes = await rpc(handle, "tools/call", { name: "delete_note", arguments: {} })
   assert.equal(unknownRes.result?.isError, true)
+})
+
+// TRM por día, con el mismo fallo que `trmOn` cuando no hay publicación.
+const TRM: Record<string, number> = { "2026-01-02": 4000, "2026-01-03": 4100, "2026-01-05": 4050 }
+
+// Sesión falsa que escribe como `import_operations` (migración 0019): omite las claves que ya
+// existen, aunque la fila esté editada o borrada, y devuelve las claves creadas.
+function ledger() {
+  const rows = new Map<string, ImportedOperation & { deleted_at?: string }>()
+  const handle = makeHandler({
+    openSession: () => ({
+      view: {
+        snapshot: async () => EMPTY_SNAPSHOT,
+        note: async () => {
+          throw new Error("unexpected note read")
+        },
+        pending: () => new Set<string>(),
+      },
+      applyOp: async () => {},
+      importOperations: async (batch) => {
+        const created = batch.filter((op) => !rows.has(op.import_key))
+        for (const op of created) rows.set(op.import_key, { ...op })
+        return created.map((op) => op.import_key)
+      },
+    }),
+  })
+  const importBatch = async (operations: unknown[], broker = "xtb") => {
+    const body = await rpc(handle, "tools/call", {
+      name: "import_operations",
+      arguments: { broker, operations },
+    })
+    return {
+      isError: body.result?.isError as boolean,
+      text: body.result?.content?.[0]?.text as string,
+    }
+  }
+  return { rows, importBatch }
+}
+
+const BUY = {
+  instrument: "stock",
+  symbol: "AAPL.US",
+  name: "Apple",
+  type: "buy",
+  day: "2026-01-02",
+  quantity: 10,
+  price: 100,
+  currency: "USD",
+}
+const SELL = {
+  instrument: "crypto",
+  symbol: "btc",
+  type: "sell",
+  day: "2026-01-03",
+  quantity: 0.5,
+  price: 90000,
+  currency: "USDT",
+  fee: 45,
+  fee_currency: "USDT",
+  reason: "Rebalanceo",
+}
+const DIVIDEND = {
+  instrument: "stock",
+  symbol: "BRK.B.US",
+  type: "dividend",
+  day: "2026-01-05",
+  amount: 2.4,
+  currency: "COP",
+  // Distinta de la TRM de ese día (4050): la tasa de la fila gana.
+  rate: 3990,
+}
+
+Deno.test("import_operations: writes the batch the SQL function reads, taking the day's TRM when a row has no rate", async () => {
+  const { rows, importBatch } = ledger()
+  const res = await importBatch([BUY, SELL, DIVIDEND])
+  assert.equal(res.isError, false, res.text)
+  // El mismo fixture que carga supabase/tests/0019_import_operations.test.sql.
+  assert.deepEqual([...rows.values()], fixture)
+  assert.match(res.text, /3 creadas, 0 omitidas/)
+})
+
+Deno.test("import_operations: importing the same batch twice creates nothing and names what was skipped", async () => {
+  const { rows, importBatch } = ledger()
+  const first = await importBatch([BUY, SELL])
+  assert.equal(
+    first.text,
+    [
+      "Importación xtb: 2 creadas, 0 omitidas por repetidas.",
+      "Creadas:",
+      "- fila 1: compra AAPL 2026-01-02, 10 × 100 USD, comisión 0, tasa 4000",
+      "- fila 2: venta BTC 2026-01-03, 0.5 × 90000 USDT, comisión 45, tasa 4100",
+    ].join("\n"),
+  )
+
+  const second = await importBatch([BUY, SELL])
+  assert.equal(second.isError, false)
+  assert.equal(rows.size, 2)
+  assert.match(second.text, /^Importación xtb: 0 creadas, 2 omitidas por repetidas\./)
+  assert.doesNotMatch(second.text, /Creadas:/)
+
+  // Un archivo más amplio: sólo entra lo nuevo.
+  const wider = await importBatch([BUY, DIVIDEND])
+  assert.equal(
+    wider.text,
+    [
+      "Importación xtb: 1 creadas, 1 omitidas por repetidas.",
+      "Creadas:",
+      "- fila 2: dividendo BRK.B 2026-01-05, 2.4 COP, comisión 0, tasa 3990",
+      "Omitidas por repetidas:",
+      "- fila 1: compra AAPL 2026-01-02, 10 × 100 USD, comisión 0, tasa 4000",
+    ].join("\n"),
+  )
+})
+
+Deno.test("import_operations: two identical buys on the same day in one batch are two Operations", async () => {
+  const { rows, importBatch } = ledger()
+  const res = await importBatch([BUY, BUY])
+  assert.match(res.text, /2 creadas, 0 omitidas/)
+  assert.deepEqual(
+    [...rows.keys()],
+    ["xtb|2026-01-02|AAPL|buy|10.00000000|1000.00|1", "xtb|2026-01-02|AAPL|buy|10.00000000|1000.00|2"],
+  )
+
+  const again = await importBatch([BUY, BUY])
+  assert.match(again.text, /0 creadas, 2 omitidas/)
+  assert.equal(rows.size, 2)
+})
+
+// Cada fila mala va después de una buena: nada se guarda y el error nombra la fila 2.
+async function assertRejected(cases: Array<[unknown, RegExp]>) {
+  for (const [bad, reason] of cases) {
+    const { rows, importBatch } = ledger()
+    const res = await importBatch([BUY, bad])
+    assert.equal(res.isError, true, `aceptó ${JSON.stringify(bad)}`)
+    assert.match(res.text, /fila 2/)
+    assert.match(res.text, reason, `${JSON.stringify(bad)} → ${res.text}`)
+    assert.equal(rows.size, 0)
+  }
+}
+
+const without = (row: Record<string, unknown>, key: string) =>
+  Object.fromEntries(Object.entries(row).filter(([k]) => k !== key))
+
+Deno.test("import_operations: a malformed row saves nothing and the error names it", async () => {
+  await assertRejected([
+    ["AAPL", /objeto/],
+    [without(BUY, "symbol"), /requiere: symbol/],
+    [without(BUY, "currency"), /requiere: currency/],
+    [{ ...BUY, fees: 3 }, /no acepta: fees/],
+    [{ ...BUY, quantity: "10" }, /quantity/],
+    [{ ...BUY, day: "2026-02-30" }, /day/],
+    [{ ...BUY, type: "split" }, /type/],
+  ])
+})
+
+Deno.test("import_operations: a row that breaks an Operation rule saves nothing and the error names it", async () => {
+  await assertRejected([
+    [without(BUY, "price"), /compra.*price/],
+    [without(SELL, "quantity"), /venta.*quantity/],
+    [{ ...BUY, amount: 1000 }, /compra.*amount/],
+    [{ ...DIVIDEND, quantity: 1 }, /dividendo.*quantity/],
+    [without(DIVIDEND, "amount"), /dividendo.*amount/],
+    [{ ...BUY, quantity: 0 }, /quantity/],
+    [{ ...BUY, price: -1 }, /price/],
+    [{ ...DIVIDEND, amount: 0 }, /amount/],
+    [{ ...BUY, fee: -1, fee_currency: "USD" }, /fee/],
+    [{ ...BUY, rate: 0 }, /rate/],
+    [{ ...BUY, reason: "una\ndos" }, /reason/],
+    // Sin rate y sin TRM publicada no se inventa una tasa.
+    [{ ...BUY, day: "2026-06-01" }, /No hay TRM/],
+  ])
+})
+
+Deno.test("import_operations: rejects a batch that is not a non-empty list", async () => {
+  for (const operations of [[], "AAPL", { ...BUY }]) {
+    const { rows, importBatch } = ledger()
+    const res = await importBatch(operations as unknown[])
+    assert.equal(res.isError, true, JSON.stringify(operations))
+    assert.match(res.text, /operations/)
+    assert.equal(rows.size, 0)
+  }
+})
+
+Deno.test("import_operations: rejects ETFs, CFDs, symbols that are not .US stocks or spot coins", async () => {
+  await assertRejected([
+    [{ ...BUY, instrument: "etf", symbol: "VOO.US" }, /ETF/],
+    [{ ...BUY, instrument: "cfd" }, /CFD/],
+    [{ ...BUY, instrument: "future" }, /instrument/],
+    [{ ...BUY, symbol: "AAPL" }, /\.US/],
+    [{ ...BUY, symbol: "CSPX.UK" }, /\.US/],
+    [{ ...SELL, symbol: "BTCUSDT" }, /solo la moneda/],
+    [{ ...SELL, symbol: "BTC/USDT" }, /solo la moneda/],
+  ])
+})
+
+Deno.test("import_operations: rejects currencies outside USD, USDT, USDC and COP, fees included", async () => {
+  await assertRejected([
+    [{ ...BUY, currency: "EUR" }, /USD, USDT, USDC, COP/],
+    [{ ...SELL, fee_currency: "BNB" }, /comisión en BNB/],
+    [{ ...SELL, fee_currency: undefined }, /fee_currency/],
+    // La comisión se guarda en la moneda de la Operación: sin convertir, pesos y dólares no se mezclan.
+    [{ ...BUY, fee: 5000, fee_currency: "COP" }, /comisión en COP/],
+  ])
+})
+
+Deno.test("import_operations: USD, USDT and USDC count 1:1, and symbols are stored without .US", async () => {
+  const { rows, importBatch } = ledger()
+  const res = await importBatch([
+    { ...BUY, symbol: " aapl.us ", currency: "USDC", fee: 1, fee_currency: "usd" },
+  ])
+  assert.equal(res.isError, false, res.text)
+  const [row] = rows.values()
+  assert.equal(row.symbol, "AAPL")
+  assert.equal(row.fee, 1)
 })

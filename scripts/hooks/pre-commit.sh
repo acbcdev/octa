@@ -37,7 +37,7 @@ while IFS= read -r f; do
     src/*.ts|src/*.tsx|src/*.js|src/*.jsx) src_code_files+=("$f") ;;
   esac
   case "$f" in
-    supabase/functions/mcp/*|src/agent/tools.ts|src/core/agent/*|src/core/lib/day-key.ts|src/core/lib/tiptap-markdown.ts|src/core/store/derive.ts|src/core/store/types.ts|src/core/types/database.ts|src/habits/habits.tools.ts|src/notebooks/notebooks.tools.ts|src/notes/notes.tools.ts)
+    supabase/functions/mcp/*|src/agent/tools.ts|src/core/agent/*|src/core/lib/day-key.ts|src/core/lib/tiptap-markdown.ts|src/core/store/derive.ts|src/core/store/types.ts|src/core/types/database.ts|src/habits/habits.tools.ts|src/notebooks/notebooks.tools.ts|src/notes/notes.tools.ts|src/investments/import.ts|src/investments/trm.ts)
       mcp_changed=1
       ;;
   esac

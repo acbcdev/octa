@@ -38,6 +38,9 @@ mismas policies RLS; la función nunca usa `service_role`.
 - **8 tools compartidas:** `list_notes` y `search_notes` se consolidan en `find_notes` (`query?`
   opcional), dejando 4 de lectura + 4 de escritura (`create`, `update`, `delete`,
   `log_habit_day`). `delete` (2026-12-21, revierte el "sin borrado" de v1) es soft delete (ADR 0002).
+- **`import_operations` no se comparte** (2026-12-28): es una 9ª tool que sólo existe en el MCP,
+  porque el **Agente** todavía no propone Inversiones. Escribe por una función SQL
+  (`0019_import_operations.sql`) para que el lote entre entero o no entre.
 - **Dos superficies de consentimiento/gestión:** `/oauth/consent` (puerta de auth externa, como
   `/login`, no una cuarta pantalla de uso diario) y una sección **Conexiones MCP** en Ajustes
   (`listGrants` / `revokeGrant`).
