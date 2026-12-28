@@ -146,9 +146,15 @@ habit_log(id, user_id, habit_id, day, amount, target)
   -- day date (fecha LOCAL, no UTC) · unique (habit_id, day) → registrar es un upsert
   -- target: la meta vigente ese día. Congela el pct. Sin deleted_at: desmarcar es amount = 0.
   -- habit_id uuid references habits(id) on delete set null
+
+assets(id, user_id, symbol, name, kind, price, price_currency, price_source, price_at, splits, company, deleted_at, created_at)
+  -- Activo. kind: 'stock' | 'crypto'. De price a company: un cliente OAuth no los puede escribir.
+operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, fee, rate, reason, import_key, deleted_at, created_at)
+  -- Operación. type: 'buy' | 'sell' (quantity + price) | 'dividend' (amount).
+  -- rate: Tasa de compra · import_key: clave de Importación, unique por usuario incluso borrada.
 ```
 
-- RLS en las 5 tablas: `auth.uid() = user_id`.
+- RLS en todas las tablas: `auth.uid() = user_id`.
 - Todo derivado, nada denormalizado. Ver `docs/adr/0003-derive-everything-from-read-log.md`.
 - **`read_log` y `habit_log` NO son la misma forma, a propósito.** `read_log` sigue append-only,
   sin `target` y sin `deleted_at`: un repaso es un hecho absoluto. Un hábito es un hecho medido

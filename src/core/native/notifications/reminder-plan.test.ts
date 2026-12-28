@@ -29,6 +29,8 @@ const snap = (
   reads,
   habits,
   habitLog,
+  assets: [],
+  operations: [],
 })
 
 describe("planNotifications", () => {

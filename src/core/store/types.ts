@@ -1,4 +1,6 @@
 import type {
+  Asset,
+  Database,
   Notebook,
   Grade,
   Habit,
@@ -6,6 +8,7 @@ import type {
   Note,
   SkillRow,
   NoteKind,
+  Operation,
   TiptapDoc,
 } from "@/core/types/database"
 
@@ -55,6 +58,9 @@ export type Snapshot = {
   reads: ReadRow[]
   habits: Habit[]
   habitLog: HabitLogRow[]
+  // Inversiones: vacíos en modo local, que no las soporta.
+  assets: Asset[]
+  operations: Operation[]
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -63,13 +69,22 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   reads: [],
   habits: [],
   habitLog: [],
+  assets: [],
+  operations: [],
 }
 
 // Las tablas a las que se escribe. `read_log` no está en `SoftDeletable` a propósito: es
 // append-only, un repaso es un hecho absoluto (CONTEXT.md). `habit_log` tampoco: desmarcar es
 // `amount = 0`, no borrar (ADR 0009).
-export type Writable = "notebooks" | "notes" | "read_log" | "habits" | "habit_log"
-export type SoftDeletable = "notebooks" | "notes" | "habits"
+export type Writable =
+  | "notebooks"
+  | "notes"
+  | "read_log"
+  | "habits"
+  | "habit_log"
+  | "assets"
+  | "operations"
+export type SoftDeletable = "notebooks" | "notes" | "habits" | "assets" | "operations"
 
 export type NotebookInput = {
   id?: string
@@ -108,12 +123,21 @@ export type HabitInput = {
 // Antes cada adapter resolvía el congelado por su cuenta y los dos no coincidían.
 export type HabitDayInput = { habit_id: string; day: string; amount: number; target: number }
 
+export type AssetInput = { id?: string; symbol?: string; name?: string; kind?: Asset["kind"] }
+export type OperationInput = Omit<
+  Database["public"]["Tables"]["operations"]["Update"],
+  // `import_key` se fija al importar: editar la Operación no la cambia.
+  "user_id" | "import_key" | "deleted_at" | "created_at"
+>
+
 export type WriteInput = {
   notebooks: NotebookInput
   notes: NoteInput
   read_log: { note_id: string; grade?: Grade | null }
   habits: HabitInput
   habit_log: HabitDayInput
+  assets: AssetInput
+  operations: OperationInput
 }
 
 // Sólo `notes` devuelve la fila: el editor navega a la nota recién creada sin volver a pedirla
@@ -124,6 +148,8 @@ export type WriteResult = {
   read_log: void
   habits: void
   habit_log: void
+  assets: void
+  operations: void
 }
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }

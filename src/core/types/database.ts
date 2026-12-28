@@ -13,6 +13,11 @@ export type HabitPeriod = "day" | "week" | "month"
 // Documento Tiptap (JSON). Se guarda tal cual en notes.content.
 export type TiptapDoc = { type: "doc"; content?: unknown[] }
 
+export type AssetKind = "stock" | "crypto"
+export type Currency = "USD" | "USDT" | "USDC" | "COP"
+// Desde `day`, cada unidad vieja vale `ratio` nuevas.
+export type Split = { day: string; ratio: number }
+
 type Timestamps = {
   deleted_at: string | null
   created_at: string
@@ -171,6 +176,75 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["skills"]["Insert"]>
         Relationships: []
       }
+      // Inversiones (migración 0018). Un cliente OAuth no puede escribir de `price` a `company`.
+      assets: {
+        Row: {
+          id: string
+          user_id: string
+          symbol: string
+          name: string
+          kind: AssetKind
+          price: number | null
+          price_currency: string | null
+          price_source: string | null
+          price_at: string | null
+          splits: Split[]
+          company: unknown // datos anuales de la empresa: su forma la define la valoración
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          symbol: string
+          name: string
+          kind: AssetKind
+          price?: number | null
+          price_currency?: string | null
+          price_source?: string | null
+          price_at?: string | null
+          splits?: Split[]
+          company?: unknown
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["assets"]["Insert"]>
+        Relationships: []
+      }
+      operations: {
+        Row: {
+          id: string
+          user_id: string
+          asset_id: string
+          day: string // date, sin hora
+          currency: Currency
+          fee: number // en `currency`
+          rate: number // Tasa de compra: COP por dólar
+          reason: string | null
+          import_key: string | null // null = cargada a mano
+        } & (
+          | { type: "buy" | "sell"; quantity: number; price: number; amount: null }
+          | { type: "dividend"; quantity: null; price: null; amount: number }
+        ) &
+          Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          asset_id: string
+          type: "buy" | "sell" | "dividend"
+          day: string
+          quantity?: number | null
+          price?: number | null
+          amount?: number | null
+          currency: Currency
+          fee?: number
+          rate: number
+          reason?: string | null
+          import_key?: string | null
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["operations"]["Insert"]>
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
@@ -209,6 +283,8 @@ export type Note = Database["public"]["Tables"]["notes"]["Row"]
 export type ReadLog = Database["public"]["Tables"]["read_log"]["Row"]
 export type Habit = Database["public"]["Tables"]["habits"]["Row"]
 export type SkillRow = Database["public"]["Tables"]["skills"]["Row"]
+export type Asset = Database["public"]["Tables"]["assets"]["Row"]
+export type Operation = Database["public"]["Tables"]["operations"]["Row"]
 export type HabitLog = Database["public"]["Tables"]["habit_log"]["Row"]
 export type NotebookProgress =
   Database["public"]["Functions"]["notebook_progress"]["Returns"][number]

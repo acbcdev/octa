@@ -1,6 +1,6 @@
 import type { LanguageModel, ModelMessage } from "ai"
 import type { Note } from "@/core/types/database"
-import type { NoteRef, Snapshot, Store, Writable, WriteInput } from "@/core/store/types"
+import type { NoteRef, Snapshot, Store, WriteInput } from "@/core/store/types"
 import { mapConcurrent } from "@/core/lib/map-concurrent"
 import { setStored } from "@/core/hooks/use-stored"
 import type { ApprovalLevel } from "@/core/agent/provider"
@@ -13,6 +13,7 @@ import {
   type AgentTool,
   type AgentView,
   type Op,
+  type Proposable,
   type ToolContext,
 } from "@/core/agent/tool"
 import { runTurn, type TurnResult } from "@/core/agent/turn"
@@ -91,7 +92,7 @@ function mergeRow<T extends { id: string }>(
 const targetKeyById = (op: Op) =>
   JSON.stringify([op.entity, (op.after as { id?: string }).id ?? op.label])
 
-const ENTITIES: Record<Writable, EntityHelper> = {
+const ENTITIES: Record<Proposable, EntityHelper> = {
   notebooks: {
     targetKey: targetKeyById,
     applyToSnapshot: (snap, op) => {

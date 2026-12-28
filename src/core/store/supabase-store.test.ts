@@ -14,14 +14,34 @@ const auth = {
 }
 const oauth = auth.oauth
 
+// PostgREST de mentira: responde las filas de cada tabla y nunca más de 1.000 por request.
+const tables: Record<string, { id: string }[]> = {}
+const failing: Record<string, Error> = {}
+const from = (table: string) => {
+  const reply = (start = 0, end = Infinity) =>
+    Promise.resolve(
+      failing[table]
+        ? { data: null, error: failing[table] }
+        : {
+            data: (tables[table] ?? []).slice(start, Math.min(end + 1, start + 1000)),
+            error: null,
+          },
+    )
+  const query = (): object =>
+    Object.assign(reply(), { select: query, is: query, order: query, range: reply })
+  return query()
+}
+
 vi.mock("@/core/lib/supabase", () => ({
-  getSupabase: () => ({ auth }),
+  getSupabase: () => ({ auth, from }),
 }))
 
 const store = supabaseStore()
 
 beforeEach(() => {
   vi.clearAllMocks()
+  for (const t of Object.keys(tables)) delete tables[t]
+  for (const t of Object.keys(failing)) delete failing[t]
 })
 
 test("getAuthorizationDetails mapea detalles de consentimiento a camelCase", async () => {
@@ -181,4 +201,18 @@ test("verifyOtp verifica el código con type 'email' y propaga errores", async (
   await expect(store.auth.verifyOtp("ana@example.com", "00000000")).rejects.toThrow(
     "Token has expired or is invalid",
   )
+})
+
+test.each([1000, 2500])("snapshot trae %i Operaciones sin perder ni repetir", async (count) => {
+  tables.assets = [{ id: "a" }]
+  tables.operations = Array.from({ length: count }, (_, i) => ({ id: String(i) }))
+  const snap = await store.snapshot()
+  expect(snap.assets).toHaveLength(1)
+  expect(new Set(snap.operations.map((o) => o.id)).size).toBe(count)
+  expect(snap.operations).toHaveLength(count)
+})
+
+test("snapshot falla si no puede leer las Operaciones, en vez de devolverlas vacías", async () => {
+  failing.operations = new Error("sin red")
+  await expect(store.snapshot()).rejects.toThrow("sin red")
 })

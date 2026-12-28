@@ -16,7 +16,10 @@ export type ToolContext = { view: AgentView; now: Date }
 // Una operación propuesta, lista para `store.save`. `before` = los mismos campos que toca `after`
 // con su valor previo (null = creación). Deshacer = re-aplicar `before` (ticket 09), sin que el
 // núcleo sepa de la tool que la produjo.
-export type Op<E extends Writable = Writable> = {
+// Lo que el Agente puede proponer. Inversiones todavía no.
+export type Proposable = Exclude<Writable, "assets" | "operations">
+
+export type Op<E extends Proposable = Proposable> = {
   entity: E
   // Una línea para la card ("Crear nota «X»"); también es lo que el modelo lee como resultado.
   label: string

@@ -1,5 +1,6 @@
 import { localStore } from "@/core/store/local-store"
-import type { TiptapDoc } from "@/core/types/database"
+import { EMPTY_SNAPSHOT } from "@/core/store/types"
+import type { Asset, Operation, TiptapDoc } from "@/core/types/database"
 import { exportBackup, inspectStorage } from "@/settings/data-backup"
 
 const sampleDoc: TiptapDoc = {
@@ -50,11 +51,13 @@ describe("exportBackup", () => {
     })
 
     expect(Object.keys(backup).toSorted()).toEqual([
+      "assets",
       "exportedAt",
       "habitLog",
       "habits",
       "notebooks",
       "notes",
+      "operations",
       "reads",
     ])
     expect(Number.isNaN(Date.parse(backup.exportedAt))).toBe(false)
@@ -73,6 +76,16 @@ describe("exportBackup", () => {
 
     expect(progress[0]).toEqual([0, 2])
     expect(progress[progress.length - 1]).toEqual([2, 2])
+  })
+
+  it("incluye Activos y Operaciones", async () => {
+    const assets = [{ id: "a", symbol: "AAPL" } as Asset]
+    const operations = [{ id: "o", asset_id: "a", type: "buy" } as Operation]
+    const backup = await exportBackup({
+      snapshot: async () => ({ ...EMPTY_SNAPSHOT, assets, operations }),
+      note: () => Promise.reject(new Error("no debería llamarse")),
+    })
+    expect(backup).toMatchObject({ assets, operations })
   })
 
   it("aborta y rechaza si falla store.snapshot()", async () => {

@@ -187,6 +187,7 @@ function maybeMigrateTimeToSeconds() {
   localStorage.setItem("bita-migrated-0011", "1")
 }
 
+const INVESTMENTS_LOCAL_ERROR = "Inversiones solo funciona con una cuenta."
 const OAUTH_LOCAL_ERROR = "OAuth solo funciona con una cuenta Supabase."
 
 export function localStore(): Store {
@@ -297,6 +298,8 @@ export function localStore(): Store {
           amount,
           target,
         })),
+        assets: [],
+        operations: [],
       }
     },
 
@@ -312,6 +315,7 @@ export function localStore(): Store {
       input: WriteInput[E],
       opts?: { create?: boolean },
     ): Promise<WriteResult[E]> {
+      if (entity === "assets" || entity === "operations") throw new Error(INVESTMENTS_LOCAL_ERROR)
       const { id, ...values } = input as { id?: string } & Record<string, unknown>
 
       // habit_log se identifica por su clave natural (habit_id, day), no por id — el unique de la
@@ -376,6 +380,7 @@ export function localStore(): Store {
     // Soft delete (ADR 0002): la fila nunca sale del array, se le pone `deleted_at`. Si acá se
     // borrara de verdad, los dos adapters dejarían de significar lo mismo.
     async softDelete(entity, id) {
+      if (entity === "assets" || entity === "operations") throw new Error(INVESTMENTS_LOCAL_ERROR)
       write(
         entity,
         read(entity).map((row) => (row.id === id ? { ...row, deleted_at: now() } : row)),

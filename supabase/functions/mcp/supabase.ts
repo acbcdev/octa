@@ -51,6 +51,9 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
         reads: must(reads),
         habits: must(habits),
         habitLog: must(habitLog),
+        // No tool reads investments yet (.scratch/inversiones/issues/08-lectura-mcp.md).
+        assets: [],
+        operations: [],
       }
     },
     async note(id: string) {

@@ -170,3 +170,12 @@ test("oauth en modo local explica que solo funciona con Supabase y listGrants de
   await expect(store.oauth.revokeGrant("c1")).rejects.toThrow(/Supabase/)
   await expect(store.oauth.listGrants()).resolves.toEqual([])
 })
+
+test("modo local no guarda Inversiones: avisa en vez de perderlas", async () => {
+  const s = localStore()
+  await expect(s.save("assets", { symbol: "AAPL", name: "Apple", kind: "stock" })).rejects.toThrow(
+    "solo funciona con una cuenta",
+  )
+  await expect(s.softDelete("operations", "x")).rejects.toThrow("solo funciona con una cuenta")
+  await expect(s.snapshot()).resolves.toMatchObject({ assets: [], operations: [] })
+})
