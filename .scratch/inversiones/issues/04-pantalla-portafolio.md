@@ -17,16 +17,16 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
   - Vendido y "Sin comprar": src/investments/overview.tsx:219, src/investments/overview.tsx:97, test src/investments/investments.test.tsx:53
 - [x] La fila y el detalle de un Activo muestran las mismas cifras. — MET src/investments/investments.test.tsx:70
 - [x] Se puede agregar un Activo sin haberlo comprado. — MET src/investments/add-asset.tsx:51, src/investments/investments.test.tsx:107
-- [x] El alta manual guarda el mismo símbolo que la Importación (acciones sin `.US`, crypto la moneda sola). — MET src/investments/import.ts:73, src/investments/add-asset.tsx:45, src/investments/investments.test.tsx:450
-  - Test del acuerdo contra `importTool`: src/investments/investments.test.tsx:450
-  - Escribir un Activo importado lo abre en vez de duplicarlo: src/investments/investments.test.tsx:467
-  - Lo que la Importación rechaza tampoco entra a mano: src/investments/investments.test.tsx:476
+- [x] El alta manual guarda el mismo símbolo que la Importación (acciones sin `.US`, crypto la moneda sola). — MET src/investments/import.ts:73, src/investments/add-asset.tsx:45, src/investments/investments.test.tsx:451
+  - Test del acuerdo contra `importTool`: src/investments/investments.test.tsx:451
+  - Escribir un Activo importado lo abre en vez de duplicarlo: src/investments/investments.test.tsx:468
+  - Lo que la Importación rechaza tampoco entra a mano: src/investments/investments.test.tsx:478
 - [x] Se puede crear, editar y borrar una Operación, incluidas la Tasa de compra y la razón. — MET src/investments/operations.tsx:145
-  - Crear: src/investments/operations.tsx:47, test src/investments/investments.test.tsx:152
-  - Editar: src/investments/operations.tsx:71, test src/investments/investments.test.tsx:243
-  - Borrar (lógico, con confirmación): src/investments/operations.tsx:65, test src/investments/investments.test.tsx:296
-  - Tasa de compra (TRM del día, editable): src/investments/operations.tsx:135, src/investments/operations.tsx:246, test src/investments/investments.test.tsx:190
-  - Razón: src/investments/operations.tsx:252, test src/investments/investments.test.tsx:243
+  - Crear: src/investments/operations.tsx:47, test src/investments/investments.test.tsx:153
+  - Editar: src/investments/operations.tsx:71, test src/investments/investments.test.tsx:244
+  - Borrar (lógico, con confirmación): src/investments/operations.tsx:65, test src/investments/investments.test.tsx:297
+  - Tasa de compra (TRM del día, editable): src/investments/operations.tsx:135, src/investments/operations.tsx:246, test src/investments/investments.test.tsx:191
+  - Razón: src/investments/operations.tsx:252, test src/investments/investments.test.tsx:244
 - [x] Sin precio todavía, el valor y la ganancia aparecen vacíos, no en cero. — MET src/investments/detail.tsx:99
   - Total sin precio es `null`, no cero: src/investments/portfolio.ts:73, test src/investments/portfolio.test.ts:30
   - Celda vacía en pantalla: src/investments/detail.tsx:107, test src/investments/investments.test.tsx:37

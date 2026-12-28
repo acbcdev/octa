@@ -128,6 +128,7 @@ test("una crypto sin nombre se llama como su símbolo", async () => {
 test("agregar un Activo que ya está lo abre en vez de duplicarlo", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
   open()
+  await list()
   await addAsset("aapl", "Otra Apple")
 
   await screen.findByRole("region", { name: "Apple" })
@@ -467,6 +468,7 @@ test.each([
 test("escribir un Activo importado con su sufijo .US lo abre en vez de duplicarlo", async () => {
   db.assets = [asset({ id: "a", ...(await imported("stock", "AAPL.US")), name: "Apple" })]
   open()
+  await list()
   await addAsset("AAPL.US", "")
 
   await screen.findByRole("region", { name: "Apple" })
