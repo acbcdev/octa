@@ -62,16 +62,17 @@ export type Appraisal = {
   // No está en bancos ni aseguradoras: usan solo ganancias.
   cashFlow?: number | null
   fair: number | null
-  // precio ÷ Valor razonable − 1. Con la etiqueta es el Margen de seguridad.
-  margin: number | null
-  verdict: Verdict | null
+  // Margen de seguridad: cuánto está el precio por encima (+) o por debajo (−) del Valor razonable,
+  // y la etiqueta que le toca.
+  margin: { ratio: number; verdict: Verdict } | null
   graham: Check[]
 }
 
 // Barata si el precio está 20% o más por debajo del Valor razonable; Cara si está 20% o más por encima.
-function verdictOf(ratio: number): Verdict {
-  if (ratio <= 0.8) return "Barata"
-  return ratio >= 1.2 ? "Cara" : "Justa"
+function marginOf(price: number, fair: number) {
+  const times = price / fair
+  const verdict: Verdict = times <= 0.8 ? "Barata" : times >= 1.2 ? "Cara" : "Justa"
+  return { ratio: times - 1, verdict }
 }
 
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
@@ -177,14 +178,10 @@ export function appraise({
 }: Pick<Asset, "price" | "splits" | "company">): Appraisal | null {
   if (price === null || !company?.years.length) return null
   const years = annualSeries(company, splits)
-  const value = (fair: number | null) => {
-    const ratio = fair === null ? null : price / fair
-    return {
-      fair,
-      margin: ratio === null ? null : ratio - 1,
-      verdict: ratio === null ? null : verdictOf(ratio),
-    }
-  }
+  const value = (fair: number | null) => ({
+    fair,
+    margin: fair === null ? null : marginOf(price, fair),
+  })
 
   const checks = graham(years, price)
   const earnings = byMethod(years, (y) => y.eps)

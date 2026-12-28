@@ -56,7 +56,7 @@ test("un banco o una aseguradora usa solo ganancias", () => {
 
 test("en los límites de 0,8 y 1,2 del Valor razonable es Barata y Cara", () => {
   // Ganancias y caja libre dan 60.
-  const verdict = (price: number) => at(price).verdict
+  const verdict = (price: number) => at(price).margin?.verdict
   expect([48, 48.01, 60, 71.99, 72].map(verdict)).toEqual([
     "Barata",
     "Justa",
@@ -64,8 +64,8 @@ test("en los límites de 0,8 y 1,2 del Valor razonable es Barata y Cara", () => 
     "Justa",
     "Cara",
   ])
-  expect(at(75)).toMatchObject({ fair: 60, margin: 0.25 })
-  expect(at(75, company([1, 2, 3, 4]))).toMatchObject({ verdict: null, margin: null })
+  expect(at(75)).toMatchObject({ fair: 60, margin: { ratio: 0.25, verdict: "Cara" } })
+  expect(at(75, company([1, 2, 3, 4])).margin).toBeNull()
 })
 
 test("sin 10-K, sin resultados todavía o sin precio no hay nada que valorar", () => {

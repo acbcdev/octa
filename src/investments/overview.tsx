@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { heldText, money, percent, signed, tone } from "@/investments/format"
 import type { Holding, Portfolio, Total } from "@/investments/portfolio"
 import type { Gain } from "@/investments/position"
+import { VerdictTag } from "@/investments/valuation-view"
 
 export const ALL = "todo"
 
@@ -105,11 +106,12 @@ export function Overview({
                   aria-current={selected === asset.id || undefined}
                   onClick={() => onSelect(asset.id)}
                   className={cn(
-                    "chip flex max-w-full cursor-pointer items-center px-4 text-sm hover:bg-muted active:bg-track aria-[current=true]:bg-muted aria-[current=true]:font-medium max-md:h-11",
+                    "chip flex max-w-full cursor-pointer items-center gap-2 px-4 text-sm hover:bg-muted active:bg-track aria-[current=true]:bg-muted aria-[current=true]:font-medium max-md:h-11",
                     FOCUS,
                   )}
                 >
                   <span className="truncate">{asset.name}</span>
+                  <VerdictTag asset={asset} />
                 </button>
               </li>
             ))}
@@ -208,7 +210,10 @@ function BarRow({
       )}
     >
       <span className="min-w-0">
-        <span className="block truncate font-medium">{asset.name}</span>
+        <span className="flex items-baseline gap-2">
+          <span className="truncate font-medium">{asset.name}</span>
+          <VerdictTag asset={asset} />
+        </span>
         {held && <span className="mono-dim mt-1 block truncate">{held}</span>}
         {sold && <span className="mt-1 block text-xs text-muted-foreground">Vendido</span>}
       </span>

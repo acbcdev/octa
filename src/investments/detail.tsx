@@ -5,6 +5,7 @@ import { heldText, money, rate, signed, timeText, tone, type Cur } from "@/inves
 import { Excluded } from "@/investments/overview"
 import type { Portfolio } from "@/investments/portfolio"
 import type { Statement } from "@/investments/position"
+import { Valuation } from "@/investments/valuation-view"
 
 // Las cuentas de un Activo, o de todo el portafolio cuando no se pasa ninguno.
 export function Detail({
@@ -54,6 +55,12 @@ export function Detail({
         <p className="mono-dim mt-3" title={trm.source}>
           TRM ${rate(trm.rate)} · {timeText(trm.fetched_at)}
         </p>
+      )}
+      {/* Una crypto no tiene resultados que valorar. */}
+      {asset?.kind === "stock" && (
+        <div className="mt-8">
+          <Valuation asset={asset} />
+        </div>
       )}
     </section>
   )
