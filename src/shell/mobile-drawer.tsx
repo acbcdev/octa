@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react"
 import {
+  ChartNoAxesColumn,
   Check,
   ChevronsUpDown,
   HardDrive,
@@ -25,6 +26,7 @@ import { useAllNoteRefs } from "@/notes/notes.api"
 import { useSidebar } from "@/core/ui/sidebar"
 import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
 import { useTheme } from "@/core/hooks/use-theme"
+import { Badge } from "@/core/ui/badge"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -97,6 +99,14 @@ export function MobileDrawer({
               <Plus className="size-5" />
               Nuevo notebook
             </Link>
+            <NavLink
+              to="/inversiones"
+              className="flex h-11 shrink-0 items-center gap-3 rounded-pill px-3 text-base text-muted-foreground active:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
+            >
+              <ChartNoAxesColumn className="size-5" />
+              Inversiones
+              {local && <Badge className="ml-auto">Requiere cuenta</Badge>}
+            </NavLink>
             {groups.map(
               ([label, list, isPinned]) =>
                 list.length > 0 && (

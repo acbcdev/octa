@@ -5,20 +5,22 @@ import type { Operation, Split } from "@/core/types/database"
 export type Gain = { usd: number; cop: number; asset: number; dollar: number }
 export type Money = { usd: number; cop: number }
 
+// Las cuentas de un Activo, o de todo el portafolio.
+export type Statement = {
+  cost: Money
+  // Lo pagado por todas las compras, incluido lo ya vendido: la base del porcentaje.
+  bought: Money
+  realized: Gain
+  dividends: Gain
+  // null = falta el precio o la TRM. Nunca cero.
+  value: Money | null
+  unrealized: Gain | null
+  total: Gain | null
+}
+
 export type Position =
   // Se vendió más de lo comprado: falta historia y ningún número derivado sería cierto.
-  | { incomplete: true }
-  | {
-      incomplete: false
-      quantity: number
-      cost: Money
-      realized: Gain
-      dividends: Gain
-      // null = falta el precio o la TRM. Nunca cero.
-      value: Money | null
-      unrealized: Gain | null
-      total: Gain | null
-    }
+  { incomplete: true } | ({ incomplete: false; quantity: number } & Statement)
 
 export type Market = { price: number | null; trm: number | null; splits: Split[] }
 
@@ -42,7 +44,13 @@ const gain = (proceeds: number, cost: Money, rate: number): Gain => ({
   dollar: cost.usd * rate - cost.cop,
 })
 
-const toUsd = (op: Operation, value: number) => (op.currency === "COP" ? value / op.rate : value)
+// Lo que movió una Operación, en dólares. La comisión sube lo que cuesta una compra y baja lo que
+// deja una venta o un dividendo.
+export function netUsd(op: Operation) {
+  const gross = op.type === "dividend" ? op.amount : op.quantity * op.price
+  const net = op.type === "buy" ? gross + op.fee : gross - op.fee
+  return op.currency === "COP" ? net / op.rate : net
+}
 
 // Las Operaciones sólo guardan el día: en el mismo día una compra va antes que una venta, si no un
 // intradía parecería vender lo que no se tiene.
@@ -53,28 +61,28 @@ const byDay = (a: Operation, b: Operation) =>
 export function position(operations: Operation[], { price, trm, splits }: Market): Position {
   let quantity = 0
   let cost: Money = { usd: 0, cop: 0 }
+  let bought: Money = { usd: 0, cop: 0 }
   let realized = ZERO
   let dividends = ZERO
 
   for (const op of operations.toSorted(byDay)) {
     if (op.type === "dividend") {
-      const net = toUsd(op, op.amount - op.fee)
-      dividends = add(dividends, gain(net, { usd: 0, cop: 0 }, op.rate))
+      dividends = add(dividends, gain(netUsd(op), { usd: 0, cop: 0 }, op.rate))
       continue
     }
     // Un split multiplica las unidades previas; el monto pagado no cambia.
     const units = splits.reduce((n, s) => (op.day < s.day ? n * s.ratio : n), op.quantity)
-    const gross = op.quantity * op.price
     if (op.type === "buy") {
-      const paid = toUsd(op, gross + op.fee)
+      const paid = netUsd(op)
       quantity += units
       cost = { usd: cost.usd + paid, cop: cost.cop + paid * op.rate }
+      bought = { usd: bought.usd + paid, cop: bought.cop + paid * op.rate }
       continue
     }
     if (units > quantity + DUST) return { incomplete: true }
     const part = Math.min(1, units / quantity)
     const sold = { usd: cost.usd * part, cop: cost.cop * part }
-    realized = add(realized, gain(toUsd(op, gross - op.fee), sold, op.rate))
+    realized = add(realized, gain(netUsd(op), sold, op.rate))
     quantity -= units
     cost =
       quantity > DUST ? { usd: cost.usd - sold.usd, cop: cost.cop - sold.cop } : { usd: 0, cop: 0 }
@@ -89,6 +97,7 @@ export function position(operations: Operation[], { price, trm, splits }: Market
     incomplete: false,
     quantity,
     cost,
+    bought,
     realized,
     dividends,
     value: usd === null || rate === null ? null : { usd, cop: usd * rate },

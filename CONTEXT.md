@@ -107,7 +107,7 @@ Notas de licencia/tier:
 | **Desplegable** | Bloque con un título siempre visible y un cuerpo que se pliega. Plegado/abierto es estado de **vista**, no del documento: no se guarda, toda nota abre con sus desplegables cerrados. Se crea con `> ` + espacio o `/desplegable` (la cita queda solo por `/cita`). No decir "toggle" ni "acordeón". |
 | **Callout** | Bloque destacado para una nota al margen, en tres tipos — nota, aviso, tip — que se distinguen **solo por el ícono** lucide (`Info` / `TriangleAlert` / `Lightbulb`, nunca emoji): sin color propio, fondo gris suave (ADR 0023). No es una cita: cita = texto de otro; callout = comentario propio. |
 | **Ecuación** | LaTeX renderizado en la nota, inline (dentro de una línea) o en bloque (línea propia). Se escribe LaTeX, no hay editor visual. También cubre sub/superíndices (`H_2O`, `x^2`): no existen como formato aparte. |
-| **Inversiones (NO construido)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Ver ADR 0032 y `.scratch/inversiones/spec.md`. |
+| **Inversiones (en construcción)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Construido: la pantalla de portafolio, las Operaciones a mano y la Importación; faltan precios y comparación. Ver ADR 0032 y `.scratch/inversiones/spec.md`. |
 | **Activo** | Una acción de EE. UU. o una crypto spot que el usuario sigue, **la tenga o no**. Tenerla se deriva de sus Operaciones; no existe una watchlist aparte. |
 | **Operación** | Un hecho sobre un Activo: compra, venta o dividendo, con fecha, monto y moneda original (compra y venta llevan además cantidad y precio). No decir "transacción" ni "trade". |
 | **Posición** | Cuánto tiene hoy el usuario de un Activo y a qué costo. Derivada de las Operaciones, no se guarda ni se edita. |
@@ -162,7 +162,7 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
   alternativas descartadas están en `docs/adr/0009-habit-log-por-dia-y-target-congelado.md` — no
   "unificarlas".
 
-## Las 3 pantallas (y solo 3)
+## Las 4 pantallas
 
 1. **Hoy** — la que abre 2–3×/día (`G H`): header (racha, meta del día), tiles de hábito y
    **Repaso** (la card que recorre la Sesión de repaso). No decir "pantalla Repaso": Repaso es la
@@ -175,14 +175,18 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
 2. **Notebooks** — lista con estado, progreso derivado, fechas. La pantalla del notebook tiene el % de
    retención.
 3. **Nota** — editor Tiptap.
+4. **Inversiones** (`/inversiones`, ADR 0032) — los Activos con su cantidad, costo promedio y
+   ganancia, y al lado el detalle con sus Operaciones. `N` agrega un Activo. Requiere cuenta.
+
+El límite sigue vigente para cualquier otra feature.
 
 **Auth:** OTP de 8 dígitos por email (`signInWithOtp` + `verifyOtp`, sin magic link — ADR 0029). En **modo local** no hay auth: el Login
 no se ve y `store.auth.getUser()` resuelve con el usuario del navegador. La app nunca ve el
 `Session` de `supabase-js` — el seam devuelve `AuthUser` (`{ email }`), ADR 0011. Para clientes
 externos, `/oauth/consent` actúa como puerta de autorización OAuth 2.1 (igual que `/login`, no es
-una cuarta pantalla de uso diario; ADR 0030).
+una pantalla de uso diario; ADR 0030).
 
-**Ajustes:** un `Drialog` (no una ruta — no reabre "solo 3 pantallas"), con tema, modo de
+**Ajustes:** un `Drialog` (no una ruta — no reabre el límite de pantallas), con tema, modo de
 almacenamiento y (cuando se implemente ADR 0030) revocación de clientes del **MCP remoto**. Se abre
 con `⌘,`, desde ⌘K o desde el menú de cuenta del sidebar.
 
@@ -195,7 +199,7 @@ de que el loop diario ande. Si vuelve el impulso hacia sync/stats/goals antes de
 diario funcione, es **scope creep** — frenarlo con estos datos, no con opinión.
 
 **Regla general (grilling 2026-07-28):** la misma lógica aplica a
-toda feature nueva fuera de las 3 pantallas, no solo a `goals`. El gate — "hasta que el loop diario
+toda feature nueva que pida pantalla propia, no solo a `goals`. El gate — "hasta que el loop diario
 esté en uso real" — **se levantó (2026-09-23)**: el usuario confirma que repasa la cola casi todos
 los días. Lo que reabre con uso real confirmado: tonos de nota vía AI, themes (multi-preset). El
 sidebar AI sigue con SU blocker propio (chrome mínimo + sin caso de uso) — ese nunca dependió del
@@ -237,13 +241,13 @@ Edge Function `generate-flashcards` — eso tumbó el blocker de arquitectura qu
 batch AI: hay dónde poner la key y dónde correr las llamadas (Supabase Edge Functions), y el gasto
 por token se aceptó a sabiendas. Lo que **sigue gateado no es la infra, es el chrome**: el "sidebar
 de integración AI" choca con `ui-principles.md` #3 (chrome mínimo) y sigue sin caso. Los tonos de nota vía AI ya no necesitan
-decisión de arquitectura — viven en Nota, una de las 3 pantallas, y reusan la Edge Function: quedan
+decisión de arquitectura — viven en Nota, una pantalla que ya existe, y reusan la Edge Function: quedan
 como feature a specificar, no como gate. Ver `docs/adr/0010-flashcards-como-notas-y-edge-function.md`.
 
 **Themes — no MVP, feature a futuro, dirección ya resuelta si se retoma:** multi-theme estilo
 preset de editor de código (tipo OneDark/Dracula — un set fijo de colores por preset, no
 color-picker custom). Vive en un **Settings dialog** (`Dialog` de Radix vía shadcn, ADR 0005), no
-ruta nueva — no reabre "solo 3 pantallas" de `ui-principles.md` porque es overlay, no pantalla
+ruta nueva — no reabre el límite de pantallas de `ui-principles.md` porque es overlay, no pantalla
 persistente. **El Settings dialog ya existe** (`src/settings/settings.tsx`, 2026-08-25): cuando se
 retomen los themes, el hogar está y es ahí. Hoy sigue el toggle claro/oscuro, que vive en Ajustes
 y en el menú de cuenta del sidebar.

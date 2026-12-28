@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import {
+  ChartNoAxesColumn,
   Check,
   MessageSquare,
   ChevronRight,
@@ -26,6 +27,7 @@ import { useStored } from "@/core/hooks/use-stored"
 import { useTheme } from "@/core/hooks/use-theme"
 import { ItemIcon } from "@/core/components/icon"
 import { MiniTimer } from "@/habits/mini-timer"
+import { Badge } from "@/core/ui/badge"
 import { toggleNotebookDone, useUpdateNotebook } from "@/notebooks/notebooks.api"
 import { togglePinnedNotebook, usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { Button } from "@/core/ui/button"
@@ -189,6 +191,15 @@ export function Sidebar({
               <SidebarMenuButton className={ROW} onClick={() => showChat(crypto.randomUUID())}>
                 <MessageSquare />
                 <span>Chat</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild className={`${ROW} ${ACTIVE} transition-none`}>
+                <NavLink to="/inversiones">
+                  <ChartNoAxesColumn />
+                  <span>Inversiones</span>
+                  {local && <Badge className="ml-auto">Requiere cuenta</Badge>}
+                </NavLink>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

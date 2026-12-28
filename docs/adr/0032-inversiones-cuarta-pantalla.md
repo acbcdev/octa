@@ -1,6 +1,6 @@
 # ADR 0032 — Inversiones es una cuarta pantalla
 
-**Status:** Accepted (2026-12-27), sin construir.
+**Status:** Accepted (2026-12-27). La pantalla de portafolio está construida.
 
 `CONTEXT.md` y `docs/ui-principles.md` limitan la app a 3 pantallas (Hoy, Notebooks, Nota).
 **Inversiones** reabre ese límite: tiene ruta propia, con una vista de portafolio y una de detalle

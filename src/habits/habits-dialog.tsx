@@ -14,7 +14,7 @@ import type { Habit } from "@/core/types/database"
 
 // La vista completa de hábitos: lista + detalle. El detalle ES el form de edición — no hay "modo
 // edición", se cambia un campo y se guarda (spec habits-dialog-github).
-// Drialog y no ruta: un overlay no reabre "solo 3 pantallas" (ui-principles), mismo criterio que el
+// Drialog y no ruta: un overlay no reabre el límite de pantallas (ui-principles), mismo criterio que el
 // Settings dialog de CONTEXT.md.
 
 export function HabitsDialog({ startNew, onClose }: { startNew: boolean; onClose: () => void }) {
