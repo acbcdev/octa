@@ -16,13 +16,15 @@ import { ReviewEmpty } from "@/review/review-empty"
 import { ReadChip, ReviewStats } from "@/review/review-stats"
 import { ReadGoalForm } from "@/review/read-goal-form"
 import { HabitTiles } from "@/habits/habit-tiles"
+import { InvestmentsToday } from "@/investments/today"
 
 // Pantalla Hoy / Repaso (screen 1) — la que abre 2–3×/día. Keyboard-first:
 //   Enter = abrir la nota (adentro, Enter otra vez = leído + siguiente) · ← = volver · → = siguiente.
 // Desde la card de una nota NO se marca leído: ahí solo se ve el preview. Eso vive en el dialog,
 // gateado a haber llegado al final (CONTEXT.md), y desde ahí sí avanza. El footer de la card es
 // navegación y nada más — las mismas ←/→ como botones, que sin teclado son la única salida.
-// Debajo del repaso va la tira de hábitos y después la lista de notebooks embebida, como en el diseño.
+// Debajo del repaso van la tira de hábitos, Inversiones y la lista de notebooks embebida, como en el
+// diseño.
 // El diálogo arrastra el editor (tiptap): se baja recién al abrir una nota.
 const NoteDialog = lazy(() =>
   import("@/review/note-dialog").then((m) => ({ default: m.NoteDialog })),
@@ -202,6 +204,8 @@ export function Review() {
       {/* Los hábitos van entre el repaso y Notebooks: a la vista en la pantalla que ya se abre
           2–3×/día, sin competirle el lugar a la nota. */}
       <HabitTiles />
+
+      <InvestmentsToday />
 
       <div ref={listRef}>
         <Notebooks embed hotkeys={listFocused} />

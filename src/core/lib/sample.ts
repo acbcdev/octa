@@ -8,6 +8,8 @@ type SidebarGroup = { rows: number; open: boolean }
 type Sample = {
   habits: number
   notebooks: number
+  // Activos con Operaciones; en cero la sección de Hoy no existe.
+  investments: number
   sidebar: Record<"pinned" | "active" | "recent" | "chats", SidebarGroup>
 }
 
@@ -15,6 +17,7 @@ const KEY = "octa:sample"
 const DEFAULTS: Sample = {
   habits: 3,
   notebooks: 6,
+  investments: 0,
   sidebar: {
     pinned: { rows: 0, open: true },
     active: { rows: 4, open: true },

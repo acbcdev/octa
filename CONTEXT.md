@@ -167,7 +167,8 @@ trm(user_id, rate, source, fetched_at)
 
 ## Las 4 pantallas
 
-1. **Hoy** — la que abre 2–3×/día (`G H`): header (racha, meta del día), tiles de hábito y
+1. **Hoy** — la que abre 2–3×/día (`G H`): header (racha, meta del día), tiles de hábito, la sección
+   de Inversiones (sólo con Operaciones y con cuenta) y
    **Repaso** (la card que recorre la Sesión de repaso). No decir "pantalla Repaso": Repaso es la
    card/sesión dentro de Hoy. La cola trae **una** nota a la vez, sin tope (Cola one-by-one, ver Glosario). La meta del día no corta el flujo; el fin "Repasaste todo" sólo aparece si se agotan todas las notas.
    - **Nota:** `Enter` abre el dialog; marcar leído (insert en `read_log`) vive ahí, gateado a haber

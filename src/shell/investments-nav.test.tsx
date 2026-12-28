@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { useLocation } from "react-router-dom"
 import { App } from "@/app"
 import { renderApp } from "@/test/harness"
-import { db, market } from "@/test/investments"
+import { asset, buy, db, market } from "@/test/investments"
 
 vi.mock("@/core/store", async () => {
   const { fakeStore } = await import("@/test/investments")
@@ -121,4 +121,36 @@ describe("en mobile", () => {
     await onScreen()
     expect(where()).toHaveTextContent("/inversiones")
   })
+})
+
+test("en mobile, la barra superior dice Inversiones al pasar por la sección", async () => {
+  const width = window.innerWidth
+  window.innerWidth = 390
+  db.assets = [asset({ id: "a", name: "Apple" })]
+  db.operations = [buy("a", 1, 100)]
+  // jsdom no hace layout: una cabecera "ya pasó" si está en la lista, y si no queda abajo.
+  const passed: string[] = []
+  const layout = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: Element,
+  ) {
+    const section = this.getAttribute("data-section")
+    const top = section && !passed.includes(section) ? 2000 : 0
+    return { top, bottom: this.tagName === "MAIN" ? 800 : 56 } as DOMRect
+  })
+  open()
+
+  const main = await screen.findByRole("main")
+  await within(main).findByRole("region", { name: /^Inversiones/ })
+  const title = () => main.querySelector(":scope > header > span")
+  for (const [section, name] of [
+    ["habitos", "Hábitos"],
+    ["inversiones", "Inversiones"],
+    ["notebooks", "Notebooks"],
+  ]) {
+    passed.push(section)
+    fireEvent.scroll(main)
+    expect(title()).toHaveTextContent(name)
+  }
+  layout.mockRestore()
+  window.innerWidth = width
 })

@@ -1,7 +1,7 @@
 import { dayKey } from "@/core/lib/day-key"
-import type { Operation } from "@/core/types/database"
+import type { Asset, Operation, Trm } from "@/core/types/database"
 
-// Cifras de Inversiones. La pantalla y (más adelante) la sección de Hoy formatean igual.
+// Cifras de Inversiones. La pantalla y la sección de Hoy formatean igual.
 
 export type Cur = "usd" | "cop"
 
@@ -51,6 +51,9 @@ export function price(value: number, currency: Operation["currency"]) {
   return currency === "USD" ? usd : usd.replace("US$", `${currency} `)
 }
 
+export const shortDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("es-CO", { day: "numeric", month: "short" }).replace(" de ", " ")
+
 // Cuándo se trajo un precio: la hora, y el día si no es de hoy.
 export function timeText(iso: string) {
   const at = new Date(iso)
@@ -60,8 +63,15 @@ export function timeText(iso: string) {
     hourCycle: "h23",
   })
   if (dayKey(at) === dayKey(new Date())) return time
-  const day = at.toLocaleDateString("es-CO", { day: "numeric", month: "short" })
-  return `${day.replace(" de ", " ")}, ${time}`
+  return `${shortDay(iso)}, ${time}`
+}
+
+// La hora del dato más viejo que se muestra: todo lo demás es por lo menos así de nuevo.
+export function pricesAt(assets: Asset[], trm: Trm | null | undefined, format = timeText) {
+  const prices = assets.flatMap((a) => (a.price_at ? [a.price_at] : []))
+  if (prices.length === 0) return "Sin precios"
+  const times = trm ? [...prices, trm.fetched_at] : prices
+  return format(times.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b)))
 }
 
 export const dayText = (day: string) =>
