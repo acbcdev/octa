@@ -1,6 +1,6 @@
 import { glob, rm } from "node:fs/promises"
 import path from "node:path"
-import { defineConfig } from "vitest/config"
+import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { sentryVitePlugin } from "@sentry/vite-plugin"
@@ -35,17 +35,5 @@ export default defineConfig({
   build: { sourcemap: "hidden" },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
-  },
-  test: {
-    environment: "jsdom",
-    globals: true,
-    exclude: ["e2e/**", "node_modules/**", ".claude/**", "supabase/functions/**"],
-    setupFiles: "./src/test/setup.ts",
-    // Tests corren sin Supabase por defecto (hasSupabaseEnv = false) para que localStore
-    // testee el branch "sin env". El .env real existe localmente pero no debe filtrarse a tests.
-    env: {
-      VITE_SUPABASE_URL: "",
-      VITE_SUPABASE_PUBLISHABLE_KEY: "",
-    },
   },
 })

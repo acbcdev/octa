@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pre-commit incremental y rápido (sin overhead de pnpm por cada paso).
-# La suite completa (vitest run + check:mcp) corre en pre-push.
+# La suite completa (bun test + check:mcp) corre en pre-push.
 set -euo pipefail
 export GIT_PAGER=cat PAGER=cat
 
@@ -61,7 +61,8 @@ if [ "$ts_changed" -eq 1 ]; then
 fi
 
 if [ "${#src_code_files[@]}" -gt 0 ]; then
-  CI=1 ./node_modules/.bin/vitest related --run --passWithNoTests --reporter=dot --silent=passed-only "${src_code_files[@]}"
+  # --changed mira todo el working tree, no solo lo staged (igual que tsc -b arriba).
+  bun test --parallel=4 --changed --pass-with-no-tests --only-failures
 fi
 
 if [ "$mcp_changed" -eq 1 ] && command -v deno >/dev/null 2>&1; then

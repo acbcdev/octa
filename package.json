@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run",
+    "test": "bun test --parallel=4",
     "check:mcp": "deno check --config supabase/functions/mcp/deno.json supabase/functions/mcp/index.ts && deno test --config supabase/functions/mcp/deno.json supabase/functions/mcp/mcp.test.ts",
     "check:standards": "scripts/check-standards.sh",
     "bundle:budget": "scripts/bundle-budget.sh",

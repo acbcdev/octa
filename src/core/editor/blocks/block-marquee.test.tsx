@@ -37,6 +37,11 @@ async function setup() {
     } as DOMRect)
   })
   const scroller = container.firstElementChild as HTMLElement
+  // Sin layout, jsdom da un rect de ceros: todo punto cae en el borde y arranca el auto-scroll.
+  vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue({
+    top: -1000,
+    bottom: 1000,
+  } as DOMRect)
   return { view, host: scroller.firstElementChild as HTMLElement, scroller, unmount }
 }
 

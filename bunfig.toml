@@ -1,0 +1,8 @@
+# El .env real existe localmente pero no debe filtrarse a los tests: corren sin Supabase.
+env = false
+
+[test]
+environment = "jsdom"
+globals = "vitest"
+preload = ["./src/test/setup.ts"]
+pathIgnorePatterns = ["e2e/**", "node_modules/**", ".claude/**", "supabase/functions/**"]

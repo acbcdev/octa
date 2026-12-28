@@ -32,7 +32,7 @@ cp .env.example .env
 
 ```bash
 pnpm typecheck      # tsc -b
-pnpm test           # unit tests (vitest)
+pnpm test           # unit tests (bun test)
 pnpm lint           # oxlint --deny-warnings
 pnpm format:check   # formatting check (oxfmt src scripts e2e)
 pnpm build          # typecheck + production build
