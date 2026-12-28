@@ -12,7 +12,7 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
   - ⌘K: src/shell/command-palette.tsx:129, test src/shell/investments-nav.test.tsx:61
   - Navegación móvil: src/shell/mobile-drawer.tsx:103, test src/shell/investments-nav.test.tsx:90
 - [x] Lista los Activos con cantidad, costo promedio y ganancia; los que el usuario no tiene se distinguen. — MET src/investments/overview.tsx:212
-  - Cantidad y costo promedio: src/investments/overview.tsx:212, src/investments/format.ts:40, test src/investments/investments.test.tsx:38
+  - Cantidad y costo promedio: src/investments/overview.tsx:212, src/investments/format.ts:43, test src/investments/investments.test.tsx:38
   - Ganancia: src/investments/overview.tsx:235, test src/investments/investments.test.tsx:54
   - Vendido y "Sin comprar": src/investments/overview.tsx:213, src/investments/overview.tsx:95, test src/investments/investments.test.tsx:54
 - [x] La fila y el detalle de un Activo muestran las mismas cifras. — MET src/investments/investments.test.tsx:71

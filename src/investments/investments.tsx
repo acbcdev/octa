@@ -11,7 +11,7 @@ import { Card } from "@/core/ui/card"
 import { Skeleton } from "@/core/ui/skeleton"
 import { AddAsset } from "@/investments/add-asset"
 import { Detail } from "@/investments/detail"
-import { timeText } from "@/investments/format"
+import { pricesAt } from "@/investments/format"
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
 import { Operations } from "@/investments/operations"
@@ -139,14 +139,6 @@ function Account() {
       />
     </div>
   )
-}
-
-// La hora del dato más viejo que se muestra: todo lo demás es por lo menos así de nuevo.
-function pricesAt(assets: Asset[], trm: Trm | null | undefined) {
-  const prices = assets.flatMap((a) => (a.price_at ? [a.price_at] : []))
-  if (prices.length === 0) return "Sin precios"
-  const times = trm ? [...prices, trm.fetched_at] : prices
-  return timeText(times.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b)))
 }
 
 function Portfolio({
