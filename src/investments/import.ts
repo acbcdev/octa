@@ -45,7 +45,8 @@ export type ImportDeps = {
   save(batch: ImportedOperation[]): Promise<string[]>
 }
 
-const symbolOf = (row: Row) => row.symbol.trim().toUpperCase().replace(/\.US$/, "")
+const symbolOf = ({ symbol }: Pick<Row, "symbol">) =>
+  symbol.trim().toUpperCase().replace(/\.US$/, "")
 
 const VERBS = { buy: "compra", sell: "venta", dividend: "dividendo" }
 // El monto de una compra o venta es cantidad × precio; un dividendo sólo tiene monto.
@@ -65,6 +66,14 @@ const SYMBOLS = {
     valid: /^(?!.+(USDT|USDC)$)[A-Z0-9]+$/,
     hint: "de una crypto va solo la moneda (BTC, no BTCUSDT)",
   },
+}
+
+// El alta manual de un Activo guarda el mismo símbolo que la Importación: si no, importar crearía un
+// segundo Activo. A mano una acción se escribe con o sin `.US`. null = la Importación lo rechazaría.
+export function assetSymbol(kind: AssetKind, typed: string): string | null {
+  const symbol = symbolOf({ symbol: typed })
+  const asBroker = kind === "stock" ? `${symbol}.US` : symbol
+  return SYMBOLS[kind].valid.test(asBroker) ? symbol : null
 }
 
 const unitOf = (currency: string) => (["USD", "USDT", "USDC"].includes(currency) ? "USD" : currency)

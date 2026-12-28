@@ -21,6 +21,8 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 | `/notebook/:id/:noteId` | `<Notebook />` | `src/notebooks/notebook.tsx` | Misma pantalla con nota abierta (`?focus=1` entra en focus mode) |
 | `/note/:id` | `<Note />` | `src/notes/note.tsx` | Solo notas sin notebook (`notebook_id` null, lazy). Con notebook, usar `/notebook/:id/:noteId` |
 | `/chat/:id` | `<ChatRoute />` | `src/agent/agent-sidebar.tsx` | Hilo del Agente con URL propia |
+| `/inversiones` | `<Investments />` | `src/investments/investments.tsx` | **Inversiones** (lazy, ADR 0032): lista de Activos y, al lado, el detalle de "Todo". Si no caben juntos (mobile, ventana angosta, panel del Agente), van por separado. En modo local solo avisa que requiere cuenta |
+| `/inversiones/:assetId` | `<Investments />` | `src/investments/investments.tsx` | Misma pantalla con un Activo abierto (`todo` = el portafolio entero) |
 
 Shell (`src/app.tsx` + `src/shell/`): sidebar (`Sidebar`) + `main` scrolleable + `AgentSidebar` (cuando no estás en focus, notebook ni `/chat/:id`) + `MobileBar`/`MobileDock` en móvil. En Android nativo envuelve con `NativeShell` (`src/shell/native-shell.tsx`).
 

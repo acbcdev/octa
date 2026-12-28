@@ -21,7 +21,7 @@ import { McpConnectionsPage } from "@/settings/mcp-connections"
 import { ExportPage, StoragePage } from "@/settings/data"
 import { AboutPage, ShortcutsPage } from "@/settings/system"
 
-// Ajustes como Drialog y no como ruta: un overlay no reabre "solo 3 pantallas" (ui-principles),
+// Ajustes como Drialog y no como ruta: un overlay no reabre el límite de pantallas (ui-principles),
 // mismo criterio que el dialog de hábitos. Sidebar de navegación (Radix Tabs vertical: ↑/↓ y roving
 // focus gratis) + una página por ítem. En mobile la lista pasa a tira horizontal.
 

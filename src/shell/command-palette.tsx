@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react"
 import { useMatch, useNavigate } from "react-router-dom"
 import {
   Bot,
+  ChartNoAxesColumn,
   Command as CommandIcon,
   LogOut,
   Maximize2,
@@ -122,6 +123,13 @@ function usePaletteActions({
         hint: "gestionar",
         icon: <Target />,
         run: () => onOverlay("habits-list"),
+      },
+      {
+        group: "Acciones",
+        label: "Inversiones",
+        hint: store.mode === "local" ? "requiere cuenta" : undefined,
+        icon: <ChartNoAxesColumn />,
+        run: () => navigate("/inversiones"),
       },
       ...(notebookId
         ? [

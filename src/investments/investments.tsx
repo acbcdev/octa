@@ -1,0 +1,186 @@
+import { useCallback, useState } from "react"
+import { useLocation, useNavigate, useParams } from "react-router-dom"
+import { ChevronLeft, Plus } from "lucide-react"
+import { useIsMobile } from "@/core/hooks/use-mobile"
+import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
+import { cn } from "@/core/lib/utils"
+import { store } from "@/core/store"
+import { Badge } from "@/core/ui/badge"
+import { Button } from "@/core/ui/button"
+import { Card } from "@/core/ui/card"
+import { Skeleton } from "@/core/ui/skeleton"
+import { AddAsset } from "@/investments/add-asset"
+import { Detail } from "@/investments/detail"
+import { useInvestments } from "@/investments/investments.api"
+import { Operations } from "@/investments/operations"
+import { ALL, Overview } from "@/investments/overview"
+import type { Portfolio as PortfolioData } from "@/investments/portfolio"
+import type { Asset } from "@/core/types/database"
+
+const PAGE = "fade-in mx-auto max-w-shell px-4 pt-9 pb-16 max-md:pt-3 sm:px-8"
+const TITLE = "text-2xl font-semibold tracking-tight max-md:text-xl"
+// Con menos ancho que éste el detalle no cabe junto a la lista.
+const SIDE_BY_SIDE = 672
+const COLUMNS = "grid-cols-[min(20rem,40%)_minmax(0,1fr)]"
+
+export function Investments() {
+  // El modo local no guarda Activos ni Operaciones.
+  if (store.mode === "local")
+    return (
+      <div className={PAGE}>
+        <header className="flex flex-wrap items-center gap-3">
+          <h1 className={TITLE}>Inversiones</h1>
+          <Badge>Requiere cuenta</Badge>
+        </header>
+      </div>
+    )
+  return <Account />
+}
+
+function Account() {
+  const { assetId } = useParams()
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  // Lista y detalle van por separado en mobile y cuando no caben: ventana angosta o panel del Agente
+  // abierto. Se mide la pantalla porque el ancho del panel es ajustable.
+  const mobile = useIsMobile()
+  const [narrow, setNarrow] = useState(false)
+  const measure = useCallback((page: HTMLDivElement) => {
+    const observer = new ResizeObserver(([entry]) =>
+      setNarrow(entry.contentRect.width < SIDE_BY_SIDE),
+    )
+    observer.observe(page)
+    return () => observer.disconnect()
+  }, [])
+  const stacked = mobile || narrow
+  const [adding, setAdding] = useState(false)
+  const { data } = useInvestments()
+  const assets = data ? [...data.holdings.map((h) => h.asset), ...data.watched] : []
+
+  // El detalle tiene URL propia (ADR 0032). Con las dos columnas, cambiar de fila reemplaza la
+  // entrada: así "atrás" vuelve al portafolio y no recorre cada selección.
+  const fromList = !!(state as { fromList?: boolean } | null)?.fromList
+  const select = (id: string) =>
+    navigate(`/inversiones/${id}`, {
+      replace: !stacked && !!assetId,
+      state: { fromList: assetId ? fromList : true },
+    })
+  const back = () => (fromList ? navigate(-1) : navigate("/inversiones", { replace: true }))
+
+  useSafeHotkeys("n", () => setAdding(true), { preventDefault: true })
+  // Los overlays de Radix consumen su propio Esc (preventDefault): ese no es para volver.
+  useSafeHotkeys("escape", back, {
+    enabled: !!assetId,
+    ignoreEventWhen: (e) => e.defaultPrevented,
+  })
+
+  return (
+    <div ref={measure} className={PAGE}>
+      <header className="mb-6 flex items-center gap-2">
+        <h1 className={cn(TITLE, "mr-auto")}>Inversiones</h1>
+        <Button
+          variant="secondary"
+          onClick={() => setAdding(true)}
+          aria-label="Agregar activo"
+          className="max-md:size-11 max-md:px-0"
+        >
+          <Plus />
+          <span className="max-md:hidden">Agregar activo</span>
+        </Button>
+      </header>
+      {!data ? (
+        <Loading stacked={stacked} />
+      ) : (
+        assets.length > 0 && (
+          <Portfolio
+            data={data}
+            assets={assets}
+            assetId={assetId}
+            stacked={stacked}
+            onSelect={select}
+            onBack={back}
+          />
+        )
+      )}
+      <AddAsset
+        open={adding}
+        onOpenChange={setAdding}
+        assets={assets}
+        onAdded={(id) => {
+          setAdding(false)
+          select(id)
+        }}
+      />
+    </div>
+  )
+}
+
+function Portfolio({
+  data,
+  assets,
+  assetId,
+  stacked,
+  onSelect,
+  onBack,
+}: {
+  data: PortfolioData
+  assets: Asset[]
+  assetId: string | undefined
+  stacked: boolean
+  onSelect: (id: string) => void
+  onBack: () => void
+}) {
+  const asset = assets.find((a) => a.id === assetId)
+  // Sin elegir nada: "Todo" si la lista y el detalle van juntos, la lista si van por separado.
+  const selected = asset?.id ?? (assetId === ALL || !stacked ? ALL : null)
+
+  // Un solo árbol para las dos disposiciones: al cambiar de ancho no se pierde el formulario abierto.
+  return (
+    <div className={cn(!stacked && ["grid items-start gap-8", COLUMNS])}>
+      {(!stacked || !selected) && (
+        <div className="min-w-0">
+          <Overview portfolio={data} selected={selected} compact={!stacked} onSelect={onSelect} />
+        </div>
+      )}
+      {stacked && selected && (
+        <Button variant="ghost" onClick={onBack} className="mb-2 -ml-3 h-11">
+          <ChevronLeft />
+          Portafolio
+        </Button>
+      )}
+      {selected && (
+        <Card
+          key={selected}
+          className={cn(
+            "gap-8 p-6 max-md:p-4",
+            // El detalle se queda a la vista mientras se recorre la lista.
+            !stacked && "sticky top-6 max-h-[calc(100dvh-5.5rem)] overflow-y-auto",
+          )}
+        >
+          <Detail portfolio={data} asset={asset} />
+          <Operations holdings={data.holdings} asset={asset} />
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function Loading({ stacked }: { stacked: boolean }) {
+  return (
+    <div className={cn("grid gap-8", !stacked && COLUMNS)}>
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-13 w-full" />
+        ))}
+      </div>
+      {!stacked && (
+        <Card className="gap-4 p-6">
+          <Skeleton className="h-7 w-40" />
+          {Array.from({ length: 7 }, (_, i) => (
+            <Skeleton key={i} className="h-5 w-full" />
+          ))}
+        </Card>
+      )}
+    </div>
+  )
+}

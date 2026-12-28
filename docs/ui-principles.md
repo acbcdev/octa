@@ -65,6 +65,6 @@ seguro y queda. Las acciones destructivas (borrar) siguen solo con `mod+` en amb
 - No construir un component library "para después". shadcn copia lo que necesitás cuando lo
   necesitás.
 - No agregar animaciones/transiciones que metan latencia percibida.
-- No pantallas nuevas fuera de las 3 (Repaso, Cursos, Nota) sin reabrir el scope. La vista completa
-  de hábitos es un **Dialog** justamente por eso: overlay, no 4ta pantalla — mismo criterio que el
-  Settings dialog de `CONTEXT.md`.
+- No pantallas nuevas fuera de las 4 (Hoy, Notebooks, Nota, Inversiones — ADR 0032) sin reabrir el
+  scope. La vista completa de hábitos es un **Dialog** justamente por eso: overlay, no otra pantalla —
+  mismo criterio que el Settings dialog de `CONTEXT.md`.

@@ -42,6 +42,7 @@ export const GROUPS: [string, [string, string][]][] = [
       [`${alt("J")} / ${alt("K")}`, "Hábito siguiente / anterior, también escribiendo"],
     ],
   ],
+  ["Inversiones", [["N", "Agregar activo"]]],
   [
     "Nota",
     [

@@ -41,6 +41,9 @@ import { returnTo } from "@/auth/return-to"
 // Review es la home → eager. Named exports → el .then adapta a { default }.
 const Notebook = lazy(() => import("@/notebooks/notebook").then((m) => ({ default: m.Notebook })))
 const Note = lazy(() => import("@/notes/note").then((m) => ({ default: m.Note })))
+const Investments = lazy(() =>
+  import("@/investments/investments").then((m) => ({ default: m.Investments })),
+)
 // Login también: quien ya tiene sesión nunca lo baja.
 const Login = lazy(() => import("@/auth/login").then((m) => ({ default: m.Login })))
 const OAuthConsent = lazy(() =>
@@ -350,9 +353,10 @@ function useShellHotkeys(toggleOverlay: (overlay: NonNullable<Overlay>) => void)
     preventDefault: true,
   })
   useSafeHotkeys("g>h", () => navigate("/"), { sequenceTimeoutMs: 900, preventDefault: true })
-  // En el home la N la maneja la lista embebida (abre el form sin navegar).
+  // En el home la N la maneja la lista embebida (abre el form sin navegar); en Inversiones, agrega
+  // un Activo.
   useSafeHotkeys("n", () => navigate("/?new=1"), {
-    enabled: pathname !== "/",
+    enabled: pathname !== "/" && !pathname.startsWith("/inversiones"),
     preventDefault: true,
   })
   // ⌘, es la tecla de "preferencias" en macOS y la que todo el mundo prueba primero.
@@ -412,8 +416,14 @@ function ShellRoutes({
       {/* ErrorBoundary por sección: un crash en Review/Notebook/Note no mata el sidebar.
       key con sólo los 2 primeros segmentos resetea al navegar a otra pantalla o notebook,
       pero NO al cambiar de nota dentro del notebook (/notebook/:id/:noteId) — con pathname
-      completo el Notebook entero (lista de notas incluida) se remontaba en cada J/K. */}
-      <ErrorBoundary key={pathname.split("/").slice(1, 3).join("/")}>
+      completo el Notebook entero (lista de notas incluida) se remontaba en cada J/K. En
+      Inversiones el segundo segmento es la fila elegida: cuenta sólo el primero. */}
+      <ErrorBoundary
+        key={pathname
+          .split("/")
+          .slice(1, pathname.startsWith("/inversiones") ? 2 : 3)
+          .join("/")}
+      >
         <Suspense fallback={<NoteSkeleton />}>
           <Routes>
             <Route path="/" element={<Review />} />
@@ -429,6 +439,15 @@ function ShellRoutes({
           es /notebook/:id/:noteId de arriba. */}
             <Route path="/note/:id" element={<Note focus={focus} onToggleFocus={onExitFocus} />} />
             <Route path="/chat/:id" element={<ChatRoute />} />
+            {/* Suspense propio: el fallback común es el esqueleto de una nota. */}
+            <Route
+              path="/inversiones/:assetId?"
+              element={
+                <Suspense fallback={null}>
+                  <Investments />
+                </Suspense>
+              }
+            />
             <Route path="/habits" element={<HabitsLink />} />
           </Routes>
         </Suspense>
