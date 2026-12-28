@@ -335,9 +335,9 @@ function BarRow({
   )
   if (!g || !pos.value) return button
   return (
-    <Tooltip>
+    <Tooltip disableHoverableContent>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent>
+      <TooltipContent side="right" className="pointer-events-none">
         <span className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1">
           <span>Del activo</span>
           <span className="text-right font-mono">{signed(g.asset, "cop")}</span>

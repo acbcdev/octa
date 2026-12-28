@@ -27,24 +27,42 @@ export type Op = {
   rate: number
   reason: string
 }
+export type Fund = {
+  eps: number | null
+  fcf: number | null
+  years: number
+  growth: number
+  current: number | null
+  dividend: number
+  pepb: number | null
+}
+const fund = (
+  eps: number | null,
+  fcf: number | null,
+  years: number,
+  growth: number,
+  current: number | null,
+  dividend: number,
+  pepb: number | null,
+): Fund => ({ eps, fcf, years, growth, current, dividend, pepb })
+
 export type Asset = {
   symbol: string
   name: string
   kind: "acción" | "crypto"
   price: number
   fair?: number
+  fund?: Fund
 }
 
 export const TRM = 3712.4
 export const TODAY = "2026-12-28"
 
-const stock = (symbol: string, name: string, price: number, fair?: number): Asset => ({
-  symbol,
-  name,
-  kind: "acción",
-  price,
-  fair,
-})
+const stock = (symbol: string, name: string, price: number, fund?: Fund): Asset => {
+  const methods = [fund?.eps, fund?.fcf].filter((n) => n != null)
+  const fair = methods.length ? methods.reduce((a, b) => a + b) / methods.length : undefined
+  return { symbol, name, kind: "acción", price, fair, fund }
+}
 const coin = (symbol: string, name: string, price: number): Asset => ({
   symbol,
   name,
@@ -53,25 +71,25 @@ const coin = (symbol: string, name: string, price: number): Asset => ({
 })
 
 export const CATALOG: Asset[] = [
-  stock("AAPL", "Apple", 345.67, 236.5),
-  stock("GOOGL", "Alphabet", 312.4, 290),
-  stock("JPM", "JPMorgan Chase", 298.1, 305),
-  stock("KO", "Coca-Cola", 71.2, 92),
+  stock("AAPL", "Apple", 345.67, fund(242, 231, 10, 2.3, 0.9, 0.003, 1900)),
+  stock("GOOGL", "Alphabet", 312.4, fund(305, 275, 10, 5.4, 1.8, 0.003, 230)),
+  stock("JPM", "JPMorgan Chase", 298.1, fund(305, null, 10, 1.9, null, 0.02, 38)),
+  stock("KO", "Coca-Cola", 71.2, fund(88, 96, 10, 0.42, 1.1, 0.029, 260)),
   coin("BTC", "Bitcoin", 88420),
   coin("ETH", "Ether", 3012.5),
-  stock("MSFT", "Microsoft", 512.3, 398),
-  stock("COST", "Costco", 921.5, 540),
-  stock("TSM", "Taiwan Semiconductor Manufacturing Company Limited", 301.8, 214),
-  stock("NVDA", "NVIDIA", 189.6, 96),
-  stock("INTC", "Intel", 38.4),
+  stock("MSFT", "Microsoft", 512.3, fund(402, 394, 10, 6.1, 1.3, 0.007, 340)),
+  stock("COST", "Costco", 921.5, fund(545, 535, 10, 2.4, 1, 0.006, 1450)),
+  stock("TSM", "Taiwan Semiconductor Manufacturing Company Limited", 301.8),
+  stock("NVDA", "NVIDIA", 189.6, fund(99, 93, 10, 48, 4.1, 0.0002, 1900)),
+  stock("INTC", "Intel", 38.4, fund(null, null, 8, -1.2, 1.3, 0, null)),
   coin("SHIB", "Shiba Inu", 0.0000118),
   coin("SOL", "Solana", 141.7),
-  stock("V", "Visa", 341.2, 330),
-  stock("PG", "Procter & Gamble", 148.3, 160),
-  stock("DIS", "Disney", 111.9, 118),
-  stock("NKE", "Nike", 64.8, 97),
-  stock("PEP", "PepsiCo", 146.1, 188),
-  stock("ADBE", "Adobe", 352.4, 510),
+  stock("V", "Visa", 341.2, fund(336, 324, 10, 2.9, 1.1, 0.007, 510)),
+  stock("PG", "Procter & Gamble", 148.3, fund(158, 162, 10, 0.9, 0.7, 0.028, 150)),
+  stock("DIS", "Disney", 111.9, fund(121, 115, 9, 0.1, 0.7, 0.009, 32)),
+  stock("NKE", "Nike", 64.8, fund(95, 99, 10, 0.05, 2.2, 0.025, 210)),
+  stock("PEP", "PepsiCo", 146.1, fund(190, 186, 10, 0.5, 0.8, 0.038, 230)),
+  stock("ADBE", "Adobe", 352.4, fund(498, 522, 10, 10.4, 1, 0, 270)),
 ]
 
 let seq = 0
@@ -271,6 +289,28 @@ export function label({ quote, fair }: Row) {
   return quote >= 1.2 * fair ? "Cara" : "Justa"
 }
 
+// Graham check. null = no data, which is not a failure.
+export function graham({ fund: f, quote }: Row) {
+  if (!f) return []
+  const pepb = quote === null ? null : f.pepb
+  const row = (title: string, pass: boolean | null, value: string) => ({ title, pass, value })
+  return [
+    row("Ganancias 10 años seguidos", f.years === 10, `${f.years} de 10`),
+    row(
+      "Ganancias +33% en 10 años",
+      f.growth >= 1 / 3,
+      `${f.growth > 0 ? "+" : "−"}${percent(Math.abs(f.growth))}`,
+    ),
+    row(
+      "Activos corrientes ≥ 2× pasivos",
+      f.current === null ? null : f.current >= 2,
+      `${rateText(f.current ?? 0)}×`,
+    ),
+    row("Paga dividendos", f.dividend > 0, f.dividend > 0 ? percent(f.dividend) : "no"),
+    row("P/E × P/B ≤ 22,5", pepb === null ? null : pepb <= 22.5, rateText(pepb ?? 0)),
+  ]
+}
+
 // ---------- Mock store ----------
 
 export function useBook(state: State) {
@@ -329,6 +369,8 @@ const cents = nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const whole = nf({ maximumFractionDigits: 0 })
 const tiny = nf({ maximumSignificantDigits: 4 })
 export const qtyText = (n: number) => nf({ maximumFractionDigits: 8 }).format(n)
+export const percent = (n: number) =>
+  `${nf({ maximumFractionDigits: Math.abs(n) < 0.1 ? 2 : 0 }).format(n * 100)}%`
 export const rateText = (n: number) => nf({ maximumFractionDigits: 2 }).format(n)
 
 export type Cur = "usd" | "cop"

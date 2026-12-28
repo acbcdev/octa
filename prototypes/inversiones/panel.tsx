@@ -18,7 +18,8 @@ import {
   type Row,
   type State,
 } from "./data"
-import { AddAsset, AssetSearch, FOCUS, Header, Missing, Operations, Verdict } from "./shared"
+import { AddAsset, AssetSearch, FOCUS, Header, Missing, Operations } from "./shared"
+import { Valuation } from "./valuation"
 
 const ALL = "*"
 
@@ -171,7 +172,6 @@ export function Detail({ row, pos, missing }: { row?: Row; pos: Position; missin
     <section>
       <div className="flex items-baseline gap-3">
         <h2 className="truncate text-xl font-semibold tracking-tight">{row?.name ?? "Todo"}</h2>
-        {row && <Verdict row={row} />}
         <Missing names={missing} />
         {row?.quote != null && (
           <span className="ml-auto shrink-0 font-mono text-sm">{money(row.quote, "usd")}</span>
@@ -212,6 +212,11 @@ export function Detail({ row, pos, missing }: { row?: Row; pos: Position; missin
             )}
           </tbody>
         </table>
+      )}
+      {row && row.kind === "acción" && (
+        <div className="mt-8">
+          <Valuation row={row} />
+        </div>
       )}
     </section>
   )

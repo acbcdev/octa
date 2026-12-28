@@ -38,6 +38,8 @@ import {
   type Row,
 } from "./data"
 
+import { Gauge } from "./valuation"
+
 export const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 
 // ---------- Static app chrome, for context only ----------
@@ -171,7 +173,14 @@ export function Missing({ names }: { names: string[] }) {
 
 export function Verdict({ row }: { row: Row }) {
   const text = label(row)
-  return text && <span className="shrink-0 text-xs text-muted-foreground">{text}</span>
+  return (
+    text && (
+      <span className="flex shrink-0 items-center gap-1.5 self-center text-xs text-muted-foreground">
+        <Gauge row={row} small />
+        {text}
+      </span>
+    )
+  )
 }
 
 // ---------- Add asset ----------
