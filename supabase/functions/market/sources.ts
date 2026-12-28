@@ -63,13 +63,41 @@ async function allSplits(ticker: string, now: Date, sources: Sources, headers: H
     .toSorted((a, b) => a.day.localeCompare(b.day))
 }
 
-export async function stockQuote(symbol: string, now: Date, sources: Sources): Promise<Quote> {
-  const headers = {
-    "APCA-API-KEY-ID": sources.alpaca.key,
-    "APCA-API-SECRET-KEY": sources.alpaca.secret,
+const alpacaHeaders = (sources: Sources) => ({
+  "APCA-API-KEY-ID": sources.alpaca.key,
+  "APCA-API-SECRET-KEY": sources.alpaca.secret,
+})
+
+// La clase va con punto (BRK.B); a mano también se puede escribir BRK-B.
+const alpacaTicker = (symbol: string) => symbol.replace("-", ".")
+
+// Cierres mensuales sin ajustar desde 2016, por mes "YYYY-MM": el ajuste por split se hace al derivar.
+export async function monthlyCloses(symbol: string, sources: Sources) {
+  type Bars = { bars: Record<string, { t: string; c: number }[] | undefined> }
+  const ticker = alpacaTicker(symbol)
+  const range = new URLSearchParams({
+    symbols: ticker,
+    timeframe: "1Month",
+    start: "2016-01-01",
+    adjustment: "raw",
+    limit: "10000",
+  })
+  const closes = new Map<string, number>()
+  for (;;) {
+    const page = await getJson<Bars & { next_page_token: string | null }>(
+      sources,
+      `${ALPACA}/v2/stocks/bars?${range}`,
+      alpacaHeaders(sources),
+    )
+    for (const bar of page.bars[ticker] ?? []) closes.set(bar.t.slice(0, 7), bar.c)
+    if (!page.next_page_token) return closes
+    range.set("page_token", page.next_page_token)
   }
-  // La clase va con punto (BRK.B); a mano también se puede escribir BRK-B.
-  const ticker = symbol.replace("-", ".")
+}
+
+export async function stockQuote(symbol: string, now: Date, sources: Sources): Promise<Quote> {
+  const headers = alpacaHeaders(sources)
+  const ticker = alpacaTicker(symbol)
   const [latest, splits] = await Promise.all([
     getJson<{ trade?: { p: number } }>(
       sources,

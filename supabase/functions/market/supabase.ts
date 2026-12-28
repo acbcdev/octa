@@ -18,7 +18,11 @@ export function createMarketSession(
   return {
     async load() {
       const [assets, trm] = await Promise.all([
-        db.from("assets").select("id, symbol, name, kind, price_at").is("deleted_at", null),
+        db
+          .from("assets")
+          // De `company` sólo hace falta su hora: entera pesa demasiado.
+          .select("id, symbol, name, kind, price_at, company_at:company->>fetched_at")
+          .is("deleted_at", null),
         db.from("trm").select("fetched_at").maybeSingle(),
       ])
       if (assets.error) throw assets.error

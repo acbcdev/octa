@@ -18,6 +18,33 @@ export type Currency = "USD" | "USDT" | "USDC" | "COP"
 // Desde `day`, cada unidad vieja vale `ratio` nuevas.
 export type Split = { day: string; ratio: number }
 
+// Un valor por acción (o un número de acciones) como se presentó ese día: los splits posteriores a
+// `filed` todavía no están adentro.
+export type Filed = { val: number; filed: string }
+export type FiscalYear = {
+  end: string
+  eps: Filed | null
+  shares: Filed | null // promedio ponderado diluido
+  dividend: Filed | null // por acción
+  paysDividend: boolean
+  netIncome: number | null
+  cfo: number | null
+  capex: number | null
+  equity: number | null
+  assetsCurrent: number | null
+  liabilitiesCurrent: number | null
+  // Cierre sin ajustar del mes en que termina el año fiscal. Es dato de mercado de Alpaca: no puede
+  // salir por MCP (.scratch/inversiones/issues/01-probar-alpaca.md).
+  close: { month: string; price: number } | null
+}
+// Datos anuales de una empresa (la columna `assets.company`). Sin 10-K, `years` está vacío.
+export type Company = {
+  source: string
+  fetched_at: string
+  sic: string | null // código de industria de la SEC
+  years: FiscalYear[] // de más viejo a más nuevo
+}
+
 type Timestamps = {
   deleted_at: string | null
   created_at: string
@@ -189,7 +216,7 @@ export type Database = {
           price_source: string | null
           price_at: string | null
           splits: Split[]
-          company: unknown // datos anuales de la empresa: su forma la define la valoración
+          company: Company | null
         } & Timestamps
         Insert: {
           id?: string
@@ -202,7 +229,7 @@ export type Database = {
           price_source?: string | null
           price_at?: string | null
           splits?: Split[]
-          company?: unknown
+          company?: Company | null
           deleted_at?: string | null
           created_at?: string
         }
