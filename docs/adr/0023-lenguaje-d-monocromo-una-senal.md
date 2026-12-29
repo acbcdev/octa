@@ -36,3 +36,9 @@ dijera lo contrario. El rediseño D (`docs/design-system.md`, prototipo en branc
 - Agregar un color nuevo al chrome requiere enmendar este ADR. La Paleta fija (8) del editor
   (`--p-*`) es contenido del usuario, no chrome: queda fuera de esta regla.
 - `Badge` pierde las variantes `brand`/`warning`; `--warning-bg`, `--brand-*` se borran.
+
+## Enmienda 2026-12-28: verde y rojo también son ganancia y pérdida
+
+En **Inversiones** (su pantalla y la sección de Hoy, ADR 0032) verde (`--signal`) = ganancia y rojo
+(`--destructive`) = pérdida: es la convención que se lee sin leyenda. No suma colores. Va sólo en el
+texto de la cifra de ganancia; las barras y el indicador de valoración siguen monocromos.

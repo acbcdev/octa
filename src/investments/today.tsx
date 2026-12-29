@@ -116,7 +116,13 @@ function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
     <div role="group" aria-label="Total" className="flex flex-col">
       <dl>
         <dt className="sr-only">Ganancia</dt>
-        <dd className={cn("text-2xl font-light whitespace-nowrap tabular-nums", tone(gain.cop))}>
+        {/* La misma letra que el total de la pantalla Inversiones. */}
+        <dd
+          className={cn(
+            "font-mono text-2xl font-semibold tracking-tight whitespace-nowrap",
+            tone(gain.cop),
+          )}
+        >
           {signed(gain.cop, "cop")}
         </dd>
       </dl>
