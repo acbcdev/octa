@@ -11,7 +11,7 @@ import { Shell } from "@/shell/shell"
 import { isValidDeepLink, route, ROUTES } from "@/routes"
 
 // Landing, Login y OAuthConsent: quien ya tiene sesión normal nunca los baja.
-const Landing = lazy(() => import("@/auth/landing").then((m) => ({ default: m.Landing })))
+const Landing = lazy(() => import("@/landing/landing").then((m) => ({ default: m.Landing })))
 const Login = lazy(() => import("@/auth/login").then((m) => ({ default: m.Login })))
 const OAuthConsent = lazy(() =>
   import("@/auth/oauth-consent").then((m) => ({ default: m.OAuthConsent })),

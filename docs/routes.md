@@ -9,7 +9,7 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 
 | Path | Component | Archivo | Notas |
 |---|---|---|---|
-| `/` (sin sesión, web) | `<Landing />` | `src/auth/landing.tsx` | Landing pública (lazy). Presenta la app y manda a `/login` o al modo local. Con sesión o en modo local, `/` renderiza `<Review />`. En Android nativo sin sesión va directo a `/login` |
+| `/` (sin sesión, web) | `<Landing />` | `src/landing/landing.tsx` | Landing pública (lazy). Presenta la app y manda a `/login` o al modo local. Con sesión o en modo local, `/` renderiza `<Review />`. En Android nativo sin sesión va directo a `/login` |
 | `/login` | `<Login />` | `src/auth/login.tsx` | Puerta de auth (OTP 8 dígitos, lazy). Rutas protegidas sin sesión redirigen a `/login?next=<ruta>`. En modo local no se muestra |
 | `/oauth/consent` | `<OAuthConsent />` | `src/auth/oauth-consent.tsx` | Consentimiento OAuth 2.1 para clientes del MCP remoto (lazy, ADR 0030) |
 
