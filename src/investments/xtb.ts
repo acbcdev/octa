@@ -1,5 +1,5 @@
 import { problemOf, type ImportRow } from "@/investments/import"
-import { readSheet } from "@/investments/xlsx"
+import { readSheet, type SheetRow } from "@/investments/xlsx"
 
 // El export de XTB → las filas que valida y guarda la Importación (`import.ts`). Alcanza con la hoja
 // "Cash Operations"; el formato está en .scratch/inversiones/issues/09-importar-export-xtb.md.
@@ -41,6 +41,8 @@ const TRADES = new Map([
   ["Stocks/ETF sale", { type: "sell" as const, size: new RegExp(`^CLOSE BUY ${SIZE}`) }],
 ])
 
+const SUMMARY = ["Product", "Metric", "Amount", "Currency"]
+
 const MINUTE = 1 / (24 * 60)
 
 export async function readXtb(file: Blob): Promise<{ rows: ImportRow[]; skipped: Skipped[] }> {
@@ -53,6 +55,12 @@ export async function readXtb(file: Blob): Promise<{ rows: ImportRow[]; skipped:
     read.flatMap(({ entry: e }) => (e.type === "Withholding tax" && e.amount < 0 ? [e] : [])),
   )
   const paired = new Set(taxes.values())
+
+  const currency = await accountCurrency(file)
+  if (currency && currency !== "USD")
+    throw new Error(`La cuenta está en ${currency}: sólo se importan cuentas de XTB en USD.`)
+  if (!currency)
+    for (const { entry, row } of read) if (typeof row !== "string") assertUsd(entry, row)
 
   const rows: ImportRow[] = []
   const skipped: Skipped[] = []
@@ -68,14 +76,16 @@ export async function readXtb(file: Blob): Promise<{ rows: ImportRow[]; skipped:
   return { rows, skipped }
 }
 
+const hasAll = (row: SheetRow, names: readonly string[]) => {
+  const cells = new Set(row.values())
+  return names.every((name) => cells.has(name))
+}
+
 async function readEntries(file: Blob): Promise<Entry[]> {
   const foreign = new Error("No es un export de XTB.")
   const sheet = await readSheet(file, "Cash Operations").catch(() => null)
   if (!sheet) throw foreign
-  const start = sheet.findIndex((row) => {
-    const names = new Set(row.values())
-    return COLUMNS.every((name) => names.has(name))
-  })
+  const start = sheet.findIndex((row) => hasAll(row, COLUMNS))
   if (start < 0) throw foreign
   const letters = new Map([...sheet[start]].map(([letter, name]) => [name, letter]))
 
@@ -114,16 +124,26 @@ function rowOf(e: Entry): ImportRow | string {
   const size = trade.size.exec(e.comment)
   if (!size) return "sin cantidad y precio"
   const [quantity, price] = [Number(size[1]), Number(size[2])]
-  const row = check({ ...base, type: trade.type, quantity, price })
-  if (typeof row !== "string") assertUsd(e, quantity * price)
-  return row
+  return check({ ...base, type: trade.type, quantity, price })
 }
 
 const check = (row: ImportRow) => problemOf(row) ?? row
 
-// El archivo no dice la moneda de cada fila. En una cuenta en otra moneda el monto viene convertido y
-// no da cantidad × precio; el margen es por el precio, que viene redondeado.
-function assertUsd({ type, symbol, amount }: Entry, total: number) {
+// La moneda de la cuenta está en el resumen de "Open Positions": Product | Metric | Amount | Currency.
+// null = el archivo no lo trae.
+async function accountCurrency(file: Blob): Promise<string | null> {
+  const sheet = (await readSheet(file, "Open Positions").catch(() => null)) ?? []
+  const header = sheet.findIndex((row) => hasAll(row, SUMMARY))
+  if (header < 0) return null
+  const [column] = [...sheet[header]].find(([, name]) => name === "Currency")!
+  return sheet[header + 1]?.get(column)?.trim() || null
+}
+
+// Sin ese dato: en una cuenta en otra moneda el monto viene convertido y no da cantidad × precio. El
+// margen es por el precio, que viene redondeado.
+function assertUsd({ type, symbol, amount }: Entry, { quantity, price }: ImportRow) {
+  if (quantity === undefined || price === undefined) return
+  const total = quantity * price
   if (Math.abs(Math.abs(amount) - total) > 0.02 + total * 0.01)
     throw new Error(
       `Sólo se importan cuentas de XTB en USD: el monto de una ${LABELS.get(type)!.toLowerCase()} de ${symbol} no coincide con cantidad × precio.`,

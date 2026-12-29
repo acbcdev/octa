@@ -31,14 +31,17 @@ const HEADER = [
 // Fecha serial de Excel: días desde 1899-12-30.
 const serial = (utc: string) => (Date.parse(utc) - Date.UTC(1899, 11, 30)) / 86_400_000
 
-export function xtbExport(rows: CashRow[], { inline = false } = {}): File {
+export function xtbExport(
+  rows: CashRow[],
+  { inline = false, currency = "USD" as string | null } = {},
+): File {
   const total = rows.reduce((sum, r) => sum + r.amount, 0)
   return workbook(
     {
       "Closed Positions": [["Instrument", "Ticker"]],
       "Cash Operations": [
         ["Account", "00000000"],
-        ["Currency", "USD"],
+        ["Name", "Fulano"],
         ["Date from", "2025-01-01"],
         ["Date to", "2025-12-31"],
         HEADER,
@@ -56,7 +59,19 @@ export function xtbExport(rows: CashRow[], { inline = false } = {}): File {
         ]),
         ["Total", null, null, null, null, total],
       ],
-      "Open Positions": [["Instrument", "Ticker"]],
+      // `currency: null` = sin el bloque de resumen.
+      "Open Positions": [
+        ["Account", "00000000"],
+        ...(currency
+          ? [
+              ["Product", "Metric", "Amount", "Currency"],
+              ["My Trades", "Open position value", 150, currency],
+              ["My Trades", "Profit/loss", 12.5, currency],
+            ]
+          : []),
+        ["Instrument", "Ticker", "Type", "Category"],
+        ["Abecé", "ABC.US", "BUY", "ETF"],
+      ],
     },
     inline,
   )

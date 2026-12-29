@@ -165,10 +165,20 @@ test("un archivo que no es un export de XTB se rechaza", async () => {
     await expect(readXtb(file), file.name).rejects.toThrow("No es un export de XTB.")
 })
 
-test("una cuenta en otra moneda se rechaza: el monto no da cantidad × precio", async () => {
-  await expect(readXtb(xtbExport([BUY, { ...BUY, amount: -23.1 }]))).rejects.toThrow(
-    "Sólo se importan cuentas de XTB en USD: el monto de una compra de ABC.US no coincide con cantidad × precio.",
-  )
+describe("cuenta en otra moneda", () => {
+  test("se rechaza por la moneda que dice el archivo, aunque sólo traiga dividendos", async () => {
+    await expect(readXtb(xtbExport([DIVIDEND, TAX], { currency: "EUR" }))).rejects.toThrow(
+      "La cuenta está en EUR: sólo se importan cuentas de XTB en USD.",
+    )
+  })
+
+  test("si el archivo no la dice, se rechaza porque el monto no da cantidad × precio", async () => {
+    const converted = [BUY, { ...BUY, amount: -23.1 }]
+    await expect(readXtb(xtbExport(converted, { currency: null }))).rejects.toThrow(
+      "Sólo se importan cuentas de XTB en USD: el monto de una compra de ABC.US no coincide con cantidad × precio.",
+    )
+    expect((await readXtb(xtbExport([BUY], { currency: null }))).rows).toHaveLength(1)
+  })
 })
 
 test("el archivo y el MCP arman la misma clave de Importación", async () => {
