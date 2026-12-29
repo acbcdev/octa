@@ -97,6 +97,35 @@ function HabitHistory({ habit, state }: { habit: Habit; state: HabitState }) {
 
 export function HabitPanel({ habit, state }: { habit: Habit; state: HabitState }) {
   const setDay = useSetDay()
+  const TODAY = SERIES[habit.period] - 1
+  const repDay = (i: number) =>
+    i === TODAY ? dayKey(new Date()) : dayKey(periodStartAt(i, habit.period))
+
+  return (
+    <HabitPanelView
+      habit={habit}
+      state={state}
+      onWrite={(i, valueStorage) =>
+        setDay.mutate({ habit, day: repDay(i), value: valueStorage, scope: "period" })
+      }
+      onNudge={(i, deltaStorage) =>
+        setDay.mutate({ habit, day: repDay(i), delta: deltaStorage, scope: "period" })
+      }
+    />
+  )
+}
+
+export function HabitPanelView({
+  habit,
+  state,
+  onWrite,
+  onNudge,
+}: {
+  habit: Habit
+  state: HabitState
+  onWrite: (dayIndex: number, valueStorage: number) => void
+  onNudge?: (dayIndex: number, deltaStorage: number) => void
+}) {
   const [openId, setOpenId] = useOpenHabit()
   const open = openId === habit.id
   // Qué período se está corrigiendo: el último de la serie es el en curso. Sin grilla, se navega
@@ -140,26 +169,12 @@ export function HabitPanel({ habit, state }: { habit: Habit; state: HabitState }
   // existía para explicar su propia mecánica. Sin borrador no hay nada pendiente que avisar.
   // ponytail: un upsert por tap del `+`. Es lo que ya hace el tile; si el spam molesta, debounce
   // acá — no volver al borrador.
-  // La fila que representa al período: hoy si es el período en curso (misma fila que mueve el
-  // botón + del tile), si no el día de arranque (lunes / día 1). Toda la lógica de consolidación
-  // y decremento por período vive en `useSetDay` (`scope: "period"`).
-  const repDay = i === TODAY ? dayKey(new Date()) : dayKey(periodStart)
+  const write = (value: number) => onWrite(i, toStorage(Math.max(0, value)))
 
-  const write = (value: number) =>
-    setDay.mutate({
-      habit,
-      day: repDay,
-      value: toStorage(Math.max(0, value)),
-      scope: "period",
-    })
-
-  const nudge = (n: number) =>
-    setDay.mutate({
-      habit,
-      day: repDay,
-      delta: toStorage(n),
-      scope: "period",
-    })
+  const nudge = (n: number) => {
+    if (onNudge) onNudge(i, toStorage(n))
+    else onWrite(i, Math.max(0, rawShown + toStorage(n)))
+  }
 
   return (
     <Dropover

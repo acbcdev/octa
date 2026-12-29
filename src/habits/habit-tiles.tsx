@@ -187,24 +187,26 @@ export function HabitTiles() {
   )
 }
 
-function HabitTile({
+export function HabitTile({
   e: { h, state },
   total,
   running,
   clock,
-  pending,
+  pending = false,
   onQuick,
-  lingering,
-  leaving,
+  onWrite,
+  lingering = false,
+  leaving = false,
 }: {
   e: Entry
   total: number
   running: boolean
   clock: string | null
-  pending: boolean
+  pending?: boolean
   onQuick: () => void
-  lingering: boolean
-  leaving: boolean
+  onWrite?: (dayIndex: number, valueStorage: number) => void
+  lingering?: boolean
+  leaving?: boolean
 }) {
   const model = habitTileState(h, total, running, clock)
   const { block, run: r } = model
@@ -291,7 +293,14 @@ function HabitTile({
 
         <HabitTileInfo h={h} total={total} model={model} />
 
-        <HabitTileActions h={h} state={state} model={model} pending={pending} onQuick={onQuick} />
+        <HabitTileActions
+          h={h}
+          state={state}
+          model={model}
+          pending={pending}
+          onQuick={onQuick}
+          onWrite={onWrite}
+        />
       </div>
 
       <div className="relative flex flex-col gap-3">

@@ -50,7 +50,7 @@ export function HabitZoomHost({ habitId, onClose }: { habitId: string; onClose: 
 // Mismo lenguaje (ADR 0023): card + hatch y el bloque que sube con el progreso; nombre arriba a la
 // izquierda y pausa arriba a la derecha, como en el tile. El número también pausa/reanuda; tocar
 // el fondo (o Esc) cierra.
-function HabitZoomDialog({
+export function HabitZoomDialog({
   h,
   total,
   r,
