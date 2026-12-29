@@ -1,14 +1,51 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { SNAPSHOT_KEY } from "@/core/lib/snapshot"
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
+import { SNAPSHOT_KEY, useSnapshot } from "@/core/lib/snapshot"
 import { store } from "@/core/store"
 import { STALE_MS } from "@/investments/market"
+import { colombiaDay, todayTrm, type Trm } from "@/investments/trm"
 
 const MARKET_KEY = ["market"]
 
+// La última TRM buena, para cuando las dos fuentes fallan.
+const TRM_KEY = "octa:trm"
+
+function savedTrm(): Trm | undefined {
+  try {
+    return JSON.parse(localStorage.getItem(TRM_KEY) ?? "null") ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+const TRM_QUERY = queryOptions({
+  queryKey: ["trm-today"],
+  queryFn: async () => {
+    const trm = await todayTrm()
+    try {
+      localStorage.setItem(TRM_KEY, JSON.stringify(trm))
+    } catch {
+      // Sin espacio para guardarla, la de hoy igual sirve.
+    }
+    return trm
+  },
+  initialData: savedTrm,
+  // La de un día no cambia. La de otro día se ve, con su fecha, mientras llega la de hoy.
+  staleTime: ({ state }) => (state.data?.day === colombiaDay(new Date()) ? Infinity : 0),
+  retry: false,
+})
+
+// La TRM con la que se pasa a pesos lo que se tiene. Sin Operaciones no hace falta.
+export function useTodayTrm() {
+  const { data: needed = false } = useSnapshot((snap) => snap.operations.length > 0)
+  const query = useQuery({ ...TRM_QUERY, enabled: needed })
+  return { ...query, needed }
+}
+
 // Precios y TRM (ADR 0033). Quien lo monta los pide: al abrir, y otra vez al volver pasados 15
-// minutos. El servidor decide qué está viejo; `refresh` pide todo.
+// minutos. El servidor decide qué precio está viejo; `refresh` pide todo.
 export function useMarket() {
   const client = useQueryClient()
+  const trm = useTodayTrm()
   const options = (force: boolean) => ({
     queryKey: MARKET_KEY,
     queryFn: async () => {
@@ -29,18 +66,21 @@ export function useMarket() {
   const refresh = async () => {
     // El botón no se cuelga del pedido de apertura, que puede no pedir nada.
     await client.cancelQueries({ queryKey: MARKET_KEY })
-    // El error queda en la query y sale por `error`.
-    await client.fetchQuery({ ...options(true), staleTime: 0 }).catch(() => {})
+    // El error queda en cada query y sale por `error`.
+    await Promise.allSettled([
+      client.fetchQuery({ ...options(true), staleTime: 0 }),
+      trm.needed && client.fetchQuery({ ...TRM_QUERY, staleTime: 0 }),
+    ])
   }
 
-  const failed = data?.failed.join(", ")
+  const failed = [...(data?.failed ?? []), ...(trm.isError ? ["TRM"] : [])].join(", ")
   const error = isError
-    ? "No se actualizaron los precios."
+    ? `No se actualizaron los precios${trm.isError ? " ni la TRM" : ""}.`
     : failed
       ? `No se actualizó: ${failed}.`
       : null
 
-  return { refresh, refreshing: isFetching, error }
+  return { refresh, refreshing: isFetching || trm.isFetching, error }
 }
 
 // Va en el shell: abrir octa en cualquier pantalla actualiza lo viejo.

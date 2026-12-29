@@ -43,7 +43,6 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
         // Inversiones se lee aparte (`investments`), sólo para sus tools.
         assets: [],
         operations: [],
-        trm: null,
       }
     },
     async note(id: string) {
@@ -78,7 +77,7 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
   }
 
   async function investments() {
-    const [assets, operations, trm] = await Promise.all([
+    const [assets, operations] = await Promise.all([
       db.from("assets").select("*").is("deleted_at", null),
       allRows((from, to) =>
         db
@@ -89,9 +88,8 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
           .order("id")
           .range(from, to),
       ),
-      db.from("trm").select("*").maybeSingle(),
     ])
-    return { assets: must(assets), operations, trm: must(trm) }
+    return { assets: must(assets), operations }
   }
 
   return { view, applyOp, importOperations, investments }

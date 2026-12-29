@@ -7,16 +7,18 @@ import { InvestmentsToday } from "@/investments/today"
 import { Review } from "@/review/review"
 import { asset, buy, db, dividend, market, sell } from "@/test/investments"
 import { renderApp } from "@/test/harness"
+import { stubTrm, trm } from "@/test/trm"
 
 vi.mock("@/core/store", async () => {
   const { fakeStore } = await import("@/test/investments")
   return { store: fakeStore() }
 })
 
+stubTrm()
+
 const reset = () => {
   db.assets = []
   db.operations = []
-  db.trm = null
   market.refresh = async () => ({ updated: 0, failed: [] })
 }
 beforeEach(reset)
@@ -26,12 +28,6 @@ afterEach(reset)
 const AT = new Date("2026-03-10T14:42").toISOString()
 const priced = (over: Parameters<typeof asset>[0]) =>
   asset({ price_currency: "USD", price_source: "Alpaca", price_at: AT, ...over })
-const trm = (rate: number, fetched_at = AT) => ({
-  user_id: "u",
-  rate,
-  source: "datos.gov.co",
-  fetched_at,
-})
 
 const open = () => renderApp(<InvestmentsToday />)
 const section = () => screen.findByRole("region", { name: /^Inversiones/ })
@@ -89,7 +85,7 @@ function fourLines() {
     sell("a", 4, 150, { day: "2026-02-01", rate: 3900 }),
     dividend("a", 20, { day: "2026-03-01", rate: 3800 }),
   ]
-  db.trm = trm(3700)
+  trm.rate = () => 3700
 }
 
 const summary = async () => within(await section()).getByRole("group", { name: "Total" })
@@ -113,7 +109,7 @@ test("en rojo cuando se pierde en COP aunque en USD se gane", async () => {
   // US$1.000 a 4.000, sube 1% y el dólar baja a 3.700 → +US$10 y −263.000 pesos.
   db.assets = [priced({ id: "a", name: "Apple", price: 101 })]
   db.operations = [buy("a", 10, 100)]
-  db.trm = trm(3700)
+  trm.rate = () => 3700
   open()
 
   const total = await summary()
@@ -146,7 +142,7 @@ test.each([
     sell("a", sold, 150, { day: "2026-02-01", rate: 3900.00027 }),
     dividend("a", 20, { day: "2026-03-01", rate: 3800.02 }),
   ]
-  db.trm = trm(3700.0007)
+  trm.rate = () => 3700.0007
   open()
 
   const total = await summary()
@@ -160,7 +156,7 @@ test("una línea en cero no aparece", async () => {
   // Comprado a la TRM de hoy: ni dólar, ni ventas, ni dividendos.
   db.assets = [priced({ id: "a", name: "Apple", price: 110 })]
   db.operations = [buy("a", 10, 100, { rate: 3700 })]
-  db.trm = trm(3700)
+  trm.rate = () => 3700
   open()
 
   const total = await summary()
@@ -215,7 +211,7 @@ function sevenAssets() {
   // Vendido del todo: cuenta como Activo, pero no vale nada hoy.
   db.assets.push(priced({ id: "i", symbol: "INTC", name: "Intel", price: 30 }))
   db.operations.push(buy("i", 1, 10), sell("i", 1, 20, { day: "2026-02-01" }))
-  db.trm = trm(4000)
+  trm.rate = () => 4000
 }
 
 const rows = async () => within(await section()).getAllByRole("listitem")
@@ -300,8 +296,7 @@ test("la cabecera muestra la hora de los precios, y el botón pide todo y trae l
     asked.push(force)
     if (!force) return { updated: 0, failed: [] }
     Object.assign(db.assets[0], { price: 120, price_at: LATER })
-    db.trm = trm(3700, LATER)
-    return { updated: 2, failed: [] }
+    return { updated: 1, failed: [] }
   }
   open()
 
@@ -322,7 +317,7 @@ test("si la actualización falla, la cabecera alerta y muestra la fecha de los �
   const date = today.toLocaleDateString("es-CO", { day: "numeric", month: "short" })
   fourLines()
   db.assets[0].price_at = at
-  db.trm = trm(3700, at)
+  trm.rate = () => 3700
   open()
 
   const button = await refreshButton()
@@ -337,6 +332,16 @@ test("si la actualización falla, la cabecera alerta y muestra la fecha de los �
   expect(button.textContent).toBe(`Actualizar precios${date.replace(" de ", " ")}`)
   // Los números siguen siendo los del último precio.
   expect(value(await summary(), "Ganancia")).toHaveTextContent("+$858.000")
+
+  // Sólo falla la TRM: el mismo aviso.
+  market.refresh = async () => ({ updated: 0, failed: [] })
+  trm.down = ["datos.gov.co", "vercel.app"]
+  fireEvent.click(button)
+  await waitFor(async () =>
+    expect(within(await section()).getByRole("alert")).toHaveTextContent("No se actualizó: TRM."),
+  )
+  expect(value(await summary(), "Ganancia")).toHaveTextContent("+$858.000")
+  trm.down = []
 
   market.refresh = async () => {
     throw new Error("sin red")

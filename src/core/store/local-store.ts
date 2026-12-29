@@ -300,7 +300,6 @@ export function localStore(): Store {
         })),
         assets: [],
         operations: [],
-        trm: null,
       }
     },
 

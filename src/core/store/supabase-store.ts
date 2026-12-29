@@ -135,30 +135,28 @@ export function supabaseStore(): Store {
     // propio waterfall de React Query.
     async snapshot(): Promise<Snapshot> {
       const supabase = getSupabase()
-      const [notebooks, notes, reads, habits, habitLog, assets, operations, trm] =
-        await Promise.all([
-          supabase.from("notebooks").select("*").is("deleted_at", null),
-          // Sin `content`: es el 99% del peso y sólo lo necesita la nota abierta.
+      const [notebooks, notes, reads, habits, habitLog, assets, operations] = await Promise.all([
+        supabase.from("notebooks").select("*").is("deleted_at", null),
+        // Sin `content`: es el 99% del peso y sólo lo necesita la nota abierta.
+        supabase
+          .from("notes")
+          .select("id, title, notebook_id, position, kind, created_at, updated_at")
+          .is("deleted_at", null),
+        supabase.from("read_log").select("note_id, read_at, grade"),
+        supabase.from("habits").select("*").is("deleted_at", null),
+        supabase.from("habit_log").select("habit_id, day, amount, target"),
+        supabase.from("assets").select("*").is("deleted_at", null),
+        allRows((from, to) =>
           supabase
-            .from("notes")
-            .select("id, title, notebook_id, position, kind, created_at, updated_at")
-            .is("deleted_at", null),
-          supabase.from("read_log").select("note_id, read_at, grade"),
-          supabase.from("habits").select("*").is("deleted_at", null),
-          supabase.from("habit_log").select("habit_id, day, amount, target"),
-          supabase.from("assets").select("*").is("deleted_at", null),
-          allRows((from, to) =>
-            supabase
-              .from("operations")
-              .select("*")
-              .is("deleted_at", null)
-              // Sin un orden único, dos páginas pueden repetir o saltear filas.
-              .order("id")
-              .range(from, to),
-          ),
-          supabase.from("trm").select("*").maybeSingle(),
-        ])
-      const failed = [notebooks, notes, reads, habits, habitLog, assets, trm].find((r) => r.error)
+            .from("operations")
+            .select("*")
+            .is("deleted_at", null)
+            // Sin un orden único, dos páginas pueden repetir o saltear filas.
+            .order("id")
+            .range(from, to),
+        ),
+      ])
+      const failed = [notebooks, notes, reads, habits, habitLog, assets].find((r) => r.error)
       if (failed?.error) throw failed.error
       return {
         notebooks: notebooks.data ?? [],
@@ -168,7 +166,6 @@ export function supabaseStore(): Store {
         habitLog: habitLog.data ?? [],
         assets: assets.data ?? [],
         operations,
-        trm: trm.data,
       }
     },
 

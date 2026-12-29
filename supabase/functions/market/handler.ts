@@ -1,12 +1,12 @@
-// Precios, TRM y resultados de las empresas (ADR 0033). Se escribe sólo lo que llegó completo: si
+// Precios y resultados de las empresas (ADR 0033). Se escribe sólo lo que llegó completo: si
 // una fuente falla, el dato anterior queda como estaba, con su hora.
 import { corsHeaders } from "@supabase/supabase-js/cors"
 import type { MarketRefresh } from "@/core/store/types"
-import type { Asset, Company, Trm } from "@/core/types/database"
+import type { Asset, Company } from "@/core/types/database"
 import { COMPANY_STALE_MS, STALE_MS } from "@/investments/market"
 import { bearerToken, type VerifiedUser } from "../_shared/auth.ts"
 import { companyData, type CompanySources } from "./edgar.ts"
-import { cryptoQuote, dayIn, stockQuote, type Quote } from "./sources.ts"
+import { cryptoQuote, stockQuote, type Quote } from "./sources.ts"
 
 // `company_at` = cuándo se trajeron los resultados de la empresa.
 export type MarketAsset = Pick<Asset, "id" | "symbol" | "name" | "kind" | "price_at"> & {
@@ -15,19 +15,16 @@ export type MarketAsset = Pick<Asset, "id" | "symbol" | "name" | "kind" | "price
 
 // La base del usuario, con su JWT: RLS aplica.
 export type MarketSession = {
-  load(): Promise<{ assets: MarketAsset[]; trmAt: string | null }>
+  load(): Promise<MarketAsset[]>
   saveAsset(
     id: string,
     values: (Quote & { price_at: string }) | { company: Company },
   ): Promise<void>
-  saveTrm(values: Omit<Trm, "user_id">): Promise<void>
 }
 
 export type MarketDeps = CompanySources & {
   verifyToken(jwt: string): Promise<VerifiedUser | null>
-  openSession(jwt: string, userId: string): MarketSession
-  // COP por dólar vigente ese día.
-  rateOn(day: string): Promise<number>
+  openSession(jwt: string): MarketSession
   now(): Date
 }
 
@@ -41,7 +38,7 @@ async function refresh(
   const at = now.toISOString()
   const stale = (since: string | null) =>
     force || !since || now.getTime() - Date.parse(since) > STALE_MS
-  const { assets, trmAt } = await session.load()
+  const assets = await session.load()
 
   const jobs: [name: string, run: () => Promise<void>][] = assets
     .filter((a) => stale(a.price_at))
@@ -53,14 +50,6 @@ async function refresh(
             ? await cryptoQuote(a.symbol, deps)
             : await stockQuote(a.symbol, now, deps)
         await session.saveAsset(a.id, { ...quote, price_at: at })
-      },
-    ])
-  if (assets.length > 0 && stale(trmAt))
-    jobs.push([
-      "TRM",
-      async () => {
-        const rate = await deps.rateOn(dayIn("America/Bogota", now))
-        await session.saveTrm({ rate, source: "datos.gov.co", fetched_at: at })
       },
     ])
 
@@ -97,6 +86,6 @@ export function createMarketHandler(deps: MarketDeps): (req: Request) => Promise
 
     const body = await req.json().catch(() => null)
     const force = body?.force === true
-    return json(await refresh(deps.openSession(jwt, user.userId), force, deps))
+    return json(await refresh(deps.openSession(jwt), force, deps))
   }
 }

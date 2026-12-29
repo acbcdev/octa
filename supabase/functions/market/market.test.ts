@@ -4,7 +4,7 @@ import { annualSeries, appraise } from "@/investments/valuation"
 import apple from "./fixtures/aapl-companyfacts.json" with { type: "json" }
 import { createMarketHandler, type MarketAsset, type MarketDeps } from "./handler.ts"
 
-// Los bordes son falsos: la base del usuario, Alpaca, Binance, la SEC y la TRM. Los precios son
+// Los bordes son falsos: la base del usuario, Alpaca, Binance y la SEC. Los precios son
 // inventados; las formas de respuesta son las de la documentación de cada API. Los resultados de Apple
 // (`fixtures/`) son los reales de SEC EDGAR, recortados a las etiquetas que se leen.
 
@@ -62,8 +62,7 @@ const BARS = Array.from({ length: 12 * 11 }, (_, i) => {
 
 function world({
   assets = [] as MarketAsset[],
-  trmAt = null as string | null,
-  // Lo que está caído: un pedazo de URL, o "TRM".
+  // Lo que está caído: un pedazo de URL.
   down = [] as string[],
   // Empresas de la SEC además de Apple, por símbolo como lo escribe la SEC.
   companies = {} as Record<string, { facts: Facts | null; sic: string }>,
@@ -72,7 +71,6 @@ function world({
   const opened: string[] = []
   const requests: Request[] = []
   const saved: Record<string, unknown> = {}
-  const rateDays: string[] = []
 
   const ciks = {
     ...CIKS,
@@ -144,9 +142,8 @@ function world({
     openSession: (jwt) => {
       opened.push(jwt)
       return {
-        load: async () => ({ assets, trmAt }),
+        load: async () => assets,
         saveAsset: async (id, values) => void (saved[id] = values),
-        saveTrm: async (values) => void (saved.trm = values),
       }
     },
     fetch: async (input, init) => {
@@ -158,11 +155,6 @@ function world({
     },
     alpaca: { key: "key-id", secret: "secret-key" },
     secUserAgent,
-    rateOn: async (day) => {
-      rateDays.push(day)
-      if (down.includes("TRM")) throw new Error("datos.gov.co respondió 500")
-      return 4000
-    },
     now: () => NOW,
   }
   const call = (jwt?: string, body: unknown = { force: false }) =>
@@ -173,7 +165,7 @@ function world({
         body: JSON.stringify(body),
       }),
     )
-  return { call, opened, requests, saved, rateDays }
+  return { call, opened, requests, saved }
 }
 
 Deno.test("market: exige un JWT válido y sin él no toca la base ni las fuentes", async () => {
@@ -185,12 +177,12 @@ Deno.test("market: exige un JWT válido y sin él no toca la base ni las fuentes
   assert.deepEqual([opened, requests], [[], []])
 })
 
-Deno.test("market: guarda precio y splits de una acción, y la TRM, con fuente y hora", async () => {
-  const { call, saved, rateDays } = world({ assets: [stock("a", "AAPL")] })
+Deno.test("market: guarda precio y splits de una acción, con fuente y hora", async () => {
+  const { call, saved } = world({ assets: [stock("a", "AAPL")] })
 
   const response = await call("good")
 
-  assert.deepEqual(await response.json(), { updated: 2, failed: [] })
+  assert.deepEqual(await response.json(), { updated: 1, failed: [] })
   assert.deepEqual(saved, {
     a: {
       price: 150,
@@ -202,9 +194,7 @@ Deno.test("market: guarda precio y splits de una acción, y la TRM, con fuente y
         { day: "2020-08-31", ratio: 4 },
       ],
     },
-    trm: { rate: 4000, source: "datos.gov.co", fetched_at: NOW.toISOString() },
   })
-  assert.deepEqual(rateDays, ["2026-03-10"])
 })
 
 Deno.test("market: a Alpaca le pide toda la historia de splits con la key del servidor", async () => {
@@ -249,20 +239,13 @@ const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toIS
 Deno.test("market: actualiza sólo lo que tiene más de 15 minutos; con force, todo", async () => {
   const assets = [stock("fresh", "AAPL", ago(15)), coin("old", "BTC", ago(16))]
 
-  const soft = world({ assets, trmAt: ago(14) })
+  const soft = world({ assets })
   await soft.call("good", { force: false })
   assert.deepEqual(Object.keys(soft.saved), ["old"])
 
-  const stale = world({ assets: [], trmAt: ago(16) })
-  const onlyTrm = world({ assets: [stock("fresh", "AAPL", ago(1))], trmAt: ago(16) })
-  await Promise.all([stale.call("good"), onlyTrm.call("good")])
-  // Sin Activos no hay nada que actualizar.
-  assert.deepEqual(Object.keys(stale.saved), [])
-  assert.deepEqual(Object.keys(onlyTrm.saved), ["trm"])
-
-  const forced = world({ assets, trmAt: ago(1) })
+  const forced = world({ assets })
   await forced.call("good", { force: true })
-  assert.deepEqual(Object.keys(forced.saved).toSorted(), ["fresh", "old", "trm"])
+  assert.deepEqual(Object.keys(forced.saved).toSorted(), ["fresh", "old"])
 })
 
 Deno.test("market: si una fuente falla no pisa el dato anterior, actualiza el resto y lo nombra", async () => {
@@ -275,7 +258,7 @@ Deno.test("market: si una fuente falla no pisa el dato anterior, actualiza el re
       coin("c", "BTC"),
     ],
     // El precio de AAPL responde, sus splits no: guardar el precio solo daría un valor falso.
-    down: ["corporate-actions?symbols=AAPL", "TRM"],
+    down: ["corporate-actions?symbols=AAPL"],
   })
 
   const response = await call("good")
@@ -283,7 +266,7 @@ Deno.test("market: si una fuente falla no pisa el dato anterior, actualiza el re
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), {
     updated: 2,
-    failed: ["AAPL Inc.", "ZZZZ Inc.", "NOPE", "TRM"],
+    failed: ["AAPL Inc.", "ZZZZ Inc.", "NOPE"],
   })
   assert.deepEqual(Object.keys(saved).toSorted(), ["b", "c"])
 })
@@ -318,7 +301,7 @@ Deno.test("market: los resultados de Apple, ajustados por split, no saltan", asy
 
   const response = await call("good")
 
-  assert.deepEqual(await response.json(), { updated: 3, failed: [] })
+  assert.deepEqual(await response.json(), { updated: 2, failed: [] })
   const company = companyOf(saved, "a")
   assert.equal(company.source, "SEC EDGAR")
   assert.equal(company.fetched_at, NOW.toISOString())
@@ -370,7 +353,7 @@ Deno.test("market: a la SEC le manda el contacto del secreto; sin él no le pide
 
   const unnamed = world({ assets: [stock("a", "AAPL", null, null)], secUserAgent: "" })
   const response = await unnamed.call("good")
-  assert.deepEqual(await response.json(), { updated: 2, failed: ["resultados de AAPL Inc."] })
+  assert.deepEqual(await response.json(), { updated: 1, failed: ["resultados de AAPL Inc."] })
   assert.deepEqual(unnamed.requests.filter(isSec), [])
   assert.ok(!("company" in (unnamed.saved.a as object)))
 })
@@ -384,7 +367,6 @@ Deno.test("market: los resultados se piden cada 7 días, el botón no los adelan
   ] as const) {
     const { call, requests } = world({
       assets: [stock("a", "AAPL", ago(1), company_at), coin("c", "BTC")],
-      trmAt: ago(1),
     })
     await call("good", { force: true })
     assert.equal(requests.some(isSec), asked, `company_at=${company_at}`)
@@ -495,7 +477,6 @@ Deno.test("market: si fallan la SEC o los cierres, no pisa los resultados y lo n
   for (const down of ["company_tickers", "companyfacts", "submissions", "/v2/stocks/bars"]) {
     const { call, saved } = world({
       assets: [stock("a", "AAPL", ago(1), null)],
-      trmAt: ago(1),
       down: [down],
     })
 

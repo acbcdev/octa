@@ -272,23 +272,6 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["operations"]["Insert"]>
         Relationships: []
       }
-      // TRM vigente que guarda la Edge Function `market` (migración 0020): una fila por usuario.
-      trm: {
-        Row: {
-          user_id: string
-          rate: number // COP por dólar
-          source: string
-          fetched_at: string
-        }
-        Insert: {
-          user_id?: string // DB default auth.uid()
-          rate: number
-          source: string
-          fetched_at: string
-        }
-        Update: Partial<Database["public"]["Tables"]["trm"]["Insert"]>
-        Relationships: []
-      }
     }
     Views: Record<string, never>
     Functions: {
@@ -334,7 +317,6 @@ export type Habit = Database["public"]["Tables"]["habits"]["Row"]
 export type SkillRow = Database["public"]["Tables"]["skills"]["Row"]
 export type Asset = Database["public"]["Tables"]["assets"]["Row"]
 export type Operation = Database["public"]["Tables"]["operations"]["Row"]
-export type Trm = Database["public"]["Tables"]["trm"]["Row"]
 export type HabitLog = Database["public"]["Tables"]["habit_log"]["Row"]
 export type NotebookProgress =
   Database["public"]["Functions"]["notebook_progress"]["Returns"][number]

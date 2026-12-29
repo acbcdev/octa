@@ -3,16 +3,18 @@ import { Route, Routes } from "react-router-dom"
 import { Investments } from "@/investments/investments"
 import { asset, buy, company, db } from "@/test/investments"
 import { renderApp } from "@/test/harness"
+import { stubTrm } from "@/test/trm"
 
 vi.mock("@/core/store", async () => {
   const { fakeStore } = await import("@/test/investments")
   return { store: fakeStore() }
 })
 
+stubTrm()
+
 const reset = () => {
   db.assets = []
   db.operations = []
-  db.trm = null
 }
 beforeEach(reset)
 afterEach(reset)

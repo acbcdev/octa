@@ -35,7 +35,8 @@ export const TOOLS = new Map(
     ...agentTools.map(shared),
     ...investmentTools.map((tool): McpTool => ({
       ...tool,
-      run: async (args, session) => tool.run(await session.investments(), args),
+      run: async (args, session, { rateOn }) =>
+        tool.run(await session.investments(), args, rateOn),
     })),
     {
       ...importTool,

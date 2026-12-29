@@ -1,6 +1,7 @@
 import { dayKey } from "@/core/lib/day-key"
-import type { Asset, Operation, Trm } from "@/core/types/database"
+import type { Asset, Operation } from "@/core/types/database"
 import type { Money } from "@/investments/position"
+import { colombiaDay, type Trm } from "@/investments/trm"
 
 // Cifras de Inversiones. La pantalla y la sección de Hoy formatean igual.
 
@@ -67,12 +68,15 @@ export function timeText(iso: string) {
   return `${shortDay(iso)}, ${time}`
 }
 
-// La hora del dato más viejo que se muestra: todo lo demás es por lo menos así de nuevo.
+// La hora del dato más viejo que se muestra: todo lo demás es por lo menos así de nuevo. La TRM es de
+// un día entero, sin hora.
 export function pricesAt(assets: Asset[], trm: Trm | null | undefined, format = timeText) {
   const prices = assets.flatMap((a) => (a.price_at ? [a.price_at] : []))
   if (prices.length === 0) return "Sin precios"
-  const times = trm ? [...prices, trm.fetched_at] : prices
-  return format(times.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b)))
+  const oldest = prices.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b))
+  return trm && trm.day < colombiaDay(new Date(oldest))
+    ? shortDay(`${trm.day}T12:00`)
+    : format(oldest)
 }
 
 export const dayText = (day: string) =>

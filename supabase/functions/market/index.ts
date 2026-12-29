@@ -1,4 +1,3 @@
-import { trmOn } from "@/investments/trm"
 import { verifyBearerToken } from "../_shared/auth.ts"
 import { createMarketHandler } from "./handler.ts"
 import { createMarketSession } from "./supabase.ts"
@@ -12,7 +11,7 @@ if (!supabaseUrl || !anonKey) {
 
 const handler = createMarketHandler({
   verifyToken: (jwt) => verifyBearerToken(supabaseUrl, anonKey, jwt),
-  openSession: (jwt, userId) => createMarketSession(supabaseUrl, anonKey, jwt, userId),
+  openSession: (jwt) => createMarketSession(supabaseUrl, anonKey, jwt),
   fetch,
   // Secretos del servidor. Si faltan, fallan sólo las acciones: Alpaca responde 401.
   alpaca: {
@@ -21,7 +20,6 @@ const handler = createMarketHandler({
   },
   // La SEC pide un contacto. Sin el secreto no se le pide nada y los resultados salen como fallo.
   secUserAgent: Deno.env.get("SEC_USER_AGENT") ?? "",
-  rateOn: trmOn,
   now: () => new Date(),
 })
 

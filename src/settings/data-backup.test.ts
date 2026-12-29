@@ -59,7 +59,6 @@ describe("exportBackup", () => {
       "notes",
       "operations",
       "reads",
-      "trm",
     ])
     expect(Number.isNaN(Date.parse(backup.exportedAt))).toBe(false)
     expect(backup.notebooks).toHaveLength(1)

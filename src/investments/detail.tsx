@@ -1,10 +1,20 @@
 import { useId } from "react"
 import { cn } from "@/core/lib/utils"
-import type { Asset, Trm } from "@/core/types/database"
-import { heldText, money, rate, signed, timeText, tone, type Cur } from "@/investments/format"
+import type { Asset } from "@/core/types/database"
+import {
+  heldText,
+  money,
+  rate,
+  shortDay,
+  signed,
+  timeText,
+  tone,
+  type Cur,
+} from "@/investments/format"
 import { Excluded } from "@/investments/overview"
 import type { Portfolio } from "@/investments/portfolio"
 import type { Money, Statement } from "@/investments/position"
+import { colombiaDay, TRM_SOURCE, type Trm } from "@/investments/trm"
 import { Valuation } from "@/investments/valuation-view"
 
 // Las cuentas de un Activo, o de todo el portafolio cuando no se pasa ninguno.
@@ -53,10 +63,11 @@ export function Detail({
           <Figures figures={figures} open={open} />
         </div>
       )}
-      {/* Con la que se pasó a pesos lo que se tiene. */}
+      {/* Con la que se pasó a pesos lo que se tiene, y de qué día es si no es la de hoy. */}
       {figures && open && trm && (
-        <p className="mono-dim mt-3" title={`${trm.source} · ${timeText(trm.fetched_at)}`}>
+        <p className="mono-dim mt-3" title={TRM_SOURCE}>
           TRM ${rate(trm.rate)}
+          {trm.day !== colombiaDay(new Date()) && ` del ${shortDay(`${trm.day}T12:00`)}`}
         </p>
       )}
       {/* Una crypto no tiene resultados que valorar. */}

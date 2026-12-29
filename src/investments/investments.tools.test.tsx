@@ -2,18 +2,21 @@ import { fireEvent, screen, within } from "@testing-library/react"
 import { Route, Routes } from "react-router-dom"
 import { Investments } from "@/investments/investments"
 import { investmentTools } from "@/investments/investments.tools"
+import { trmOn } from "@/investments/trm"
 import { asset, buy, company, db, dividend, sell } from "@/test/investments"
 import { renderApp } from "@/test/harness"
+import { stubTrm, trm } from "@/test/trm"
 
 vi.mock("@/core/store", async () => {
   const { fakeStore } = await import("@/test/investments")
   return { store: fakeStore() }
 })
 
+stubTrm()
+
 const reset = () => {
   db.assets = []
   db.operations = []
-  db.trm = null
 }
 beforeEach(reset)
 afterEach(reset)
@@ -23,8 +26,8 @@ const priced = (price: number, source: string, over: Parameters<typeof asset>[0]
   asset({ price, price_currency: "USD", price_source: source, price_at: AT, ...over })
 
 function tool(name: string, args: Record<string, unknown> = {}) {
-  const data = { assets: db.assets, operations: db.operations, trm: db.trm }
-  return investmentTools.find((t) => t.name === name)!.run(data, args)
+  const data = { assets: db.assets, operations: db.operations }
+  return investmentTools.find((t) => t.name === name)!.run(data, args, trmOn)
 }
 
 const block = (text: string, symbol: string) =>
@@ -54,7 +57,7 @@ function expectSame(rows: ReturnType<typeof table>, text: string, titles: string
 }
 
 test("las cifras y los resultados de la tool son los de la pantalla", async () => {
-  db.trm = { user_id: "u", rate: 4100, source: "datos.gov.co", fetched_at: AT }
+  trm.rate = () => 4100
   db.assets = [
     priced(50_000, "Binance", { id: "b", symbol: "BTC", name: "Bitcoin", kind: "crypto" }),
     priced(87, "Alpaca", {
@@ -83,7 +86,7 @@ test("las cifras y los resultados de la tool son los de la pantalla", async () =
     fireEvent.click(within(nav).getByRole("button", { name: new RegExp(name) }))
     return screen.findByRole("region", { name })
   }
-  const portfolio = tool("get_portfolio")
+  const portfolio = await tool("get_portfolio")
 
   // Todo: con una acción en la mano, el total no lleva valor ni ganancia.
   const total = portfolio.slice(portfolio.indexOf("\nTotal\n"), portfolio.indexOf("<activo"))
@@ -108,7 +111,7 @@ test("las cifras y los resultados de la tool son los de la pantalla", async () =
   expect(apple).toHaveTextContent(line(aapl, "Posición").replace("Posición: ", ""))
   expectSame(table("Apple"), aapl, ["Costo", "Vendido", "Dividendos"])
 
-  const appraisal = tool("get_company", { symbol: "AAPL" })
+  const appraisal = await tool("get_company", { symbol: "AAPL" })
   const value = within(apple).getByRole("region", { name: "Valor razonable" })
   const label = value.querySelector("[aria-current]")!.textContent
   expect(line(appraisal, "Etiqueta")).toBe(`Etiqueta: ${label}`)

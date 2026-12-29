@@ -225,12 +225,6 @@ test("snapshot falla si no puede leer las Operaciones, en vez de devolverlas vac
   await expect(store.snapshot()).rejects.toThrow("sin red")
 })
 
-test("snapshot trae la última TRM, o null si todavía no llegó ninguna", async () => {
-  expect((await store.snapshot()).trm).toBeNull()
-  tables.trm = [{ id: "u", rate: 4000 } as { id: string }]
-  expect((await store.snapshot()).trm).toMatchObject({ rate: 4000 })
-})
-
 test("refreshMarket llama a la función market y propaga su error", async () => {
   functions.invoke.mockResolvedValue({ data: { updated: 2, failed: ["Apple"] }, error: null })
   await expect(store.refreshMarket(true)).resolves.toEqual({ updated: 2, failed: ["Apple"] })

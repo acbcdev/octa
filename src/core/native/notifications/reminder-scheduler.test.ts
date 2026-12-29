@@ -38,7 +38,6 @@ const snapshot: Snapshot = {
   habitLog: [],
   assets: [],
   operations: [],
-  trm: null,
 }
 
 function setNative(native: boolean) {

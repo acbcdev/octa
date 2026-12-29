@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { useLocation } from "react-router-dom"
 import { App } from "@/app"
 import { renderApp } from "@/test/harness"
+import { stubTrm, trm } from "@/test/trm"
 import { asset, buy, db, market } from "@/test/investments"
 
 vi.mock("@/core/store", async () => {
@@ -17,6 +18,8 @@ vi.mock("@/core/store", async () => {
     },
   }
 })
+
+stubTrm()
 
 // El shell escribe la barra de estado del navegador: jsdom no trae el <meta> de index.html.
 beforeAll(() => {
@@ -81,6 +84,17 @@ test("abrir octa pide los precios viejos, y volver pasados 15 minutos también",
   await waitFor(() => expect(asked).toEqual([false, false]))
   clock.mockRestore()
   focusManager.setFocused(undefined)
+})
+
+test("sin ninguna fuente de TRM octa abre igual", async () => {
+  db.assets = [asset({ id: "a", name: "Apple" })]
+  db.operations = [buy("a", 1, 100)]
+  trm.down = ["datos.gov.co", "vercel.app"]
+  open()
+  const main = await screen.findByRole("main")
+  const section = await within(main).findByRole("region", { name: /^Inversiones/ })
+  expect(await within(section).findByRole("alert")).toHaveTextContent("No se actualizó: TRM.")
+  expect(section).toHaveTextContent("Apple")
 })
 
 test("⌘K lleva a Inversiones", async () => {
