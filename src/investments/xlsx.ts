@@ -7,10 +7,14 @@ const MAX_BYTES = 20_000_000
 // Una fila: letra de columna → texto de la celda. Los números y las fechas llegan como texto.
 export type SheetRow = Map<string, string>
 
+export async function sheetNames(file: Blob): Promise<string[]> {
+  const part = await open(file)
+  return all(await part("xl/workbook.xml"), "sheet").map((s) => s.getAttribute("name")!)
+}
+
 // null = el libro no tiene esa hoja.
 export async function readSheet(file: Blob, sheet: string): Promise<SheetRow[] | null> {
-  if (file.size > MAX_BYTES) throw new Error("archivo demasiado grande")
-  const part = unzip(await file.arrayBuffer())
+  const part = await open(file)
 
   const workbook = await part("xl/workbook.xml")
   const entry = all(workbook, "sheet").find((s) => s.getAttribute("name") === sheet)
@@ -37,6 +41,11 @@ export async function readSheet(file: Blob, sheet: string): Promise<SheetRow[] |
     }
     return cells
   })
+}
+
+async function open(file: Blob) {
+  if (file.size > MAX_BYTES) throw new Error("archivo demasiado grande")
+  return unzip(await file.arrayBuffer())
 }
 
 const all = (node: Document | Element, tag: string) => [...node.getElementsByTagNameNS("*", tag)]

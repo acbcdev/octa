@@ -7,6 +7,8 @@ import { readSheet, type SheetRow } from "@/investments/xlsx"
 // Una fila del archivo que no se importa. El comentario no sale: el de un depósito trae datos de pago.
 export type Skipped = { type: string; symbol: string; day: string; reason: string }
 
+export const NOT_XTB = "No es un export de XTB."
+
 const COLUMNS = ["Type", "Instrument", "Ticker", "Category", "Time", "Amount", "Comment"] as const
 type Entry = {
   type: string
@@ -82,7 +84,7 @@ const hasAll = (row: SheetRow, names: readonly string[]) => {
 }
 
 async function readEntries(file: Blob): Promise<Entry[]> {
-  const foreign = new Error("No es un export de XTB.")
+  const foreign = new Error(NOT_XTB)
   const sheet = await readSheet(file, "Cash Operations").catch(() => null)
   if (!sheet) throw foreign
   const start = sheet.findIndex((row) => hasAll(row, COLUMNS))

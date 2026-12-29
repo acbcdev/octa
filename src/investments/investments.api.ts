@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query"
 import { useSnapshot, useSnapshotMutation } from "@/core/lib/snapshot"
 import { store } from "@/core/store"
 import type { OperationInput } from "@/core/store/types"
-import type { Asset, ImportedOperation, Operation } from "@/core/types/database"
-import { planImport } from "@/investments/import"
+import type { Asset, Operation } from "@/core/types/database"
+import { planImport, type ImportRow } from "@/investments/import"
 import { useTodayTrm } from "@/investments/market.api"
 import { portfolio } from "@/investments/portfolio"
 import { trmOn } from "@/investments/trm"
@@ -100,23 +100,22 @@ export function useSaveOperation() {
   )
 }
 
-// Lo que se ve antes de confirmar es el mismo lote que se guarda. `id` distingue cada vez que se
-// elige un archivo: un File no sirve de clave.
-export function useXtbExport(id: string, file: File) {
-  return useQuery({
-    queryKey: ["xtb-export", id],
-    queryFn: async () => {
-      // Aparte: este módulo entra en la carga inicial (la sección de Hoy) y el lector no.
-      const { readXtb } = await import("@/investments/xtb")
-      const { rows, skipped } = await readXtb(file)
-      return { batch: await planImport("xtb", rows, trmOn), skipped }
-    },
-    staleTime: Infinity,
-    gcTime: 0,
-    retry: false,
-  })
+type Importing = { broker: string; rows: ImportRow[]; already: ReadonlySet<string> }
+
+// Guarda las filas que no están en `already` y devuelve cuántas se crearon. Repetirla no duplica.
+export function useImportOperations(onImported: (count: number) => void) {
+  return useSnapshotMutation(
+    async ({ broker, rows, already }: Importing) =>
+      (await store.importOperations(await planImport(broker, rows, trmOn, already))).length,
+    { onSuccess: onImported },
+  )
 }
 
-export function useImportOperations() {
-  return useSnapshotMutation((batch: ImportedOperation[]) => store.importOperations(batch))
+// Las claves de lo ya importado: la pantalla las compara con las del archivo antes de guardar.
+export async function importedKeys(): Promise<ReadonlySet<string>> {
+  try {
+    return new Set(await store.importedKeys())
+  } catch {
+    throw new Error("No se pudo consultar lo ya importado.")
+  }
 }

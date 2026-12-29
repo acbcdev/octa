@@ -12,7 +12,7 @@ import { Skeleton } from "@/core/ui/skeleton"
 import { AddAsset } from "@/investments/add-asset"
 import { Detail } from "@/investments/detail"
 import { pricesAt } from "@/investments/format"
-import { ImportXtb } from "@/investments/import-xtb"
+import { ImportFile } from "@/investments/import-file"
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
 import { Operations } from "@/investments/operations"
@@ -102,7 +102,7 @@ function Account() {
             {pricesAt(assets, data?.trm)}
           </Button>
         )}
-        <ImportXtb />
+        <ImportFile />
         <Button
           variant="secondary"
           onClick={() => setAdding(true)}
