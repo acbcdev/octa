@@ -164,7 +164,12 @@ function ShellContent({
         onOverlay={setOverlay}
         onEnterFocus={enter}
       />
-      <Toaster theme={dark ? "dark" : "light"} mobileOffset={{ bottom: "var(--spacing-dock)" }} />
+      {/* Con un dialog abierto la página no recibe clicks; la acción de un toast, sí. */}
+      <Toaster
+        theme={dark ? "dark" : "light"}
+        className="pointer-events-auto"
+        mobileOffset={{ bottom: "var(--spacing-dock)" }}
+      />
     </SidebarProvider>
   )
 }
