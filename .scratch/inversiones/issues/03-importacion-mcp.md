@@ -9,26 +9,26 @@ Una tool que recibe un lote de Operaciones. `validation.ts` hoy no valida arrays
 
 - [x] Importar un lote crea los Activos que faltan y sus Operaciones. — MET supabase/migrations/0019_import_operations.sql:16
   - Los Activos que faltan — MET supabase/migrations/0019_import_operations.sql:16, supabase/tests/0019_import_operations.test.sql:36
-  - Sus Operaciones — MET supabase/migrations/0019_import_operations.sql:28, supabase/tests/0019_import_operations.test.sql:38, supabase/functions/mcp/mcp.test.ts:530
-- [x] Test: importar dos veces el mismo lote no crea nada la segunda vez, y la respuesta lo dice. — MET supabase/functions/mcp/mcp.test.ts:539
+  - Sus Operaciones — MET supabase/migrations/0019_import_operations.sql:28, supabase/tests/0019_import_operations.test.sql:38, supabase/functions/mcp/mcp.test.ts:554
+- [x] Test: importar dos veces el mismo lote no crea nada la segunda vez, y la respuesta lo dice. — MET supabase/functions/mcp/mcp.test.ts:563
   - No crea nada la segunda vez — MET supabase/tests/0019_import_operations.test.sql:49
-  - La respuesta lo dice — MET supabase/functions/mcp/mcp.test.ts:555
-- [x] Test: dos compras idénticas el mismo día, dentro de un lote, crean dos Operaciones. — MET supabase/functions/mcp/mcp.test.ts:572
+  - La respuesta lo dice — MET supabase/functions/mcp/mcp.test.ts:579
+- [x] Test: dos compras idénticas el mismo día, dentro de un lote, crean dos Operaciones. — MET supabase/functions/mcp/mcp.test.ts:596
 - [x] Test: reimportar una Operación editada o borrada no la vuelve a crear. — MET supabase/tests/0019_import_operations.test.sql:55
   - Editada — MET supabase/tests/0019_import_operations.test.sql:53, supabase/tests/0019_import_operations.test.sql:55
   - Borrada — MET supabase/tests/0019_import_operations.test.sql:54, supabase/tests/0019_import_operations.test.sql:55
-- [x] Un lote con una fila inválida no guarda ninguna y dice cuál falló. — MET supabase/functions/mcp/mcp.test.ts:613
-  - No guarda ninguna — MET src/investments/import.ts:126, supabase/tests/0019_import_operations.test.sql:72, supabase/functions/mcp/mcp.test.ts:613
-  - Dice cuál falló — MET src/investments/import.ts:117, supabase/functions/mcp/validation.ts:130, supabase/functions/mcp/mcp.test.ts:601
-- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/import.ts:163
-- [x] Se rechazan las filas declaradas como ETF o CFD, los símbolos que no son `.US` y las monedas fuera del spec. — MET src/investments/import.ts:98
-  - ETF declarado — MET src/investments/import.ts:98, supabase/functions/mcp/mcp.test.ts:643
-  - CFD declarado — MET src/investments/import.ts:98, supabase/functions/mcp/mcp.test.ts:644
-  - Símbolos que no son `.US` — MET src/investments/import.ts:101, supabase/functions/mcp/mcp.test.ts:641
-  - Monedas fuera del spec — MET src/investments/import.ts:185, src/investments/import.ts:93, supabase/functions/mcp/mcp.test.ts:653
+- [x] Un lote con una fila inválida no guarda ninguna y dice cuál falló. — MET supabase/functions/mcp/mcp.test.ts:625
+  - No guarda ninguna — MET src/investments/import.ts:127, supabase/tests/0019_import_operations.test.sql:72, supabase/functions/mcp/mcp.test.ts:625
+  - Dice cuál falló — MET src/investments/import.ts:118, supabase/functions/mcp/validation.ts:133, supabase/functions/mcp/mcp.test.ts:637
+- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/import.ts:164
+- [x] Se rechazan las filas declaradas como ETF o CFD, los símbolos que no son `.US` y las monedas fuera del spec. — MET src/investments/import.ts:99
+  - ETF declarado — MET src/investments/import.ts:99, supabase/functions/mcp/mcp.test.ts:667
+  - CFD declarado — MET src/investments/import.ts:99, supabase/functions/mcp/mcp.test.ts:668
+  - Símbolos que no son `.US` — MET src/investments/import.ts:102, supabase/functions/mcp/mcp.test.ts:671
+  - Monedas fuera del spec — MET src/investments/import.ts:186, src/investments/import.ts:94, supabase/functions/mcp/mcp.test.ts:679
 - [x] Las instrucciones del MCP y `skills/octa-mcp/SKILL.md` exigen mostrar el lote completo y pedir confirmación antes de importar. — MET supabase/functions/mcp/handler.ts:33
   - Las instrucciones del MCP — MET supabase/functions/mcp/handler.ts:33
-  - `skills/octa-mcp/SKILL.md` — MET skills/octa-mcp/SKILL.md:27, skills/octa-mcp/SKILL.md:112
+  - `skills/octa-mcp/SKILL.md` — MET skills/octa-mcp/SKILL.md:28, skills/octa-mcp/SKILL.md:122
 
 ## Comments
 

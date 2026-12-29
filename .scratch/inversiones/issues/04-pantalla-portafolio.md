@@ -7,36 +7,36 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 
 ## Acceptance
 
-- [x] Ruta propia, accesible desde el sidebar, ⌘K y la navegación móvil. — MET src/app.tsx:444
-  - Sidebar: src/shell/sidebar.tsx:198, test src/shell/investments-nav.test.tsx:50
-  - ⌘K: src/shell/command-palette.tsx:129, test src/shell/investments-nav.test.tsx:61
-  - Navegación móvil: src/shell/mobile-drawer.tsx:103, test src/shell/investments-nav.test.tsx:90
-- [x] Lista los Activos con cantidad, costo promedio y ganancia; los que el usuario no tiene se distinguen. — MET src/investments/overview.tsx:212
-  - Cantidad y costo promedio: src/investments/overview.tsx:212, src/investments/format.ts:43, test src/investments/investments.test.tsx:38
-  - Ganancia: src/investments/overview.tsx:235, test src/investments/investments.test.tsx:54
-  - Vendido y "Sin comprar": src/investments/overview.tsx:213, src/investments/overview.tsx:95, test src/investments/investments.test.tsx:54
+- [x] Ruta propia, accesible desde el sidebar, ⌘K y la navegación móvil. — MET src/app.tsx:446
+  - Sidebar: src/shell/sidebar.tsx:198, test src/shell/investments-nav.test.tsx:51
+  - ⌘K: src/shell/command-palette.tsx:129, test src/shell/investments-nav.test.tsx:86
+  - Navegación móvil: src/shell/mobile-drawer.tsx:103, test src/shell/investments-nav.test.tsx:115
+- [x] Lista los Activos con cantidad, costo promedio y ganancia; los que el usuario no tiene se distinguen. — MET src/investments/overview.tsx:217
+  - Cantidad y costo promedio: src/investments/overview.tsx:217, src/investments/format.ts:45, test src/investments/investments.test.tsx:38
+  - Ganancia: src/investments/overview.tsx:240, test src/investments/investments.test.tsx:54
+  - Vendido y "Sin comprar": src/investments/overview.tsx:218, src/investments/overview.tsx:99, test src/investments/investments.test.tsx:54
 - [x] La fila y el detalle de un Activo muestran las mismas cifras. — MET src/investments/investments.test.tsx:71
-  - Cantidad y costo promedio salen de la misma función: src/investments/overview.tsx:182, src/investments/detail.tsx:15
+  - Cantidad y costo promedio salen de la misma función: src/investments/overview.tsx:184, src/investments/detail.tsx:24
 - [x] Se puede agregar un Activo sin haberlo comprado. — MET src/investments/add-asset.tsx:51, src/investments/investments.test.tsx:108
-- [x] El alta manual guarda el mismo símbolo que la Importación (acciones sin `.US`, crypto la moneda sola). — MET src/investments/import.ts:80, src/investments/add-asset.tsx:45, src/investments/investments.test.tsx:532
-  - Acciones sin `.US`, con el test del acuerdo contra `importTool`: src/investments/investments.test.tsx:532
-  - Crypto, la moneda sola: src/investments/investments.test.tsx:532, src/investments/investments.test.tsx:584
-  - Escribir un Activo importado lo abre en vez de duplicarlo: src/investments/investments.test.tsx:549
-  - Lo que la Importación rechaza tampoco entra a mano: src/investments/investments.test.tsx:559
-- [x] Se puede crear, editar y borrar una Operación, incluidas la Tasa de compra y la razón. — MET src/investments/operations.tsx:145
-  - Crear: src/investments/operations.tsx:48, test src/investments/investments.test.tsx:154
-  - Editar: src/investments/operations.tsx:72, test src/investments/investments.test.tsx:304
-  - Borrar (lógico, con confirmación): src/investments/operations.tsx:66, test src/investments/investments.test.tsx:357
-  - Tasa de compra (TRM del día, editable): src/investments/operations.tsx:135, src/investments/operations.tsx:247, test src/investments/investments.test.tsx:192
-  - Razón: src/investments/operations.tsx:252, test src/investments/investments.test.tsx:304
-- [x] Sin precio todavía, el valor y la ganancia aparecen vacíos, no en cero. — MET src/investments/detail.tsx:96
-  - Total sin precio es `null`, no cero: src/investments/portfolio.ts:66, test src/investments/portfolio.test.ts:30
-  - Celda vacía en pantalla: src/investments/detail.tsx:104, test src/investments/investments.test.tsx:38
+- [x] El alta manual guarda el mismo símbolo que la Importación (acciones sin `.US`, crypto la moneda sola). — MET src/investments/import.ts:81, src/investments/add-asset.tsx:45, src/investments/investments.test.tsx:540
+  - Acciones sin `.US`, con el test del acuerdo contra `importTool`: src/investments/investments.test.tsx:540
+  - Crypto, la moneda sola: src/investments/investments.test.tsx:540, src/investments/investments.test.tsx:595
+  - Escribir un Activo importado lo abre en vez de duplicarlo: src/investments/investments.test.tsx:560
+  - Lo que la Importación rechaza tampoco entra a mano: src/investments/investments.test.tsx:570
+- [x] Se puede crear, editar y borrar una Operación, incluidas la Tasa de compra y la razón. — MET src/investments/operations.tsx:151
+  - Crear: src/investments/operations.tsx:54, test src/investments/investments.test.tsx:162
+  - Editar: src/investments/operations.tsx:78, test src/investments/investments.test.tsx:312
+  - Borrar (lógico, con confirmación): src/investments/operations.tsx:72, test src/investments/investments.test.tsx:365
+  - Tasa de compra (TRM del día, editable): src/investments/operations.tsx:141, src/investments/operations.tsx:253, test src/investments/investments.test.tsx:200
+  - Razón: src/investments/operations.tsx:258, test src/investments/investments.test.tsx:312
+- [x] Sin precio todavía, el valor y la ganancia aparecen vacíos, no en cero. — MET src/investments/detail.tsx:133
+  - Total sin precio es `null`, no cero: src/investments/portfolio.ts:67, test src/investments/portfolio.test.ts:30
+  - Celda vacía en pantalla: src/investments/detail.tsx:133, test src/investments/investments.test.tsx:38
 - [x] En modo local, el sidebar muestra Inversiones con el badge "Requiere cuenta". — MET src/shell/sidebar.tsx:201, src/shell/investments-local.test.tsx:13
 - [x] `docs/routes.md`, `docs/ui-principles.md` y `CONTEXT.md` dejan de decir "solo 3 pantallas". — MET docs/routes.md:24
   - docs/routes.md:24
-  - docs/ui-principles.md:68
-  - CONTEXT.md:166
+  - docs/ui-principles.md:69
+  - CONTEXT.md:168
 
 ## Comments
 

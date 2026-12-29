@@ -8,26 +8,26 @@ Blocked by: 01, 02, 04
 - [x] ADR nuevo para la Edge Function `market`, que enmienda el ADR 0030. — MET docs/adr/0033-edge-function-market.md:1
   - ADR nuevo — MET docs/adr/0033-edge-function-market.md:1
   - Enmienda el 0030 — MET docs/adr/0033-edge-function-market.md:3, docs/adr/0030-mcp-remoto-oauth-supabase.md:5
-- [x] La función exige un JWT válido, no usa `service_role`, y la key de precios vive solo como secreto del servidor. — MET supabase/functions/market/handler.ts:73
-  - Exige un JWT válido — MET supabase/functions/market/handler.ts:73, supabase/functions/_shared/auth.ts:18, supabase/functions/market/market.test.ts:113
+- [x] La función exige un JWT válido, no usa `service_role`, y la key de precios vive solo como secreto del servidor. — MET supabase/functions/market/handler.ts:96
+  - Exige un JWT válido — MET supabase/functions/market/handler.ts:96, supabase/functions/_shared/auth.ts:23, supabase/functions/market/market.test.ts:179
   - No usa `service_role` (anon key y el JWT del usuario) — MET supabase/functions/market/supabase.ts:13, supabase/functions/market/supabase.ts:15
-  - La key vive solo como secreto del servidor — MET supabase/functions/market/index.ts:20, supabase/functions/market/index.ts:21, supabase/functions/market/market.test.ts:161
-- [x] Trae precio de acciones, precio de crypto, splits y TRM vigente, cada uno con fuente y hora. — MET supabase/functions/market/handler.ts:48
-  - Precio de acciones, con fuente y hora — MET supabase/functions/market/sources.ts:76, supabase/functions/market/sources.ts:84, supabase/functions/market/market.test.ts:132
-  - Precio de crypto, con fuente y hora — MET supabase/functions/market/sources.ts:98, supabase/functions/market/sources.ts:103, supabase/functions/market/market.test.ts:173
-  - Splits, con la fuente y la hora del precio (se escriben juntos) — MET supabase/functions/market/sources.ts:85, supabase/functions/market/handler.ts:48, supabase/functions/market/market.test.ts:134
-  - TRM vigente, con fuente y hora — MET supabase/functions/market/handler.ts:56, supabase/functions/market/market.test.ts:139
+  - La key vive solo como secreto del servidor — MET supabase/functions/market/index.ts:20, supabase/functions/market/index.ts:21, supabase/functions/market/market.test.ts:210
+- [x] Trae precio de acciones, precio de crypto, splits y TRM vigente, cada uno con fuente y hora. — MET supabase/functions/market/handler.ts:51
+  - Precio de acciones, con fuente y hora — MET supabase/functions/market/sources.ts:99, supabase/functions/market/sources.ts:113, supabase/functions/market/market.test.ts:188
+  - Precio de crypto, con fuente y hora — MET supabase/functions/market/sources.ts:121, supabase/functions/market/sources.ts:132, supabase/functions/market/market.test.ts:230
+  - Splits, con la fuente y la hora del precio (se escriben juntos) — MET supabase/functions/market/sources.ts:114, supabase/functions/market/handler.ts:55, supabase/functions/market/market.test.ts:188
+  - TRM vigente, con fuente y hora — MET supabase/functions/market/handler.ts:63, supabase/functions/market/market.test.ts:188
 - [x] Al abrir octa actualiza lo que tenga más de 15 minutos; el botón actualiza siempre. — MET src/app.tsx:285
   - Al abrir octa — MET src/app.tsx:285, src/investments/market.api.ts:25, src/shell/investments-nav.test.tsx:74
-  - Lo que tenga más de 15 minutos — MET supabase/functions/market/handler.ts:36, supabase/functions/market/market.test.ts:183
-  - El botón actualiza siempre — MET src/investments/investments.tsx:89, src/investments/market.api.ts:33, supabase/functions/market/market.test.ts:199, src/investments/market.test.tsx:92
-- [x] Test: si la fuente falla, queda el precio anterior con su hora y el usuario ve el error. — MET src/investments/market.test.tsx:123
-  - Queda el precio anterior con su hora — MET supabase/functions/market/market.test.ts:222, src/investments/market.test.tsx:134
-  - El usuario ve el error — MET src/investments/market.test.tsx:131, src/investments/market.test.tsx:146
+  - Lo que tenga más de 15 minutos — MET supabase/functions/market/handler.ts:43, supabase/functions/market/market.test.ts:249
+  - El botón actualiza siempre — MET src/investments/investments.tsx:89, src/investments/market.api.ts:33, supabase/functions/market/market.test.ts:249, src/investments/market.test.tsx:92
+- [x] Test: si la fuente falla, queda el precio anterior con su hora y el usuario ve el error. — MET src/investments/market.test.tsx:126
+  - Queda el precio anterior con su hora — MET supabase/functions/market/market.test.ts:268, src/investments/market.test.tsx:137, src/investments/market.test.tsx:139
+  - El usuario ve el error — MET src/investments/market.test.tsx:134, src/investments/market.test.tsx:149
 - [x] El portafolio muestra valor y ganancia en USD y COP, y cuánto vino del dólar. — MET src/investments/investments.api.ts:12
-  - Valor en USD y COP — MET src/investments/detail.tsx:81, src/investments/market.test.tsx:63
-  - Ganancia en USD y COP — MET src/investments/detail.tsx:87, src/investments/overview.tsx:131, src/investments/market.test.tsx:64
-  - Cuánto vino del dólar — MET src/investments/detail.tsx:91, src/investments/market.test.tsx:66
+  - Valor en USD y COP — MET src/investments/detail.tsx:90, src/investments/market.test.tsx:63
+  - Ganancia en USD y COP — MET src/investments/detail.tsx:96, src/investments/overview.tsx:131, src/investments/market.test.tsx:64
+  - Cuánto vino del dólar — MET src/investments/detail.tsx:100, src/investments/market.test.tsx:66
 - [x] Test: el total del portafolio es la suma de sus filas. — MET src/investments/market.test.tsx:45
   - Filas y total en pantalla — MET src/investments/market.test.tsx:57, src/investments/market.test.tsx:59
   - La regla en el dominio — MET src/investments/portfolio.test.ts:62
