@@ -84,7 +84,8 @@ datos se muestra "sin dato" y no cuenta como falla.
   precios ni datos de empresa. Requiere un ADR nuevo, porque el ADR 0030 deja al MCP como única
   superficie server-side.
 - Fuentes: Alpaca (precio, historia y splits, **sin probar**: ticket 01), SEC EDGAR (resultados),
-  Binance (crypto) y datos.gov.co (TRM). EDGAR y Alpaca van por servidor.
+  Binance (crypto) y datos.gov.co (TRM, con trm-colombia.vercel.app de respaldo). EDGAR y Alpaca van
+  por servidor; la TRM se lee directo.
 - EDGAR reporta valores por acción anteriores al split: Apple 2018 aparece como 11,91 y 2,98.
 - En modo local, Inversiones se ve en el sidebar con el badge "Requiere cuenta".
 

@@ -11,7 +11,6 @@ import type {
   NoteKind,
   Operation,
   TiptapDoc,
-  Trm,
 } from "@/core/types/database"
 
 // El seam de datos. Seis métodos, no veintidós.
@@ -63,8 +62,6 @@ export type Snapshot = {
   // Inversiones: vacíos en modo local, que no las soporta.
   assets: Asset[]
   operations: Operation[]
-  // Última TRM que trajo la función `market`. null = todavía no llegó ninguna.
-  trm: Trm | null
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -75,7 +72,6 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   habitLog: [],
   assets: [],
   operations: [],
-  trm: null,
 }
 
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
@@ -233,8 +229,8 @@ export type Store = {
   // creadas; las que ya existían, aunque se hayan editado o borrado, se omiten.
   importOperations(batch: ImportedOperation[]): Promise<string[]>
 
-  // Precios y TRM (ADR 0033): los trae el servidor y quedan en el Snapshot. Actualiza lo que tenga
-  // más de 15 minutos, o todo con `force`. Lo que falla conserva su valor anterior.
+  // Precios (ADR 0033): los trae el servidor y quedan en el Snapshot. Actualiza los que tengan más de
+  // 15 minutos, o todos con `force`. Lo que falla conserva su valor anterior.
   refreshMarket(force: boolean): Promise<MarketRefresh>
 
   uploadNotebookIcon(file: Blob): Promise<string>

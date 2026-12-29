@@ -26,7 +26,7 @@ Notion sirve para **escribir**, pero no para:
 ## Stack (cerrado)
 
 Vite + React + **Tiptap** (editor WYSIWYG, licencia MIT) + **Supabase** (Postgres + Auth + RLS)
-→ SPA instalable (manifest, sin service worker: ADR 0031) en **Cloudflare Workers** (solo assets), empaquetada con **Capacitor** para Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Dos excepciones server-side en Supabase Edge Functions: el **MCP remoto** con OAuth 2.1 nativo (ADR 0030) y `market`, que trae precios y TRM (ADR 0033).
+→ SPA instalable (manifest, sin service worker: ADR 0031) en **Cloudflare Workers** (solo assets), empaquetada con **Capacitor** para Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Dos excepciones server-side en Supabase Edge Functions: el **MCP remoto** con OAuth 2.1 nativo (ADR 0030) y `market`, que trae precios y resultados de empresas (ADR 0033).
 
 Terceros que reciben datos: **Sentry**, solo errores (sin Replay, sin PII), y **Cloudflare Web
 Analytics** (vitals, sin cookies, vía snippet JS). Analytics de uso (PostHog o similar) recién con un segundo
@@ -153,8 +153,6 @@ assets(id, user_id, symbol, name, kind, price, price_currency, price_source, pri
 operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, fee, rate, reason, import_key, deleted_at, created_at)
   -- Operación. type: 'buy' | 'sell' (quantity + price) | 'dividend' (amount).
   -- rate: Tasa de compra · import_key: clave de Importación, unique por usuario incluso borrada.
-trm(user_id, rate, source, fetched_at)
-  -- TRM vigente, una fila por usuario; la escribe la función `market`. Un cliente OAuth sólo la lee.
 ```
 
 - RLS en todas las tablas: `auth.uid() = user_id`.

@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router-dom"
 import { Investments } from "@/investments/investments"
 import { db } from "@/test/investments"
 import { renderApp } from "@/test/harness"
+import { stubTrm, trm } from "@/test/trm"
 import { xtbExport } from "@/test/xtb"
 
 vi.mock("@/core/store", async () => {
@@ -10,12 +11,10 @@ vi.mock("@/core/store", async () => {
   return { store: fakeStore() }
 })
 
-// La TRM es el borde del sistema: el día pedido va en la URL y sólo estos tienen publicación.
-const TRM: Record<string, string> = { "2025-02-11": "4118.00", "2025-02-20": "4080.50" }
-vi.stubGlobal("fetch", async (url: string) => {
-  const day = /vigenciadesde <= '([\d-]+)'/.exec(new URL(url).searchParams.get("$where") ?? "")?.[1]
-  return Response.json(day && TRM[day] ? [{ valor: TRM[day] }] : [])
-})
+stubTrm()
+
+// Sólo estos días tienen una TRM publicada.
+const TRM: Record<string, number> = { "2025-02-11": 4118, "2025-02-20": 4080.5 }
 
 const ABC = { ticker: "ABC.US", name: "Abecé" }
 const BUY = {
@@ -41,6 +40,7 @@ const ROWS = [
 beforeEach(() => {
   db.assets = []
   db.operations = []
+  trm.rate = (day) => TRM[day]
 })
 
 function open() {
@@ -139,4 +139,20 @@ test.each([
   expect(await dialog.findByRole("alert")).toHaveTextContent(message)
   expect(dialog.queryByRole("button", { name: "Importar" })).not.toBeInTheDocument()
   expect(db.operations).toEqual([])
+})
+
+test("si falla la primera fuente de TRM usa la segunda; con las dos caídas no importa ni usa la guardada", async () => {
+  trm.down = ["datos.gov.co"]
+  open()
+  const first = await choose(xtbExport([BUY]))
+  expect(await within(first).findByText("a $4.118")).toBeInTheDocument()
+  await close(first)
+
+  localStorage.setItem("octa:trm", JSON.stringify({ day: "2025-02-11", rate: 4118 }))
+  trm.down = ["datos.gov.co", "vercel.app"]
+  const second = await choose(xtbExport([BUY]))
+  expect(await within(second).findByRole("alert")).toHaveTextContent(
+    "No se pudo consultar la TRM de 2025-02-11",
+  )
+  expect(within(second).queryByRole("button", { name: "Importar" })).not.toBeInTheDocument()
 })

@@ -1,42 +1,52 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react"
-import { Route, Routes } from "react-router-dom"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
+import { TooltipProvider } from "@/core/ui/tooltip"
 import { Investments } from "@/investments/investments"
 import { asset, buy, db, market } from "@/test/investments"
 import { renderApp } from "@/test/harness"
+import { stubTrm, trm } from "@/test/trm"
 
 vi.mock("@/core/store", async () => {
   const { fakeStore } = await import("@/test/investments")
   return { store: fakeStore() }
 })
 
+stubTrm()
+
 const reset = () => {
   db.assets = []
   db.operations = []
-  db.trm = null
   market.refresh = async () => ({ updated: 0, failed: [] })
 }
 beforeEach(reset)
-afterEach(reset)
+afterEach(() => {
+  reset()
+  vi.useRealTimers()
+})
 
 // Hora local: la pantalla muestra la hora del navegador.
 const AT = new Date("2026-03-10T14:42").toISOString()
 const LATER = new Date("2026-03-11T09:05").toISOString()
 const priced = (over: Parameters<typeof asset>[0]) =>
   asset({ price_currency: "USD", price_source: "Alpaca", price_at: AT, ...over })
-const trm = (rate: number, fetched_at = AT) => ({
-  user_id: "u",
-  rate,
-  source: "datos.gov.co",
-  fetched_at,
-})
 
-function open(route = "/investments") {
-  renderApp(
-    <Routes>
-      <Route path="/investments/:assetId?" element={<Investments />} />
-    </Routes>,
-    {},
-    { route },
+const routes = (
+  <Routes>
+    <Route path="/investments/:assetId?" element={<Investments />} />
+  </Routes>
+)
+const open = (route = "/investments") => renderApp(routes, {}, { route })
+
+// Cerrar octa y abrirla de nuevo en el mismo navegador: `open` borra lo guardado.
+function reopen(route: string) {
+  cleanup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[route]}>
+        <TooltipProvider>{routes}</TooltipProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -49,7 +59,7 @@ test("el total del portafolio es la suma de sus filas, en USD y COP, con lo que 
   ]
   // Compradas a 4.000 pesos el dólar.
   db.operations = [buy("a", 10, 100), buy("k", 4, 40)]
-  db.trm = trm(3700)
+  trm.rate = () => 3700
   open()
 
   const nav = await list()
@@ -71,14 +81,13 @@ const refreshButton = () => screen.findByRole("button", { name: /Actualizar prec
 test("la cabecera muestra la hora de los precios, y el botón pide todo y trae lo nuevo", async () => {
   db.assets = [priced({ id: "a", name: "Apple", price: 110 })]
   db.operations = [buy("a", 10, 100)]
-  db.trm = trm(3700)
+  trm.rate = () => 3700
   const asked: boolean[] = []
   market.refresh = async (force) => {
     asked.push(force)
     if (!force) return { updated: 0, failed: [] }
     Object.assign(db.assets[0], { price: 120, price_at: LATER })
-    db.trm = trm(3700, LATER)
-    return { updated: 2, failed: [] }
+    return { updated: 1, failed: [] }
   }
   open()
 
@@ -92,22 +101,28 @@ test("la cabecera muestra la hora de los precios, y el botón pide todo y trae l
   expect(asked).toEqual([false, true])
   const nav = await list()
   expect(within(nav).getByRole("button", { name: /Apple/ })).toHaveTextContent("+US$200,00")
+
+  // La TRM también: la vuelve a pedir aunque ya tenga la de hoy.
+  trm.rate = () => 3800
+  fireEvent.click(button)
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "Todo" })).toHaveTextContent("TRM $3.800"),
+  )
 })
 
 test("la hora de los precios se ve una sola vez, en la cabecera", async () => {
   db.assets = [priced({ id: "a", name: "Apple", price: 110 })]
   db.operations = [buy("a", 10, 100)]
-  db.trm = trm(3700.5, LATER)
+  trm.rate = () => 3700.5
   open("/investments/a")
 
   const apple = await screen.findByRole("region", { name: "Apple" })
-  // La cabecera dice la del dato más viejo: todo lo demás es por lo menos así de nuevo.
   expect(await refreshButton()).toHaveTextContent("10 mar., 14:42")
   expect(document.body.textContent!.match(/\d\d:\d\d/g)).toEqual(["14:42"])
   // La de cada uno queda al pasar el mouse, con su fuente.
   expect(within(apple).getByTitle("Alpaca · 10 mar., 14:42")).toHaveTextContent("US$110,00")
-  const rate = within(apple).getByTitle("datos.gov.co · 11 mar., 09:05")
-  expect(rate).toHaveTextContent("TRM $3.700,5")
+  // La TRM es del día: sin fecha si es la de hoy.
+  expect(await within(apple).findByTitle("Superfinanciera")).toHaveTextContent(/^TRM \$3\.700,5$/)
 })
 
 test("sin ningún precio la cabecera lo dice; sin Activos no hay nada que actualizar", async () => {
@@ -126,7 +141,7 @@ test("sin ningún precio la cabecera lo dice; sin Activos no hay nada que actual
 test("si la fuente falla, queda el precio anterior con su hora y se ve el error", async () => {
   db.assets = [priced({ id: "a", name: "Apple", price: 110 })]
   db.operations = [buy("a", 10, 100)]
-  db.trm = trm(3700)
+  trm.rate = () => 3700
   // La función responde, pero Alpaca no: no toca el precio guardado.
   market.refresh = async () => ({ updated: 0, failed: ["Apple"] })
   open("/investments/a")
@@ -154,4 +169,89 @@ test("si la fuente falla, queda el precio anterior con su hora y se ve el error"
   market.refresh = async () => ({ updated: 0, failed: [] })
   fireEvent.click(await refreshButton())
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
+})
+
+// Mediodía en Colombia. Los precios son de las 14:42 del 10.
+const noon = (day: string) => vi.setSystemTime(new Date(`${day}T17:00:00Z`))
+
+function held() {
+  db.assets = [priced({ id: "a", name: "Apple", price: 110 })]
+  db.operations = [buy("a", 10, 100)]
+  trm.rate = () => 3700
+}
+
+test("si las dos fuentes de la TRM fallan, sigue la última buena, con su día y el error", async () => {
+  noon("2026-03-09")
+  held()
+  open("/investments/a")
+  const apple = await screen.findByRole("region", { name: "Apple" })
+  await within(apple).findByText("TRM $3.700")
+
+  noon("2026-03-12")
+  trm.down = ["datos.gov.co", "vercel.app"]
+  reopen("/investments/a")
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("No se actualizó: TRM.")
+  const again = screen.getByRole("region", { name: "Apple" })
+  expect(again).toHaveTextContent("TRM $3.700 del 9 mar.")
+  expect(within(again).getByRole("row", { name: /Valor/ })).toHaveTextContent("$4.070.000")
+  // La TRM es el dato más viejo.
+  expect(await refreshButton()).toHaveTextContent("9 mar.")
+
+  // Una compra necesita la tasa de su día: la guardada no sirve.
+  fireEvent.click(screen.getByRole("button", { name: "Operación" }))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  expect(screen.getByLabelText("COP por dólar")).toHaveValue(null)
+
+  // Vuelve la segunda fuente: el botón la trae y el aviso se va.
+  trm.down = ["datos.gov.co"]
+  trm.rate = () => 3800
+  fireEvent.click(await refreshButton())
+  await within(again).findByText("TRM $3.800")
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  expect(await refreshButton()).toHaveTextContent("10 mar., 14:42")
+})
+
+test("sin TRM ni guardada, las cifras en COP quedan vacías, nunca en cero", async () => {
+  held()
+  trm.down = ["datos.gov.co", "vercel.app"]
+  market.refresh = async () => ({ updated: 0, failed: ["Apple"] })
+  open("/investments/a")
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("No se actualizó: Apple, TRM.")
+  const apple = screen.getByRole("region", { name: "Apple" })
+  for (const name of [/Valor/, /Sin vender/, /Ganancia/])
+    expect(within(apple).getByRole("row", { name }).textContent).not.toMatch(/\d/)
+  expect(apple).not.toHaveTextContent("TRM")
+
+  market.refresh = async () => {
+    throw new Error("sin red")
+  }
+  fireEvent.click(await refreshButton())
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No se actualizaron los precios ni la TRM.",
+    ),
+  )
+})
+
+test("pide la TRM del día en Colombia una vez por día, y sólo si hay Operaciones", async () => {
+  // Ya es el 11 en UTC, pero sigue siendo el 10 en Colombia.
+  vi.setSystemTime(new Date("2026-03-11T02:00:00Z"))
+  held()
+  const asked = vi.fn((_day: string) => 3700)
+  trm.rate = asked
+  const { operations } = db
+  db.operations = []
+  open("/investments/a")
+  await screen.findByRole("region", { name: "Apple" })
+  await waitFor(async () => expect(await refreshButton()).toBeEnabled())
+  expect(asked).not.toHaveBeenCalled()
+
+  db.operations = operations
+  reopen("/investments/a")
+  await screen.findByText("TRM $3.700")
+  reopen("/investments/a")
+  await screen.findByText("TRM $3.700")
+  expect(asked.mock.calls).toEqual([["2026-03-10"]])
 })

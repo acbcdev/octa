@@ -227,12 +227,6 @@ test("snapshot falla si no puede leer las Operaciones, en vez de devolverlas vac
   await expect(store.snapshot()).rejects.toThrow("sin red")
 })
 
-test("snapshot trae la última TRM, o null si todavía no llegó ninguna", async () => {
-  expect((await store.snapshot()).trm).toBeNull()
-  tables.trm = [{ id: "u", rate: 4000 } as { id: string }]
-  expect((await store.snapshot()).trm).toMatchObject({ rate: 4000 })
-})
-
 test("importOperations guarda el lote en una sola llamada y propaga su error", async () => {
   const batch = [{ symbol: "AAPL", import_key: "k" } as ImportedOperation]
   rpc.mockResolvedValue({ data: ["k"], error: null })

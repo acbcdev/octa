@@ -2,9 +2,10 @@ import { asData } from "@/core/agent/prompt"
 import type { Snapshot } from "@/core/store/types"
 import type { Asset } from "@/core/types/database"
 import { heldText, money, rate, signed, type Cur } from "@/investments/format"
-import { assetSymbol, VERBS } from "@/investments/import"
+import { assetSymbol, VERBS, type ImportDeps } from "@/investments/import"
 import { portfolio, type Holding, type Total } from "@/investments/portfolio"
 import type { Gain, Money } from "@/investments/position"
+import { todayTrm, TRM_SOURCE } from "@/investments/trm"
 import {
   annualSeries,
   appraise,
@@ -22,7 +23,7 @@ import {
 // de una condición de Graham (dividendo ÷ precio y P/E × P/B lo devuelven). Sí salen la etiqueta y
 // cada condición como cumple / falla / sin dato. Los precios de crypto son de Binance y salen.
 
-export type InvestmentData = Pick<Snapshot, "assets" | "operations" | "trm">
+export type InvestmentData = Pick<Snapshot, "assets" | "operations">
 
 const NO_DATA = "sin dato"
 const KINDS = { stock: "accion", crypto: "crypto" }
@@ -109,14 +110,18 @@ function totalText(total: Total, stockHeld: boolean) {
   ].join("\n")
 }
 
-function portfolioText({ assets, operations, trm }: InvestmentData): string {
+async function portfolioText(
+  { assets, operations }: InvestmentData,
+  rateOn: ImportDeps["rateOn"],
+): Promise<string> {
+  const trm = await todayTrm(rateOn).catch(() => null)
   const { holdings, watched, total, excluded } = portfolio(assets, operations, trm?.rate ?? null)
   const stockHeld = holdings.some(
     (h) => h.asset.kind === "stock" && !h.position.incomplete && h.position.quantity > 0,
   )
   return [
     "De las Operaciones del usuario: Posición a costo promedio; en COP, cada una a su Tasa de compra.",
-    `TRM: ${trm ? `$${rate(trm.rate)} (${trm.source}, ${trm.fetched_at})` : NO_DATA}`,
+    `TRM: ${trm ? `$${rate(trm.rate)} (${TRM_SOURCE}, ${trm.day})` : NO_DATA}`,
     "Por los términos de Alpaca, de las acciones no salen por MCP el precio, el valor ni la ganancia sin vender, y ninguna ganancia que los incluya: se ven en la app.",
     "",
     ...(holdings.length ? [totalText(total, stockHeld)] : ["Sin Operaciones."]),
@@ -184,7 +189,8 @@ export const investmentTools = [
       "Portafolio de inversiones: por Activo, Posición, costo, ganancia vendida y dividendos en USD y COP, y las razones que anotó el usuario en sus Operaciones. De las crypto, además precio, valor y ganancia sin vender. De las acciones no salen el precio ni nada que lo use (términos de Alpaca).",
     schema: { type: "object", properties: {}, additionalProperties: false },
     risk: "read" as const,
-    run: (data: InvestmentData, _args: Record<string, unknown>) => portfolioText(data),
+    run: (data: InvestmentData, _args: Record<string, unknown>, rateOn: ImportDeps["rateOn"]) =>
+      portfolioText(data, rateOn),
   },
   {
     name: "get_company",

@@ -4,14 +4,16 @@ import { store } from "@/core/store"
 import type { OperationInput } from "@/core/store/types"
 import type { Asset, ImportedOperation, Operation } from "@/core/types/database"
 import { planImport } from "@/investments/import"
+import { useTodayTrm } from "@/investments/market.api"
 import { portfolio } from "@/investments/portfolio"
 import { trmOn } from "@/investments/trm"
 
 export function useInvestments() {
+  const { data: trm = null } = useTodayTrm()
   // Sin precio o sin TRM, el valor y la ganancia de lo que se tiene quedan vacíos.
   return useSnapshot((snap) => ({
-    ...portfolio(snap.assets, snap.operations, snap.trm?.rate ?? null),
-    trm: snap.trm,
+    ...portfolio(snap.assets, snap.operations, trm?.rate ?? null),
+    trm,
   }))
 }
 

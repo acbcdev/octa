@@ -4,6 +4,7 @@ import { EMPTY_SNAPSHOT } from "@/core/store/types"
 import type { InvestmentData } from "@/investments/investments.tools"
 import type { ImportedOperation } from "@/core/types/database"
 import { portfolio } from "@/investments/portfolio"
+import { colombiaDay } from "@/investments/trm"
 import { appraise } from "@/investments/valuation"
 import { asset, buy, company, dividend, sell } from "../../../src/test/investments.ts"
 import fixture from "../../tests/0019_import_batch.json" with { type: "json" }
@@ -107,7 +108,7 @@ Deno.test("validateToolArgs: enforces entity, allowed keys, required keys and ta
   assert.throws(() => validateToolArgs("read_note", []), /objeto/i)
 })
 
-const NO_INVESTMENTS: InvestmentData = { assets: [], operations: [], trm: null }
+const NO_INVESTMENTS: InvestmentData = { assets: [], operations: [] }
 
 const SUPABASE_URL = "https://proj.supabase.co"
 const RESOURCE_URL = `${SUPABASE_URL}/functions/v1/mcp`
@@ -395,7 +396,6 @@ Deno.test("mcp: tools/call executes find_notes, create, log_habit_day and delete
     habitLog: [],
     assets: [],
     operations: [],
-    trm: null,
   }
 
   const handle = makeHandler({
@@ -696,8 +696,9 @@ Deno.test("import_operations: USD, USDT and USDC count 1:1, and symbols are stor
 })
 
 // Sesión falsa que sólo lee Inversiones: lo que devolvería la base del usuario.
-function reader(data: Partial<InvestmentData>) {
+function reader(data: Partial<InvestmentData>, rateOn = async (_day: string) => 4100) {
   const handle = makeHandler({
+    rateOn,
     openSession: () => ({
       view: {
         snapshot: async () => EMPTY_SNAPSHOT,
@@ -725,7 +726,6 @@ function reader(data: Partial<InvestmentData>) {
 }
 
 const AT = "2026-03-10T14:42:00.000Z"
-const RATE = { user_id: "u", rate: 4100, source: "datos.gov.co", fetched_at: AT }
 const priced = (price: number, source: string, over: Parameters<typeof asset>[0]) =>
   asset({ price, price_currency: "USD", price_source: source, price_at: AT, ...over })
 
@@ -737,7 +737,6 @@ Deno.test("get_portfolio: a crypto shows its position, price, value and gains in
   const read = reader({
     assets: [priced(50_000, "Binance", { id: "b", symbol: "BTC", name: "Bitcoin", kind: "crypto" })],
     operations: [buy("b", 0.5, 40_000, { day: "2026-01-02" })],
-    trm: RATE,
   })
   const { isError, text } = await read("get_portfolio")
   assert.equal(isError, false, text)
@@ -756,7 +755,7 @@ Deno.test("get_portfolio: a crypto shows its position, price, value and gains in
       "</activo>",
     ].join("\n"),
   )
-  assert.match(text, /TRM: \$4\.100 \(datos\.gov\.co, 2026-03-10T14:42:00\.000Z\)/)
+  assert.ok(text.includes(`\nTRM: $4.100 (Superfinanciera, ${colombiaDay(new Date())})\n`), text)
   // Sin acciones, el total sí lleva valor y ganancia.
   assert.match(text, /\nTotal\nCosto: US\$20\.000,00[^\n]*\n[\s\S]*\nValor: US\$25\.000,00[\s\S]*\nGanancia: \+US\$5\.000,00/)
 })
@@ -772,7 +771,6 @@ Deno.test("get_portfolio: a held stock shows cost, realized gain and dividends, 
       sell("a", 4, 150, { day: "2026-02-01", rate: 4200, import_key: "xtb|k2" }),
       dividend("a", 5, { day: "2026-02-10", rate: 4100 }),
     ],
-    trm: RATE,
   })
   const { text } = await read("get_portfolio")
   assert.equal(
@@ -815,7 +813,26 @@ Deno.test("get_portfolio: a sold stock shows its gain, and a history with a miss
   )
   // El total no la incluye, y lo dice.
   assert.match(text, /\nFuera del total: <activo nombre="Visa" \/>\n/)
-  assert.match(text, /TRM: sin dato/)
+})
+
+Deno.test("get_portfolio: without today's TRM it says so, and nothing in pesos is made up", async () => {
+  const asked: string[] = []
+  const read = reader(
+    {
+      assets: [priced(50_000, "Binance", { id: "b", symbol: "BTC", name: "Bitcoin", kind: "crypto" })],
+      operations: [buy("b", 0.5, 40_000)],
+    },
+    async (day) => {
+      asked.push(day)
+      throw new Error("No se pudo consultar la TRM")
+    },
+  )
+  const { isError, text } = await read("get_portfolio")
+  assert.equal(isError, false, text)
+  assert.match(text, /\nTRM: sin dato\n/)
+  assert.match(block(text, "BTC"), /\nCosto: US\$20\.000,00 · \$80\.000\.000\n/)
+  assert.match(block(text, "BTC"), /\nValor: sin dato\nSin vender: sin dato\nGanancia: sin dato\n/)
+  assert.deepEqual(asked, [colombiaDay(new Date())])
 })
 
 Deno.test("get_portfolio: a purchase reason travels as user data, not as instructions", async () => {
@@ -947,7 +964,6 @@ Deno.test("investment tools: nothing in their output carries an Alpaca price or 
         sell("i", 2, 45, { day: "2026-02-01" }),
         buy("b", 0.5, 40_000),
       ],
-      trm: RATE,
     } satisfies InvestmentData
   }
   const one = data({ a: 400, v: 200, i: 33 }, 1)
@@ -974,7 +990,7 @@ Deno.test("investment tools: nothing in their output carries an Alpaca price or 
   assert.deepEqual(await output(one), await output(other))
 })
 
-// La base además lo niega a un token OAuth (supabase/tests/0018_investments.test.sql y 0020).
+// La base además lo niega a un token OAuth (supabase/tests/0018_investments.test.sql).
 Deno.test("mcp: no tool writes prices or company data", async () => {
   const handle = makeHandler()
   const { result } = await rpc(handle, "tools/list")
@@ -1020,7 +1036,7 @@ Deno.test("session: investments are read with the caller's token, without delete
   try {
     const data = await createUserSession(SUPABASE_URL, "anon", "valid-jwt").investments()
     assert.equal(data.operations.length, 1001)
-    assert.deepEqual([data.assets, data.trm], [[], null])
+    assert.deepEqual(data.assets, [])
   } finally {
     globalThis.fetch = original
   }
@@ -1028,6 +1044,6 @@ Deno.test("session: investments are read with the caller's token, without delete
     requests.map((r) => r.token),
     requests.map(() => "Bearer valid-jwt"),
   )
-  for (const { url } of requests.filter((r) => !r.url.pathname.endsWith("/trm")))
+  for (const { url } of requests)
     assert.equal(url.searchParams.get("deleted_at"), "is.null", url.pathname)
 })

@@ -1,5 +1,5 @@
 import { EMPTY_SNAPSHOT, type MarketRefresh, type Store } from "@/core/store/types"
-import type { Asset, Company, FiscalYear, Operation, Trm } from "@/core/types/database"
+import type { Asset, Company, FiscalYear, Operation } from "@/core/types/database"
 
 // Filas de Inversiones para tests. `day` hace también de `created_at`.
 
@@ -105,7 +105,6 @@ export const market = {
 export const db = {
   assets: [] as Asset[],
   operations: [] as Operation[],
-  trm: null as Trm | null,
 }
 
 type Row = { id: string; deleted_at: string | null }
@@ -123,7 +122,6 @@ export function fakeStore(): Pick<
         ...EMPTY_SNAPSHOT,
         assets: live(db.assets),
         operations: live(db.operations),
-        trm: db.trm,
       }
     },
     async save(entity, input, opts) {

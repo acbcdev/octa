@@ -5,20 +5,20 @@ import { importTool } from "@/investments/import"
 import { Investments } from "@/investments/investments"
 import { asset, buy, db, sell } from "@/test/investments"
 import { renderApp } from "@/test/harness"
+import { stubTrm, trm } from "@/test/trm"
 
 vi.mock("@/core/store", async () => {
   const { fakeStore } = await import("@/test/investments")
   return { store: fakeStore() }
 })
 
-// datos.gov.co es el borde del sistema: responde la TRM de cada día pedido.
-const TRM: Record<string, string> = { "2025-02-11": "4118.00", "2025-02-12": "4101.50" }
-vi.stubGlobal("fetch", async (url: string) => {
-  const day = /vigenciadesde <= '([\d-]+)'/.exec(new URL(url).searchParams.get("$where")!)![1]
-  return Response.json(TRM[day] ? [{ valor: TRM[day] }] : [])
-})
+stubTrm()
+
+// Las TRM de los días que se piden; ningún otro tiene una publicada.
+const TRM: Record<string, number> = { "2025-02-11": 4118, "2025-02-12": 4101.5 }
 
 beforeEach(() => {
+  trm.rate = (day) => TRM[day]
   db.assets = []
   db.operations = []
 })

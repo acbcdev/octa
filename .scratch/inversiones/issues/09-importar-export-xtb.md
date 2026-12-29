@@ -18,9 +18,9 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 - [x] Test: una orden ejecutada en partes suma la cantidad total. — MET src/investments/xtb.ts:38, src/investments/xtb.test.ts:108
 - [x] Las filas del archivo que no se importan (depósitos, ETFs, CFDs, otros mercados) se muestran con el motivo. — MET src/investments/import-xtb.tsx:85, src/investments/import-xtb.test.tsx:103, src/investments/xtb.test.ts:122
 - [x] Test: importar dos veces el mismo archivo no crea nada la segunda vez, y la pantalla lo dice. — MET src/investments/import-xtb.test.tsx:113
-- [x] Test: la misma Operación importada por el archivo y por el MCP tiene la misma clave de Importación. — MET src/investments/investments.api.ts:110, src/investments/xtb.test.ts:184
+- [x] Test: la misma Operación importada por el archivo y por el MCP tiene la misma clave de Importación. — MET src/investments/investments.api.ts:112, src/investments/xtb.test.ts:184
 - [x] Un archivo que no es un export de XTB muestra un error y no guarda nada. — MET src/investments/xtb.ts:85, src/investments/xtb.test.ts:153, src/investments/import-xtb.test.tsx:128
-- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/investments.api.ts:110, src/investments/import.ts:153, src/investments/import-xtb.test.tsx:88
+- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/investments.api.ts:112, src/investments/import.ts:153, src/investments/import-xtb.test.tsx:88
 
 ## Formato del export (visto en uno real, 2026-12-28)
 

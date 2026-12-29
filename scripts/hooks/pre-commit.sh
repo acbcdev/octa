@@ -43,7 +43,7 @@ while IFS= read -r f; do
       ;;
   esac
   case "$f" in
-    supabase/functions/market/*|supabase/functions/_shared/*|src/core/types/database.ts|src/investments/market.ts|src/investments/trm.ts|src/investments/valuation.ts)
+    supabase/functions/market/*|supabase/functions/_shared/*|src/core/types/database.ts|src/investments/market.ts|src/investments/valuation.ts)
       market_changed=1
       ;;
   esac

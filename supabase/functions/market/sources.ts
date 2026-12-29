@@ -10,7 +10,7 @@ const ALPACA = "https://data.alpaca.markets"
 const DAY = 86_400_000
 
 // YYYY-MM-DD del instante en esa zona horaria.
-export const dayIn = (timeZone: string, date: Date) =>
+const dayIn = (timeZone: string, date: Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(date)
 
 async function getJson<T>(sources: Sources, url: string, headers?: HeadersInit): Promise<T> {
