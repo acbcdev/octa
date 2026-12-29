@@ -19,8 +19,8 @@ export function NotebookCard({
   notebook: NotebookRow
   active: boolean
   onOpen: (notebook: NotebookRow) => void
-  onEdit: (notebook: NotebookRow) => void
-  onDelete: (id: string) => void
+  onEdit?: (notebook: NotebookRow) => void
+  onDelete?: (id: string) => void
 }) {
   const meta = [c.source, c.area].filter(Boolean).join(" · ")
 
@@ -50,13 +50,15 @@ export function NotebookCard({
         <span className="ml-auto min-w-0 truncate font-mono" title="Creado">
           {relativeDay(c.created_at)}
         </span>
-        <div className="opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:opacity-100">
-          <NotebookRowActions
-            notebook={c}
-            onEdit={() => onEdit(c)}
-            onDelete={() => onDelete(c.id)}
-          />
-        </div>
+        {onEdit && onDelete && (
+          <div className="opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:opacity-100">
+            <NotebookRowActions
+              notebook={c}
+              onEdit={() => onEdit(c)}
+              onDelete={() => onDelete(c.id)}
+            />
+          </div>
+        )}
       </div>
     </Card>
   )
