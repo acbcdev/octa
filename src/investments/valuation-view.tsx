@@ -128,7 +128,7 @@ const CHECK_VALUES: Record<Check["id"], (value: number, of?: number) => string> 
 const RESULTS = {
   true: { label: "Cumple", Icon: Passed, tone: "text-signal" },
   false: { label: "Falla", Icon: X, tone: "text-destructive" },
-  null: { label: "Sin dato", Icon: Minus, tone: "text-muted-foreground" },
+  null: { label: undefined, Icon: Minus, tone: "text-muted-foreground" },
 }
 
 function Graham({ checks }: { checks: Check[] }) {
@@ -142,7 +142,11 @@ function Graham({ checks }: { checks: Check[] }) {
           const { label, Icon, tone } = RESULTS[`${pass}`]
           return (
             <li key={id} className="flex min-h-8 items-center gap-2">
-              <Icon role="img" aria-label={label} className={cn("size-4 shrink-0", tone)} />
+              {/* Sin dato ya lo dice el texto: el ícono queda oculto para el lector de pantalla. */}
+              <Icon
+                {...(pass !== null && { role: "img", "aria-label": label })}
+                className={cn("size-4 shrink-0", tone)}
+              />
               <span className="min-w-0 flex-1">{CHECK_TITLES[id]}</span>
               <span className="mono shrink-0 text-right">
                 {pass === null ? "sin dato" : value !== null && CHECK_VALUES[id](value, of)}

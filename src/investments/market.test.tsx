@@ -94,17 +94,20 @@ test("la cabecera muestra la hora de los precios, y el botón pide todo y trae l
   expect(within(nav).getByRole("button", { name: /Apple/ })).toHaveTextContent("+US$200,00")
 })
 
-test("el detalle muestra el precio y la TRM, cada uno con su hora", async () => {
+test("la hora de los precios se ve una sola vez, en la cabecera", async () => {
   db.assets = [priced({ id: "a", name: "Apple", price: 110 })]
   db.operations = [buy("a", 10, 100)]
   db.trm = trm(3700.5, LATER)
   open("/inversiones/a")
 
   const apple = await screen.findByRole("region", { name: "Apple" })
-  expect(apple).toHaveTextContent("US$110,00 · 10 mar., 14:42")
-  expect(apple).toHaveTextContent("TRM $3.700,5 · 11 mar., 09:05")
   // La cabecera dice la del dato más viejo: todo lo demás es por lo menos así de nuevo.
   expect(await refreshButton()).toHaveTextContent("10 mar., 14:42")
+  expect(document.body.textContent!.match(/\d\d:\d\d/g)).toEqual(["14:42"])
+  // La de cada uno queda al pasar el mouse, con su fuente.
+  expect(within(apple).getByTitle("Alpaca · 10 mar., 14:42")).toHaveTextContent("US$110,00")
+  const rate = within(apple).getByTitle("datos.gov.co · 11 mar., 09:05")
+  expect(rate).toHaveTextContent("TRM $3.700,5")
 })
 
 test("sin ningún precio la cabecera lo dice; sin Activos no hay nada que actualizar", async () => {
@@ -131,7 +134,7 @@ test("si la fuente falla, queda el precio anterior con su hora y se ve el error"
   expect(await screen.findByRole("alert")).toHaveTextContent("No se actualizó: Apple.")
   const apple = screen.getByRole("region", { name: "Apple" })
   const unchanged = async () => {
-    expect(apple).toHaveTextContent("US$110,00 · 10 mar., 14:42")
+    expect(apple).toHaveTextContent("US$110,00")
     expect(within(apple).getByRole("row", { name: /Ganancia/ })).toHaveTextContent("+US$100,00")
     expect(await refreshButton()).toHaveTextContent("10 mar., 14:42")
   }

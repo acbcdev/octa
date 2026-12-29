@@ -1,4 +1,7 @@
 import "@testing-library/jest-dom"
+// Testing Library registra su `cleanup` al cargarse, y un módulo se carga una vez por proceso: sin
+// cargarlo acá, sin `--parallel` sólo el primer archivo desmonta entre tests y el DOM se acumula.
+import "@testing-library/react"
 
 // jsdom (29) no implementa layout ni ResizeObserver. Los stubs viven acá para no ensuciar el
 // código de la app con guardas que en un browser real nunca hacen falta.

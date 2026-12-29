@@ -71,6 +71,11 @@ function getSnapshot(): boolean {
   return listeners.size === 0 ? isOverlayOpen() : blocked
 }
 
+// Enter sobre un link del contenido es del link, no de la pantalla. Los de la barra lateral no
+// cuentan: tras un click el foco se queda ahí, y Enter tiene que seguir siendo de la pantalla.
+const onContentLink = (e: KeyboardEvent) =>
+  e.key === "Enter" && e.target instanceof Element && !!e.target.closest("main a[href]")
+
 // Wrapper sobre react-hotkeys-hook que bloquea el atajo cuando el foco está
 // dentro de un overlay modal (Dialog/AlertDialog/Drawer) o cuando cualquier
 // dialog está abierto (Radix porteado). NO pasar `enabled` como función que lea el
@@ -84,5 +89,7 @@ export function useSafeHotkeys(
 ) {
   const isBlocked = useSyncExternalStore(subscribe, getSnapshot)
   const enabled = (options?.enabled ?? true) && !isBlocked
-  return useHotkeys(keys, callback, { ...options, enabled }, deps as never)
+  // Antes del `preventDefault` de la librería, así el browser todavía abre el link.
+  const ignoreEventWhen = (e: KeyboardEvent) => onContentLink(e) || !!options?.ignoreEventWhen?.(e)
+  return useHotkeys(keys, callback, { ...options, enabled, ignoreEventWhen }, deps as never)
 }

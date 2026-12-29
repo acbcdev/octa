@@ -45,8 +45,9 @@ export type ImportDeps = {
   save(batch: ImportedOperation[]): Promise<string[]>
 }
 
+// Sin el `.US` y con la clase tras un punto: BRK-B y BRK.B son la misma acción.
 const symbolOf = ({ symbol }: Pick<Row, "symbol">) =>
-  symbol.trim().toUpperCase().replace(/\.US$/, "")
+  symbol.trim().toUpperCase().replace(/\.US$/, "").replace("-", ".")
 
 export const VERBS = { buy: "compra", sell: "venta", dividend: "dividendo" }
 // El monto de una compra o venta es cantidad × precio; un dividendo sólo tiene monto.

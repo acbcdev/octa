@@ -155,6 +155,10 @@ test("muestra cliente, origen de redirect_uri, scopes y explicación; Autorizar 
   expect(
     screen.getByText(/leer, crear, modificar y borrar tus notas, notebooks y hábitos/i),
   ).toBeInTheDocument()
+  // La migración 0018 le deja leer y escribir Activos y Operaciones: la pantalla lo dice.
+  expect(
+    screen.getByText(/leer, crear, modificar y borrar tus inversiones, incluidas las razones/i),
+  ).toBeInTheDocument()
   expect(screen.getByText(/solo si vos iniciaste esta conexión/i)).toBeInTheDocument()
   expect(screen.getByText("ana@example.com")).toBeInTheDocument()
 

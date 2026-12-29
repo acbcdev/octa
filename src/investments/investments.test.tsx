@@ -143,6 +143,14 @@ test("N abre Agregar activo", async () => {
   expect(await screen.findByRole("dialog", { name: "Agregar activo" })).toBeInTheDocument()
 })
 
+test("O abre el alta de Operación del Activo abierto", async () => {
+  db.assets = [asset({ id: "a", name: "Apple" })]
+  open("/inversiones/a")
+  await screen.findByRole("button", { name: "Operación" })
+  fireEvent.keyDown(document.body, { key: "o", code: "KeyO" })
+  expect(await screen.findByRole("form", { name: "Operación" })).toBeInTheDocument()
+})
+
 async function newOperation() {
   fireEvent.click(await screen.findByRole("button", { name: "Operación" }))
   return within(screen.getByRole("form", { name: "Operación" }))
@@ -533,6 +541,9 @@ test.each([
   { instrument: "stock", typed: "aapl", broker: "AAPL.US" },
   { instrument: "stock", typed: " AAPL.us ", broker: "AAPL.US" },
   { instrument: "stock", typed: "brk.b", broker: "BRK.B.US" },
+  // La clase con guion es la misma acción, venga del formulario o del archivo.
+  { instrument: "stock", typed: "BRK-B", broker: "BRK.B.US" },
+  { instrument: "stock", typed: "brk.b", broker: "BRK-B.US" },
   { instrument: "crypto", typed: "btc", broker: "BTC" },
 ] as const)(
   "el alta manual de \x27$typed\x27 guarda el mismo Activo que importar $broker",

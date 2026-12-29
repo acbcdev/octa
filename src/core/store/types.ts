@@ -91,7 +91,7 @@ export type Writable =
   | "habit_log"
   | "assets"
   | "operations"
-export type SoftDeletable = "notebooks" | "notes" | "habits" | "assets" | "operations"
+export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations"
 
 export type NotebookInput = {
   id?: string

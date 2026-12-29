@@ -58,7 +58,7 @@ test("el detalle muestra los dos métodos, su promedio, el margen y el Chequeo G
   expect(graham).toHaveTextContent("Chequeo Graham2 de 5")
   const check = (title: string) => {
     const item = row(title)
-    return [within(item).getByRole("img").getAttribute("aria-label"), item.textContent]
+    return [within(item).queryByRole("img")?.getAttribute("aria-label"), item.textContent]
   }
   expect(check("P/E × P/B ≤ 22,5")).toEqual(["Falla", "P/E × P/B ≤ 22,5126,15"])
   expect(check("Activos corrientes ≥ 2× pasivos")).toEqual([
@@ -66,8 +66,9 @@ test("el detalle muestra los dos métodos, su promedio, el margen y el Chequeo G
     "Activos corrientes ≥ 2× pasivos3×",
   ])
   // Con 7 años no se sabe si ganó 10 seguidos: no cuenta como falla.
+  // Lo dice el texto; un ícono con la misma etiqueta lo haría oír dos veces.
   expect(check("Ganancias 10 años seguidos")).toEqual([
-    "Sin dato",
+    undefined,
     "Ganancias 10 años seguidossin dato",
   ])
   expect(within(graham).getAllByRole("listitem")).toHaveLength(5)

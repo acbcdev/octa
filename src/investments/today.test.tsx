@@ -135,6 +135,27 @@ test("las líneas del desglose suman la ganancia total", async () => {
   expect(sum).toBe(pesos(value(total, "Ganancia").textContent!))
 })
 
+// Cifras con fracciones de peso: redondeadas una por una, las líneas no daban el total.
+test.each([
+  { state: "con acciones en la mano", sold: 4 },
+  { state: "con todo vendido", sold: 10 },
+])("las líneas suman la ganancia también con fracciones de peso, $state", async ({ sold }) => {
+  db.assets = [priced({ id: "a", name: "Apple", price: 110.000018 })]
+  db.operations = [
+    buy("a", 10, 100),
+    sell("a", sold, 150, { day: "2026-02-01", rate: 3900.00027 }),
+    dividend("a", 20, { day: "2026-03-01", rate: 3800.02 }),
+  ]
+  db.trm = trm(3700.0007)
+  open()
+
+  const total = await summary()
+  const sum = LINES.flatMap((term) => within(total).queryByText(term, { selector: "dt" }) ?? [])
+    .map((title) => pesos(title.nextElementSibling!.textContent!))
+    .reduce((a, b) => a + b, 0)
+  expect(sum).toBe(pesos(value(total, "Ganancia").textContent!))
+})
+
 test("una línea en cero no aparece", async () => {
   // Comprado a la TRM de hoy: ni dólar, ni ventas, ni dividendos.
   db.assets = [priced({ id: "a", name: "Apple", price: 110 })]
@@ -389,6 +410,25 @@ test("en Hoy va entre Hábitos y Notebooks", async () => {
   const at = (name: string) => headings.findIndex((text) => text!.startsWith(name))
   expect(at("Inversiones")).toBe(at("Hábitos") + 1)
   expect(at("Notebooks")).toBe(at("Inversiones") + 1)
+})
+
+test("Enter sobre un link de la sección es del link, no del atajo de Repaso", async () => {
+  fourLines()
+  // El Shell pone cada pantalla dentro de <main>.
+  renderApp(
+    <main>
+      <Review />
+    </main>,
+  )
+  const link = within(await section()).getByRole("link", { name: /^Apple/ })
+  const enter = { key: "Enter", code: "Enter" }
+
+  // fireEvent devuelve false si alguien hizo preventDefault: el browser no abriría el link.
+  link.focus()
+  expect(fireEvent.keyDown(link, enter)).toBe(true)
+  // Fuera de un link Enter sigue siendo de Repaso.
+  link.blur()
+  expect(fireEvent.keyDown(document.body, enter)).toBe(false)
 })
 
 test("no muestra el cambio del día: la sección es sólo esto", async () => {

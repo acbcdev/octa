@@ -5,11 +5,11 @@ import {
   ListToolsRequestSchema,
   type CallToolRequest,
 } from "@modelcontextprotocol/sdk/types.js"
-import { agentTools } from "@/agent/tools"
 import type { AgentView, Op } from "@/core/agent/tool"
-import { importTool, type ImportDeps } from "@/investments/import"
-import { investmentTools, type InvestmentData } from "@/investments/investments.tools"
+import type { ImportDeps } from "@/investments/import"
+import type { InvestmentData } from "@/investments/investments.tools"
 import { bearerToken, type VerifiedUser } from "../_shared/auth.ts"
+import { TOOLS } from "./tools.ts"
 import { validateToolArgs } from "./validation.ts"
 
 export type { VerifiedUser }
@@ -65,10 +65,10 @@ function createMcpServer(jwt: string, deps: McpHandlerDeps): Server {
   )
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: [...agentTools, ...investmentTools, { ...importTool, risk: "safe" as const }].map((t) => ({
+    tools: Array.from(TOOLS.values(), (t) => ({
       name: t.name,
       description: t.description + (WRITE_NOTICES[t.name] ?? ""),
-      inputSchema: t.schema as unknown as { type: "object" },
+      inputSchema: t.schema as { type: "object" },
       annotations: {
         readOnlyHint: t.risk === "read",
         destructiveHint: t.risk === "unsafe",
@@ -82,10 +82,8 @@ function createMcpServer(jwt: string, deps: McpHandlerDeps): Server {
       isError,
     })
 
-    const tool = agentTools.find((t) => t.name === req.params.name)
-    const reader = investmentTools.find((t) => t.name === req.params.name)
-    const isImport = req.params.name === importTool.name
-    if (!tool && !reader && !isImport) return text(`Tool desconocida: ${req.params.name}`, true)
+    const tool = TOOLS.get(req.params.name)
+    if (!tool) return text(`Tool desconocida: ${req.params.name}`, true)
 
     let args: Record<string, unknown>
     try {
@@ -96,20 +94,7 @@ function createMcpServer(jwt: string, deps: McpHandlerDeps): Server {
     }
 
     try {
-      const session = deps.openSession(jwt)
-      // Inversiones sólo existe en este servidor: el Agente del browser no la lee ni la propone.
-      if (reader) return text(reader.run(await session.investments(), args))
-      if (!tool) {
-        const save = session.importOperations
-        return text(await importTool.run(args, { rateOn: deps.rateOn, save }))
-      }
-      const ctx = { view: session.view, now: new Date() }
-      if (tool.risk === "read") {
-        return text(await tool.run(args, ctx))
-      }
-      const op = await tool.plan(args, ctx)
-      await session.applyOp(op)
-      return text(op.label)
+      return text(await tool.run(args, deps.openSession(jwt), deps))
     } catch (e) {
       return text(e instanceof Error ? e.message : JSON.stringify(e), true)
     }

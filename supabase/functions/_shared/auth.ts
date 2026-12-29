@@ -4,7 +4,12 @@ import { createClient } from "@supabase/supabase-js"
 export type VerifiedUser = { userId: string }
 
 export function bearerToken(req: Request): string | null {
-  return req.headers.get("authorization")?.match(/^Bearer\s+(\S.*)$/i)?.[1].trim() ?? null
+  return (
+    req.headers
+      .get("authorization")
+      ?.match(/^Bearer\s+(\S.*)$/i)?.[1]
+      .trim() ?? null
+  )
 }
 
 export async function verifyBearerToken(

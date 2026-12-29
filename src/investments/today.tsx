@@ -19,7 +19,7 @@ import {
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
 import { Excluded, FOCUS } from "@/investments/overview"
-import type { Holding, Portfolio } from "@/investments/portfolio"
+import { held, type Holding, type Portfolio } from "@/investments/portfolio"
 import { InvestmentsSkeleton } from "@/shell/skeletons"
 
 const TOP = 5
@@ -116,7 +116,13 @@ function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
     <div role="group" aria-label="Total" className="flex flex-col">
       <dl>
         <dt className="sr-only">Ganancia</dt>
-        <dd className={cn("text-2xl font-light whitespace-nowrap tabular-nums", tone(gain.cop))}>
+        {/* La misma letra que el total de la pantalla Inversiones. */}
+        <dd
+          className={cn(
+            "font-mono text-2xl font-semibold tracking-tight whitespace-nowrap",
+            tone(gain.cop),
+          )}
+        >
           {signed(gain.cop, "cop")}
         </dd>
       </dl>
@@ -127,8 +133,7 @@ function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
       </p>
       <dl className="mt-6">
         {lines
-          // Menos de un peso es cero: incluye el ruido del punto flotante.
-          .filter(([, n]) => Math.round(n) !== 0)
+          .filter(([, n]) => n !== 0)
           .map(([title, n]) => (
             <div key={title} className="flex h-8 items-center justify-between gap-3">
               <dt className="text-muted-foreground">{title}</dt>
@@ -151,7 +156,6 @@ function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
 }
 
 const worth = ({ position: p }: Holding) => (p.incomplete ? 0 : (p.value?.cop ?? 0))
-const held = ({ position: p }: Holding) => p.incomplete || p.quantity > 0
 
 // Dónde está la plata: la barra y los Activos de mayor valor. `whole` = valor total en COP; en cero
 // no se sabe cuánto vale nada, y se lista lo que se tiene como viene: lo que más costó primero.

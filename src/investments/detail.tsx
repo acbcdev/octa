@@ -4,7 +4,7 @@ import type { Asset, Trm } from "@/core/types/database"
 import { heldText, money, rate, signed, timeText, tone, type Cur } from "@/investments/format"
 import { Excluded } from "@/investments/overview"
 import type { Portfolio } from "@/investments/portfolio"
-import type { Statement } from "@/investments/position"
+import type { Money, Statement } from "@/investments/position"
 import { Valuation } from "@/investments/valuation-view"
 
 // Las cuentas de un Activo, o de todo el portafolio cuando no se pasa ninguno.
@@ -31,10 +31,13 @@ export function Detail({
           {asset?.name ?? "Todo"}
         </h2>
         {!asset && <Excluded names={portfolio.excluded} />}
+        {/* La hora se ve una sola vez, en la cabecera: la de cada dato queda al pasar el mouse. */}
         {asset?.price != null && asset.price_at && (
-          <p className="ml-auto font-mono text-sm" title={asset.price_source ?? undefined}>
-            {money(asset.price, "usd")}{" "}
-            <span className="text-xs text-muted-foreground">· {timeText(asset.price_at)}</span>
+          <p
+            className="ml-auto font-mono text-sm"
+            title={`${asset.price_source} · ${timeText(asset.price_at)}`}
+          >
+            {money(asset.price, "usd")}
           </p>
         )}
       </div>
@@ -52,8 +55,8 @@ export function Detail({
       )}
       {/* Con la que se pasó a pesos lo que se tiene. */}
       {figures && open && trm && (
-        <p className="mono-dim mt-3" title={trm.source}>
-          TRM ${rate(trm.rate)} · {timeText(trm.fetched_at)}
+        <p className="mono-dim mt-3" title={`${trm.source} · ${timeText(trm.fetched_at)}`}>
+          TRM ${rate(trm.rate)}
         </p>
       )}
       {/* Una crypto no tiene resultados que valorar. */}
@@ -66,8 +69,7 @@ export function Detail({
   )
 }
 
-const has = (gain: { usd: number; cop: number }) =>
-  Math.abs(gain.usd) > 1e-8 || Math.abs(gain.cop) > 1e-8
+const has = (gain: Money) => Math.abs(gain.usd) > 1e-8 || Math.abs(gain.cop) > 1e-8
 
 function Figures({ figures, open }: { figures: Statement; open: boolean }) {
   const { total } = figures

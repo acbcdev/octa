@@ -219,6 +219,9 @@ function ConsentBody({
         <Permission allowed>
           Podrá leer, crear, modificar y borrar tus notas, notebooks y hábitos
         </Permission>
+        <Permission allowed>
+          Podrá leer, crear, modificar y borrar tus inversiones, incluidas las razones de compra
+        </Permission>
         {identity.length > 0 && (
           <Permission allowed>Podrá ver tu {LIST_FORMAT.format(identity)}</Permission>
         )}

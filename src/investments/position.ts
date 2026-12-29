@@ -1,4 +1,5 @@
 import type { Operation, Split } from "@/core/types/database"
+import { splitFactor } from "@/investments/market"
 
 // Ganancia en las dos monedas. En COP se separa lo que vino del Activo de lo que vino del dólar:
 // `cop = asset + dollar`.
@@ -33,13 +34,13 @@ export const add = (a: Gain, b: Gain): Gain => ({
 })
 
 // Lo que entró contra lo que costó, con el dólar a `rate`. El costo en dólares revaluado a esa tasa
-// menos los pesos que costó es la parte del dólar; el resto es del Activo.
-const gain = (proceeds: number, cost: Money, rate: number): Gain => ({
-  usd: proceeds - cost.usd,
-  cop: proceeds * rate - cost.cop,
-  asset: (proceeds - cost.usd) * rate,
-  dollar: cost.usd * rate - cost.cop,
-})
+// menos los pesos que costó es la parte del dólar; el resto es del Activo. La ganancia en COP sale en
+// pesos enteros: así las líneas de un desglose dan el total que se ve.
+const gain = (proceeds: number, cost: Money, rate: number): Gain => {
+  const cop = Math.round(proceeds * rate - cost.cop)
+  const dollar = Math.round(cost.usd * rate - cost.cop)
+  return { usd: proceeds - cost.usd, cop, asset: cop - dollar, dollar }
+}
 
 // Lo que movió una Operación, en dólares. La comisión sube lo que cuesta una compra y baja lo que
 // deja una venta o un dividendo.
@@ -72,7 +73,7 @@ export function position(operations: Operation[], { price, trm, splits }: Market
       continue
     }
     // Un split multiplica las unidades previas; el monto pagado no cambia.
-    const units = splits.reduce((n, s) => (op.day < s.day ? n * s.ratio : n), op.quantity)
+    const units = op.quantity * splitFactor(splits, op.day)
     if (op.type === "buy") {
       const paid = netUsd(op)
       quantity += units

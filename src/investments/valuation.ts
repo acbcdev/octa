@@ -1,4 +1,5 @@
 import type { Asset, Company, Filed, Split } from "@/core/types/database"
+import { splitFactor } from "@/investments/market"
 
 // Un año fiscal con las cifras por acción en las acciones de hoy. null = sin dato.
 export type Year = {
@@ -17,14 +18,12 @@ export type Year = {
 }
 
 export function annualSeries({ years }: Company, splits: Split[]): Year[] {
-  // Cuántas acciones de hoy es una de `day`.
-  const factor = (day: string) => splits.reduce((n, s) => (day < s.day ? n * s.ratio : n), 1)
   // Se ajusta por la fecha de presentación, no por el año fiscal: un 10-K posterior a un split ya
   // trae reexpresados los años anteriores.
-  const perShare = (value: Filed | null) => value && value.val / factor(value.filed)
+  const perShare = (value: Filed | null) => value && value.val / splitFactor(splits, value.filed)
 
   return years.map((y) => {
-    const shares = y.shares && y.shares.val * factor(y.shares.filed)
+    const shares = y.shares && y.shares.val * splitFactor(splits, y.shares.filed)
     return {
       end: y.end,
       eps: perShare(y.eps),
@@ -38,7 +37,7 @@ export function annualSeries({ years }: Company, splits: Split[]): Year[] {
       dividend: perShare(y.dividend),
       paysDividend: y.paysDividend,
       // El cierre del mes ya trae los splits que rigieron dentro de ese mes.
-      close: y.close && y.close.price / factor(`${y.close.month}-31`),
+      close: y.close && y.close.price / splitFactor(splits, `${y.close.month}-31`),
     }
   })
 }
@@ -93,7 +92,7 @@ function median(values: number[]) {
 }
 
 // Los `n` años que terminan en `years[i]`, si están todos y son seguidos.
-function run(years: Year[], i: number, n: number) {
+function consecutiveYears(years: Year[], i: number, n: number) {
   const last = years.slice(Math.max(0, i - n + 1), i + 1)
   const oneYear = (from: Year, to: Year) => {
     const days = (Date.parse(to.end) - Date.parse(from.end)) / 86_400_000
@@ -106,7 +105,7 @@ type PerShare = (y: Year) => number | null
 
 // Promedio de los 3 años que terminan en `years[i]`.
 function average3(years: Year[], i: number, of: PerShare) {
-  const values = run(years, i, 3)?.map(of)
+  const values = consecutiveYears(years, i, 3)?.map(of)
   return values?.every((v) => v !== null) ? mean(values) : null
 }
 
@@ -132,7 +131,7 @@ function financial(sic: string | null) {
 function graham(years: Year[], price: number): Check[] {
   const i = years.length - 1
   const latest = years[i]
-  const decade = run(years, i, 10)
+  const decade = consecutiveYears(years, i, 10)
   const check = (id: Check["id"], pass: boolean | null, value: number | null = null): Check => ({
     id,
     pass,
