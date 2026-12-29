@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react"
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/core/lib/utils"
@@ -37,7 +37,10 @@ type Start = { id: string; source: Source; plan: Plan; already: ReadonlySet<stri
 
 // El botón abre el selector de archivos; el dialog sólo se abre con un archivo que se pudo leer. Lo
 // que falla y lo que sale bien se avisa con un toast.
-export function ImportFile() {
+export type ImportHandle = { pick: (file: File) => void }
+
+// `hero` es el botón del estado vacío: principal, grande y con texto también en el celular.
+export function ImportFile({ ref, hero }: { ref?: React.Ref<ImportHandle>; hero?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLDivElement>(null)
   // Queda al cerrar: si no, el dialog se vacía mientras se va.
@@ -66,18 +69,26 @@ export function ImportFile() {
     }
   }
 
+  // Un archivo soltado fuera del botón, salvo que ya haya uno en curso.
+  useImperativeHandle(ref, () => ({
+    pick: (file) => {
+      if (!reading && !save.isPending) pick(file)
+    },
+  }))
+
   return (
     <>
       <Button
-        variant="secondary"
+        variant={hero ? "default" : "secondary"}
+        size={hero ? "lg" : "default"}
         onClick={() => input.current!.click()}
         disabled={reading || save.isPending}
         aria-busy={reading}
         aria-label="Importar"
-        className="max-md:size-11 max-md:px-0"
+        className={hero ? "max-md:h-11" : "max-md:size-11 max-md:px-0"}
       >
         {reading ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <Upload />}
-        <span className="max-md:hidden">Importar</span>
+        <span className={cn(!hero && "max-md:hidden")}>Importar</span>
       </Button>
       <FileInput ref={input} label="Archivo del broker" onPick={pick} hidden />
       <Drialog open={open} onOpenChange={setOpen}>
@@ -110,15 +121,22 @@ export function ImportFile() {
                 saving={save.isPending}
                 onPick={pick}
                 onSave={(plan, rows) =>
-                  save.mutate(
-                    { broker: plan.broker.toLowerCase(), rows, already: start.already },
-                    {
-                      onSuccess: () => {
+                  // mutateAsync: importar desde el estado vacío desmonta este botón, y los
+                  // callbacks de `mutate` no corren en un componente desmontado.
+                  save
+                    .mutateAsync({
+                      broker: plan.broker.toLowerCase(),
+                      rows,
+                      already: start.already,
+                    })
+                    .then(
+                      () => {
                         if (start.source.kind === "table") rememberPlan(start.source, plan)
                         setOpen(false)
                       },
-                    },
-                  )
+                      // El error ya lo avisa la mutación.
+                      () => {},
+                    )
                 }
               />
             )}

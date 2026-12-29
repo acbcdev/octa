@@ -104,6 +104,19 @@ const rowsOf = (dialog: HTMLElement) =>
         .map((c) => c.textContent.replace("feb.", "feb")),
     )
 
+test("sin Activos, soltar el archivo en la página abre la importación", async () => {
+  open()
+  const title = await screen.findByRole("heading", { name: "Traé tus inversiones" })
+  const dataTransfer = { types: ["Files"], files: [xtbExport(ROWS)] }
+
+  fireEvent.dragOver(title, { dataTransfer })
+  expect(title).toHaveTextContent("Soltalo.")
+  fireEvent.drop(title, { dataTransfer })
+
+  await screen.findByRole("dialog", { name: "Importar" })
+  expect(title).toHaveTextContent("Traé tus inversiones")
+})
+
 test("muestra cuántas Operaciones son nuevas antes de guardar, y guarda esas mismas al confirmar", async () => {
   open()
   const dialog = await choose(xtbExport(ROWS))

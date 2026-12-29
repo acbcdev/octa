@@ -38,7 +38,7 @@ const list = () => screen.findByRole("navigation", { name: "Activos" })
 test("sin Activos se ve el estado vacío", async () => {
   open()
 
-  expect(await screen.findByText("Sin activos.")).toBeInTheDocument()
+  expect(await screen.findByRole("heading", { name: "Traé tus inversiones" })).toBeInTheDocument()
 })
 
 test("lista cada Activo con cantidad y costo promedio; sin precio la ganancia queda vacía", async () => {

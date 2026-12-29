@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
-import { ChartNoAxesColumn, ChevronLeft, CircleAlert, Plus, RotateCw } from "lucide-react"
+import { ChevronLeft, CircleAlert, Plus, RotateCw } from "lucide-react"
 import { useIsMobile } from "@/core/hooks/use-mobile"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { cn } from "@/core/lib/utils"
@@ -8,7 +8,6 @@ import { store } from "@/core/store"
 import { Badge } from "@/core/ui/badge"
 import { Button } from "@/core/ui/button"
 import { Card } from "@/core/ui/card"
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
 import { Skeleton } from "@/core/ui/skeleton"
 import { AddAsset } from "@/investments/add-asset"
 import { Detail } from "@/investments/detail"
@@ -16,6 +15,7 @@ import { pricesAt } from "@/investments/format"
 import { ImportFile } from "@/investments/import-file"
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
+import { NoAssets } from "@/investments/no-assets"
 import { Operations } from "@/investments/operations"
 import { ALL, Overview } from "@/investments/overview"
 import type { Portfolio as PortfolioData } from "@/investments/portfolio"
@@ -83,9 +83,10 @@ function Account() {
     ignoreEventWhen: (e) => e.defaultPrevented,
   })
 
+  const empty = !!data && assets.length === 0
   return (
     <div ref={measure} className={PAGE}>
-      <header className="mb-6 flex items-center gap-2 max-md:mb-4 max-md:flex-wrap">
+      <header className="mb-6 flex min-h-9 items-center gap-2 max-md:mb-4 max-md:flex-wrap">
         <h1 className={cn(TITLE, "mr-auto")}>Inversiones</h1>
         {assets.length > 0 && (
           <Button
@@ -103,16 +104,20 @@ function Account() {
             {pricesAt(assets, data?.trm)}
           </Button>
         )}
-        <ImportFile />
-        <Button
-          variant="secondary"
-          onClick={() => setAdding(true)}
-          aria-label="Agregar activo"
-          className="max-md:size-11 max-md:px-0"
-        >
-          <Plus />
-          <span className="max-md:hidden">Agregar activo</span>
-        </Button>
+        {data && !empty && (
+          <>
+            <ImportFile />
+            <Button
+              variant="secondary"
+              onClick={() => setAdding(true)}
+              aria-label="Agregar activo"
+              className="max-md:size-11 max-md:px-0"
+            >
+              <Plus />
+              <span className="max-md:hidden">Agregar activo</span>
+            </Button>
+          </>
+        )}
       </header>
       {marketError && (
         <p role="alert" className="-mt-4 mb-6 flex items-start gap-2 text-sm">
@@ -122,15 +127,8 @@ function Account() {
       )}
       {!data ? (
         <Loading stacked={stacked} />
-      ) : assets.length === 0 ? (
-        <Empty className="hatch rounded-xl bg-card py-12 shadow-card">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ChartNoAxesColumn />
-            </EmptyMedia>
-            <EmptyTitle>Sin activos.</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
+      ) : empty ? (
+        <NoAssets onAdd={() => setAdding(true)} />
       ) : (
         <Portfolio
           data={data}
