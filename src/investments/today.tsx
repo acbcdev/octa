@@ -127,8 +127,7 @@ function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
       </p>
       <dl className="mt-6">
         {lines
-          // Menos de un peso es cero: incluye el ruido del punto flotante.
-          .filter(([, n]) => Math.round(n) !== 0)
+          .filter(([, n]) => n !== 0)
           .map(([title, n]) => (
             <div key={title} className="flex h-8 items-center justify-between gap-3">
               <dt className="text-muted-foreground">{title}</dt>
