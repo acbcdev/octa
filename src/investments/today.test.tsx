@@ -412,6 +412,25 @@ test("en Hoy va entre Hábitos y Notebooks", async () => {
   expect(at("Notebooks")).toBe(at("Inversiones") + 1)
 })
 
+test("Enter sobre un link de la sección es del link, no del atajo de Repaso", async () => {
+  fourLines()
+  // El Shell pone cada pantalla dentro de <main>.
+  renderApp(
+    <main>
+      <Review />
+    </main>,
+  )
+  const link = within(await section()).getByRole("link", { name: /^Apple/ })
+  const enter = { key: "Enter", code: "Enter" }
+
+  // fireEvent devuelve false si alguien hizo preventDefault: el browser no abriría el link.
+  link.focus()
+  expect(fireEvent.keyDown(link, enter)).toBe(true)
+  // Fuera de un link Enter sigue siendo de Repaso.
+  link.blur()
+  expect(fireEvent.keyDown(document.body, enter)).toBe(false)
+})
+
 test("no muestra el cambio del día: la sección es sólo esto", async () => {
   fourLines()
   open()

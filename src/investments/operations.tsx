@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Plus, Trash2 } from "lucide-react"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
+import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { todayKey } from "@/core/lib/day"
 import { cn } from "@/core/lib/utils"
 import type { Asset, Currency, Operation } from "@/core/types/database"
@@ -28,6 +29,11 @@ export function Operations({ holdings, asset }: { holdings: Holding[]; asset?: A
   const [editing, setEditing] = useState<string | null>(null)
   const close = () => setEditing(null)
   const remove = useDeleteOperation()
+  // preventDefault: si no, la "o" se escribiría en el campo que toma el foco.
+  useSafeHotkeys("o", () => setEditing("new"), {
+    preventDefault: true,
+    enabled: !!asset && editing === null,
+  })
   const rows = holdings
     .filter((h) => !asset || h.asset.id === asset.id)
     .flatMap((h) => h.operations.map((op) => ({ op, symbol: h.asset.symbol })))

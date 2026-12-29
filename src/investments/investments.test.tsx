@@ -143,6 +143,14 @@ test("N abre Agregar activo", async () => {
   expect(await screen.findByRole("dialog", { name: "Agregar activo" })).toBeInTheDocument()
 })
 
+test("O abre el alta de Operación del Activo abierto", async () => {
+  db.assets = [asset({ id: "a", name: "Apple" })]
+  open("/inversiones/a")
+  await screen.findByRole("button", { name: "Operación" })
+  fireEvent.keyDown(document.body, { key: "o", code: "KeyO" })
+  expect(await screen.findByRole("form", { name: "Operación" })).toBeInTheDocument()
+})
+
 async function newOperation() {
   fireEvent.click(await screen.findByRole("button", { name: "Operación" }))
   return within(screen.getByRole("form", { name: "Operación" }))
