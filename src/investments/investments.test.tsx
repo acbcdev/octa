@@ -35,6 +35,12 @@ function open(route = "/investments") {
 
 const list = () => screen.findByRole("navigation", { name: "Activos" })
 
+test("sin Activos se ve el estado vacío", async () => {
+  open()
+
+  expect(await screen.findByText("Sin activos.")).toBeInTheDocument()
+})
+
 test("lista cada Activo con cantidad y costo promedio; sin precio la ganancia queda vacía", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
   db.operations = [buy("a", 10, 100), buy("a", 10, 200)]

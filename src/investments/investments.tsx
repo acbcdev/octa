@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
-import { ChevronLeft, CircleAlert, Plus, RotateCw } from "lucide-react"
+import { ChartNoAxesColumn, ChevronLeft, CircleAlert, Plus, RotateCw } from "lucide-react"
 import { useIsMobile } from "@/core/hooks/use-mobile"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { cn } from "@/core/lib/utils"
@@ -8,6 +8,7 @@ import { store } from "@/core/store"
 import { Badge } from "@/core/ui/badge"
 import { Button } from "@/core/ui/button"
 import { Card } from "@/core/ui/card"
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
 import { Skeleton } from "@/core/ui/skeleton"
 import { AddAsset } from "@/investments/add-asset"
 import { Detail } from "@/investments/detail"
@@ -121,17 +122,24 @@ function Account() {
       )}
       {!data ? (
         <Loading stacked={stacked} />
+      ) : assets.length === 0 ? (
+        <Empty className="hatch rounded-xl bg-card py-12 shadow-card">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ChartNoAxesColumn />
+            </EmptyMedia>
+            <EmptyTitle>Sin activos.</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        assets.length > 0 && (
-          <Portfolio
-            data={data}
-            assets={assets}
-            assetId={assetId}
-            stacked={stacked}
-            onSelect={select}
-            onBack={back}
-          />
-        )
+        <Portfolio
+          data={data}
+          assets={assets}
+          assetId={assetId}
+          stacked={stacked}
+          onSelect={select}
+          onBack={back}
+        />
       )}
       <AddAsset
         open={adding}
