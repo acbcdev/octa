@@ -105,11 +105,37 @@ const rowError = (row: ImportRow, i: number, problem: string) =>
     `fila ${i + 1} (${VERBS[row.type]} ${symbolOf(row)} ${row.day}): ${problem}. No se guardó ninguna fila.`,
   )
 
-// Valida el lote y le pone Tasa de compra y clave de Importación. No escribe nada.
+// La clave de Importación de cada fila. Sale de lo que dice el archivo (día, símbolo, tipo, cantidad y
+// monto) más un contador: dos compras iguales el mismo día son dos Operaciones. Por el contador hay
+// que pasar siempre el archivo entero, no sólo sus filas nuevas.
+export function importKeys(broker: string, rows: ImportRow[]): string[] {
+  const seen = new Map<string, number>()
+  return rows.map((row) => {
+    const total = row.amount ?? row.quantity! * row.price!
+    const base = [
+      broker,
+      row.day,
+      symbolOf(row),
+      row.type,
+      row.quantity?.toFixed(8),
+      total.toFixed(2),
+    ].join("|")
+    const nth = (seen.get(base) ?? 0) + 1
+    seen.set(base, nth)
+    return `${base}|${nth}`
+  })
+}
+
+// Días que se consultan a la vez: un historial de años son cientos, y juntos vencerían en la cola.
+const RATES_AT_ONCE = 8
+
+// Valida el lote y le pone Tasa de compra y clave de Importación. No escribe nada. Las filas cuya
+// clave está en `already` quedan afuera.
 export async function planImport(
   broker: string,
   rows: ImportRow[],
   rateOn: ImportDeps["rateOn"],
+  already: ReadonlySet<string> = new Set(),
 ): Promise<ImportedOperation[]> {
   // Las reglas primero, sin red: un lote inválido no consulta la TRM.
   rows.forEach((row, i) => {
@@ -117,47 +143,38 @@ export async function planImport(
     if (problem) throw rowError(row, i, problem)
   })
 
-  const rates = new Map<string, Promise<number>>()
-  const rateFor = (day: string) => rates.get(day) ?? rates.set(day, rateOn(day)).get(day)!
+  const keys = importKeys(broker, rows)
+  const added = rows.flatMap((row, i) => (already.has(keys[i]) ? [] : [{ row, i }]))
 
-  // Contador de idénticas dentro del lote: dos compras iguales el mismo día son dos Operaciones.
-  const seen = new Map<string, number>()
+  const rates = new Map<string, number>()
+  const undated = added.filter(({ row }) => row.rate === undefined)
+  const first = [...new Map(undated.toReversed().map((at) => [at.row.day, at])).values()]
+  for (let from = 0; from < first.length; from += RATES_AT_ONCE)
+    await Promise.all(
+      first.slice(from, from + RATES_AT_ONCE).map(async ({ row, i }) => {
+        const rate = await rateOn(row.day).catch((e: Error) => {
+          throw rowError(row, i, e.message)
+        })
+        rates.set(row.day, rate)
+      }),
+    )
 
-  return Promise.all(
-    rows.map(async (row, i) => {
-      const symbol = symbolOf(row)
-      const quantity = row.quantity ?? null
-      const price = row.price ?? null
-      const amount = row.amount ?? null
-      // La clave sale de lo que dice el archivo: día, símbolo, tipo, cantidad y monto.
-      const total = amount ?? quantity! * price!
-      const base = [broker, row.day, symbol, row.type, quantity?.toFixed(8), total.toFixed(2)].join(
-        "|",
-      )
-      const nth = (seen.get(base) ?? 0) + 1
-      seen.set(base, nth)
-      return {
-        // `problemOf` ya rechazó etf y cfd.
-        kind: row.instrument as AssetKind,
-        symbol,
-        name: row.name ?? symbol,
-        type: row.type,
-        day: row.day,
-        quantity,
-        price,
-        amount,
-        currency: row.currency,
-        fee: row.fee ?? 0,
-        rate:
-          row.rate ??
-          (await rateFor(row.day).catch((e: Error) => {
-            throw rowError(row, i, e.message)
-          })),
-        reason: row.reason?.trim() || null,
-        import_key: `${base}|${nth}`,
-      }
-    }),
-  )
+  return added.map(({ row, i }) => ({
+    // `problemOf` ya rechazó etf y cfd.
+    kind: row.instrument as AssetKind,
+    symbol: symbolOf(row),
+    name: row.name ?? symbolOf(row),
+    type: row.type,
+    day: row.day,
+    quantity: row.quantity ?? null,
+    price: row.price ?? null,
+    amount: row.amount ?? null,
+    currency: row.currency,
+    fee: row.fee ?? 0,
+    rate: row.rate ?? rates.get(row.day)!,
+    reason: row.reason?.trim() || null,
+    import_key: keys[i],
+  }))
 }
 
 const rowSchema = {
