@@ -1,6 +1,5 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": ["prototypes/**"],
   "plugins": ["typescript", "unicorn", "oxc", "react"],
   "options": {
     "reportUnusedDisableDirectives": "error"

@@ -1,5 +1,6 @@
 import { dayKey } from "@/core/lib/day-key"
 import type { Asset, Operation, Trm } from "@/core/types/database"
+import type { Money } from "@/investments/position"
 
 // Cifras de Inversiones. La pantalla y la sección de Hoy formatean igual.
 
@@ -41,7 +42,7 @@ export const units = (n: number) => UNITS.format(n)
 export const rate = (n: number) => RATE.format(n)
 
 // Lo que se tiene y su costo promedio en dólares. null = hoy no se tiene nada.
-export const heldText = ({ quantity, cost }: { quantity: number; cost: { usd: number } }) =>
+export const heldText = ({ quantity, cost }: { quantity: number; cost: Money }) =>
   quantity > 0 ? `${units(quantity)} a ${price(cost.usd / quantity, "USD")}` : null
 
 // Un precio en la moneda original de la Operación.

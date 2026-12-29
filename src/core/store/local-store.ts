@@ -381,7 +381,7 @@ export function localStore(): Store {
     // Soft delete (ADR 0002): la fila nunca sale del array, se le pone `deleted_at`. Si acá se
     // borrara de verdad, los dos adapters dejarían de significar lo mismo.
     async softDelete(entity, id) {
-      if (entity === "assets" || entity === "operations") throw new Error(INVESTMENTS_LOCAL_ERROR)
+      if (entity === "operations") throw new Error(INVESTMENTS_LOCAL_ERROR)
       write(
         entity,
         read(entity).map((row) => (row.id === id ? { ...row, deleted_at: now() } : row)),

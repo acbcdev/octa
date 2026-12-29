@@ -4,7 +4,7 @@ import type { Asset, Trm } from "@/core/types/database"
 import { heldText, money, rate, signed, timeText, tone, type Cur } from "@/investments/format"
 import { Excluded } from "@/investments/overview"
 import type { Portfolio } from "@/investments/portfolio"
-import type { Statement } from "@/investments/position"
+import type { Money, Statement } from "@/investments/position"
 import { Valuation } from "@/investments/valuation-view"
 
 // Las cuentas de un Activo, o de todo el portafolio cuando no se pasa ninguno.
@@ -69,8 +69,7 @@ export function Detail({
   )
 }
 
-const has = (gain: { usd: number; cop: number }) =>
-  Math.abs(gain.usd) > 1e-8 || Math.abs(gain.cop) > 1e-8
+const has = (gain: Money) => Math.abs(gain.usd) > 1e-8 || Math.abs(gain.cop) > 1e-8
 
 function Figures({ figures, open }: { figures: Statement; open: boolean }) {
   const { total } = figures

@@ -43,9 +43,9 @@ const byRelevance = (a: Holding, b: Holding) =>
   costUsd(b) - costUsd(a) ||
   a.asset.name.localeCompare(b.asset.name)
 
-const money = (values: Money[]) =>
+const sumMoney = (values: Money[]) =>
   values.reduce((a, b) => ({ usd: a.usd + b.usd, cop: a.cop + b.cop }), { usd: 0, cop: 0 })
-const gains = (values: Gain[]) => values.reduce(add, ZERO)
+const sumGains = (values: Gain[]) => values.reduce(add, ZERO)
 
 function totals(holdings: Holding[]): { total: Total; counted: Holding[] } {
   const complete = holdings.filter(isComplete)
@@ -60,13 +60,13 @@ function totals(holdings: Holding[]): { total: Total; counted: Holding[] } {
     counted,
     total: {
       open: open.length > 0,
-      cost: money(rows.map((p) => p.cost)),
-      bought: money(rows.map((p) => p.bought)),
-      realized: gains(rows.map((p) => p.realized)),
-      dividends: gains(rows.map((p) => p.dividends)),
-      value: known ? money(rows.map((p) => p.value!)) : null,
-      unrealized: known ? gains(rows.map((p) => p.unrealized!)) : null,
-      total: known ? gains(rows.map((p) => p.total!)) : null,
+      cost: sumMoney(rows.map((p) => p.cost)),
+      bought: sumMoney(rows.map((p) => p.bought)),
+      realized: sumGains(rows.map((p) => p.realized)),
+      dividends: sumGains(rows.map((p) => p.dividends)),
+      value: known ? sumMoney(rows.map((p) => p.value!)) : null,
+      unrealized: known ? sumGains(rows.map((p) => p.unrealized!)) : null,
+      total: known ? sumGains(rows.map((p) => p.total!)) : null,
     },
   }
 }

@@ -92,7 +92,7 @@ function median(values: number[]) {
 }
 
 // Los `n` años que terminan en `years[i]`, si están todos y son seguidos.
-function run(years: Year[], i: number, n: number) {
+function consecutiveYears(years: Year[], i: number, n: number) {
   const last = years.slice(Math.max(0, i - n + 1), i + 1)
   const oneYear = (from: Year, to: Year) => {
     const days = (Date.parse(to.end) - Date.parse(from.end)) / 86_400_000
@@ -105,7 +105,7 @@ type PerShare = (y: Year) => number | null
 
 // Promedio de los 3 años que terminan en `years[i]`.
 function average3(years: Year[], i: number, of: PerShare) {
-  const values = run(years, i, 3)?.map(of)
+  const values = consecutiveYears(years, i, 3)?.map(of)
   return values?.every((v) => v !== null) ? mean(values) : null
 }
 
@@ -131,7 +131,7 @@ function financial(sic: string | null) {
 function graham(years: Year[], price: number): Check[] {
   const i = years.length - 1
   const latest = years[i]
-  const decade = run(years, i, 10)
+  const decade = consecutiveYears(years, i, 10)
   const check = (id: Check["id"], pass: boolean | null, value: number | null = null): Check => ({
     id,
     pass,
