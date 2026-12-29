@@ -1,10 +1,8 @@
-import { agentTools } from "@/agent/tools"
 import type { AgentTool } from "@/core/agent/tool"
 import { habitsTools } from "@/habits/habits.tools"
-import { importTool } from "@/investments/import"
-import { investmentTools } from "@/investments/investments.tools"
 import { notebooksTools } from "@/notebooks/notebooks.tools"
 import { notesTools } from "@/notes/notes.tools"
+import { TOOLS } from "./tools.ts"
 
 type JsonProp = { type?: string; enum?: readonly string[]; items?: JsonObjectSchema }
 type JsonObjectSchema = {
@@ -93,7 +91,10 @@ function isRealIsoDay(value: string): boolean {
   return d.getUTCFullYear() === year && d.getUTCMonth() + 1 === month && d.getUTCDate() === day
 }
 
-function schemaFor(toolName: string, args: Record<string, unknown>): {
+function schemaFor(
+  toolName: string,
+  args: Record<string, unknown>,
+): {
   schema: JsonObjectSchema
   checkKeys: string[]
   label: string
@@ -112,7 +113,7 @@ function schemaFor(toolName: string, args: Record<string, unknown>): {
     return { schema, checkKeys, label: entity }
   }
 
-  const tool = [...agentTools, ...investmentTools, importTool].find((t) => t.name === toolName)
+  const tool = TOOLS.get(toolName)
   if (!tool) throw new Error(`Tool desconocida: ${toolName}`)
   const schema = tool.schema as unknown as JsonObjectSchema
   return { schema, checkKeys: Object.keys(args), label: toolName }
@@ -128,7 +129,10 @@ function validateRows(key: string, value: unknown, items: JsonObjectSchema): voi
       if (!isPlainObject(row)) throw new Error("se esperaba un objeto")
       validateObject("la fila", items, row, Object.keys(row))
     } catch (e) {
-      throw new Error(`${key}, fila ${i + 1}: ${(e as Error).message}. No se guardó ninguna fila.`, { cause: e })
+      throw new Error(
+        `${key}, fila ${i + 1}: ${(e as Error).message}. No se guardó ninguna fila.`,
+        { cause: e },
+      )
     }
   })
 }
