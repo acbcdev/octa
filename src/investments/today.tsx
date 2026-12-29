@@ -1,5 +1,6 @@
 import { useId } from "react"
 import { Link } from "react-router-dom"
+import { route, ROUTES } from "@/routes"
 import { CircleAlert, RotateCw } from "lucide-react"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { cn } from "@/core/lib/utils"
@@ -52,7 +53,7 @@ function Section() {
       <div data-section="inversiones" className="mb-4 flex items-center gap-3">
         <h2 id={headingId} className="text-xl font-semibold tracking-tight">
           <Link
-            to="/inversiones"
+            to={ROUTES.investments}
             className={cn(
               "group flex items-baseline gap-3 rounded-md max-md:flex-col max-md:items-start max-md:gap-0.5",
               FOCUS,
@@ -88,7 +89,7 @@ function Section() {
             {pricesAt(assets, trm, market.error ? shortDay : undefined)}
           </Button>
           <Button variant="secondary" asChild className="max-md:h-10 max-md:px-4">
-            <Link to="/inversiones">Todos</Link>
+            <Link to={ROUTES.investments}>Todos</Link>
           </Button>
         </div>
       </div>
@@ -191,7 +192,7 @@ function Allocation({ holdings, whole }: { holdings: Holding[]; whole: number })
         ))}
         {rest.length > 0 && (
           <li>
-            <Link to="/inversiones" className={cn(ROW, "text-muted-foreground", FOCUS)}>
+            <Link to={ROUTES.investments} className={cn(ROW, "text-muted-foreground", FOCUS)}>
               {whole > 0 && <Swatch ink={INK[TOP]} />}
               <span className="flex-1">{rest.length} más</span>
               {whole > 0 && <span className="font-mono text-xs">{share(restWorth, whole)}</span>}
@@ -220,7 +221,7 @@ function AssetRow({
 }) {
   const own = p.incomplete ? null : p
   return (
-    <Link to={`/inversiones/${asset.id}`} className={cn(ROW, FOCUS)}>
+    <Link to={route.investments(asset.id)} className={cn(ROW, FOCUS)}>
       {whole > 0 && <Swatch ink={ink} />}
       <span className="min-w-0 flex-1 truncate font-medium">{asset.name}</span>
       {!whole && own && <span className="mono-dim">{heldText(own)}</span>}

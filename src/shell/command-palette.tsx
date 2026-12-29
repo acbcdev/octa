@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { useMatch, useNavigate } from "react-router-dom"
+import { route, ROUTES } from "@/routes"
 import {
   Bot,
   ChartNoAxesColumn,
@@ -83,10 +84,10 @@ function usePaletteActions({
 }): Action[] {
   const navigate = useNavigate()
   // "Nueva nota" en la palette solo dentro de un notebook: ⌘N es del browser (ADR 0024).
-  const notebookId = useMatch("/notebook/:id/*")?.params.id
+  const notebookId = useMatch(ROUTES.notebookWildcard)?.params.id
   // Focus mode sólo existe con una nota abierta: en el home escondía el chrome sin salida.
-  const inNote = useMatch("/notebook/:id/:noteId")
-  const inStandaloneNote = useMatch("/note/:id")
+  const inNote = useMatch(ROUTES.notebookNote)
+  const inStandaloneNote = useMatch(ROUTES.note)
   const noteOpen = !!(inNote || inStandaloneNote)
 
   const { data: notebooks = [] } = useNotebooks()
@@ -109,7 +110,7 @@ function usePaletteActions({
         label: "Nuevo notebook",
         kbd: "N",
         icon: <Plus />,
-        run: () => navigate("/?new=1"),
+        run: () => navigate(route.home({ newNotebook: true })),
       },
       {
         group: "Acciones",
@@ -129,7 +130,7 @@ function usePaletteActions({
         label: "Inversiones",
         hint: store.mode === "local" ? "requiere cuenta" : undefined,
         icon: <ChartNoAxesColumn />,
-        run: () => navigate("/inversiones"),
+        run: () => navigate(ROUTES.investments),
       },
       ...(notebookId
         ? [
@@ -140,7 +141,7 @@ function usePaletteActions({
               run: () => {
                 // mutateAsync: la paleta se desmonta al cerrar, pero la navegación corre igual.
                 void createNote.mutateAsync(notebookId).then(
-                  (note) => navigate(`/notebook/${notebookId}/${note.id}`),
+                  (note) => navigate(route.notebook(notebookId, note.id)),
                   () => {},
                 )
               },
@@ -152,14 +153,14 @@ function usePaletteActions({
         label: c.name,
         kbd: jumpKey.get(c.id),
         icon: <ItemIcon icon={c.icon} />,
-        run: () => navigate(`/notebook/${c.id}`),
+        run: () => navigate(route.notebook(c.id)),
       })),
       ...notes.map((n) => ({
         group: "Notas",
         label: n.title || "(sin título)",
         hint: n.notebook_id ? notebookName.get(n.notebook_id) : undefined,
         icon: <StickyNote />,
-        run: () => navigate(n.notebook_id ? `/notebook/${n.notebook_id}/${n.id}` : `/note/${n.id}`),
+        run: () => navigate(route.note(n.id, n.notebook_id)),
       })),
       {
         group: "Vista",

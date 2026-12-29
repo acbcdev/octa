@@ -1,15 +1,16 @@
 # Routes — octa
 
-Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y en `src/app.tsx`.
+Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y en `src/routes.ts`.
 
 ## Stack
-`react-router-dom` + `BrowserRouter` (`src/main.tsx`). Rutas definidas en `src/app.tsx` (`App` y `ShellRoutes`).
+`react-router-dom` + `BrowserRouter` (`src/main.tsx`). Paths y builders definidos en `src/routes.ts`; gates fuera del Shell en `src/app.tsx` y rutas del Shell en `src/shell/shell-routes.tsx` (`ShellRoutes`).
 
 ## Puertas fuera del Shell
 
 | Path | Component | Archivo | Notas |
 |---|---|---|---|
-| `/login` | `<Login />` | `src/auth/login.tsx` | Puerta de auth (OTP 8 dígitos, lazy). Sin sesión todo redirige a `/login?next=<ruta>`. En modo local no se muestra |
+| `/` (sin sesión, web) | `<Landing />` | `src/auth/landing.tsx` | Landing pública (lazy). Presenta la app y manda a `/login` o al modo local. Con sesión o en modo local, `/` renderiza `<Review />`. En Android nativo sin sesión va directo a `/login` |
+| `/login` | `<Login />` | `src/auth/login.tsx` | Puerta de auth (OTP 8 dígitos, lazy). Rutas protegidas sin sesión redirigen a `/login?next=<ruta>`. En modo local no se muestra |
 | `/oauth/consent` | `<OAuthConsent />` | `src/auth/oauth-consent.tsx` | Consentimiento OAuth 2.1 para clientes del MCP remoto (lazy, ADR 0030) |
 
 ## Rutas del Shell
@@ -21,10 +22,12 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 | `/notebook/:id/:noteId` | `<Notebook />` | `src/notebooks/notebook.tsx` | Misma pantalla con nota abierta (`?focus=1` entra en focus mode) |
 | `/note/:id` | `<Note />` | `src/notes/note.tsx` | Solo notas sin notebook (`notebook_id` null, lazy). Con notebook, usar `/notebook/:id/:noteId` |
 | `/chat/:id` | `<ChatRoute />` | `src/agent/agent-sidebar.tsx` | Hilo del Agente con URL propia |
-| `/inversiones` | `<Investments />` | `src/investments/investments.tsx` | **Inversiones** (lazy, ADR 0032): lista de Activos y, al lado, el detalle de "Todo". Si no caben juntos (mobile, ventana angosta, panel del Agente), van por separado. En modo local solo avisa que requiere cuenta |
-| `/inversiones/:assetId` | `<Investments />` | `src/investments/investments.tsx` | Misma pantalla con un Activo abierto (`todo` = el portafolio entero) |
+| `/investments` | `<Investments />` | `src/investments/investments.tsx` | **Inversiones** (lazy, ADR 0032): lista de Activos y, al lado, el detalle de "Todo". Si no caben juntos (mobile, ventana angosta, panel del Agente), van por separado. En modo local solo avisa que requiere cuenta |
+| `/investments/:assetId` | `<Investments />` | `src/investments/investments.tsx` | Misma pantalla con un Activo abierto (`todo` = el portafolio entero) |
+| `/habits` | `<HabitsLink />` | `src/shell/shell-routes.tsx` | Destino de widgets Android: abre `HabitsDialog` sobre `/` y reemplaza a `/` |
+| `*` | `<Navigate to="/" replace />` | `src/shell/shell-routes.tsx` | Cualquier ruta desconocida dentro del Shell redirige a `/` |
 
-Shell (`src/app.tsx` + `src/shell/`): sidebar (`Sidebar`) + `main` scrolleable + `AgentSidebar` (cuando no estás en focus, notebook ni `/chat/:id`) + `MobileBar`/`MobileDock` en móvil. En Android nativo envuelve con `NativeShell` (`src/shell/native-shell.tsx`).
+Shell (`src/shell/shell.tsx` + `src/shell/`): sidebar (`Sidebar`) + `main` scrolleable + `AgentSidebar` (cuando no estás en focus, notebook ni `/chat/:id`) + `MobileBar`/`MobileDock` en móvil. En Android nativo envuelve con `NativeShell` (`src/shell/native-shell.tsx`).
 
 ## Overlays y superficies (no son rutas)
 
@@ -38,5 +41,5 @@ Shell (`src/app.tsx` + `src/shell/`): sidebar (`Sidebar`) + `main` scrolleable +
 
 ## Regla para agregar una ruta
 1. Revisar contra `docs/ui-principles.md` y `CONTEXT.md` — ¿por qué no puede ser un overlay (`Drialog` / `Dropover`)?
-2. Actualizar esta tabla, `src/app.tsx` y `CONTEXT.md` si cambia el modelo de pantallas.
-3. Registrar la `Route` en `ShellRoutes` (`src/app.tsx`) y su acceso en `command-palette.tsx` / `sidebar.tsx` si corresponde.
+2. Actualizar esta tabla, `src/routes.ts` y `CONTEXT.md` si cambia el modelo de pantallas.
+3. Registrar la `Route` en `ShellRoutes` (`src/shell/shell-routes.tsx`) y su acceso en `command-palette.tsx` / `sidebar.tsx` si corresponde.

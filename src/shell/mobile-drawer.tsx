@@ -15,6 +15,7 @@ import {
   Sun,
 } from "lucide-react"
 import { Link, NavLink, useLocation } from "react-router-dom"
+import { route, ROUTES } from "@/routes"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { store } from "@/core/store"
 import { Logo } from "@/shell/sidebar"
@@ -93,14 +94,14 @@ export function MobileDrawer({
 
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-2 pb-4">
             <Link
-              to="/?new=1"
+              to={route.home({ newNotebook: true })}
               className="flex h-11 items-center gap-3 rounded-pill px-3 text-base text-muted-foreground active:bg-muted"
             >
               <Plus className="size-5" />
               Nuevo notebook
             </Link>
             <NavLink
-              to="/inversiones"
+              to={ROUTES.investments}
               className="flex h-11 shrink-0 items-center gap-3 rounded-pill px-3 text-base text-muted-foreground active:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
             >
               <ChartNoAxesColumn className="size-5" />

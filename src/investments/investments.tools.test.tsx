@@ -73,10 +73,10 @@ test("las cifras y los resultados de la tool son los de la pantalla", async () =
 
   renderApp(
     <Routes>
-      <Route path="/inversiones/:assetId?" element={<Investments />} />
+      <Route path="/investments/:assetId?" element={<Investments />} />
     </Routes>,
     {},
-    { route: "/inversiones/todo" },
+    { route: "/investments/todo" },
   )
   const nav = await screen.findByRole("navigation", { name: "Activos" })
   const open = async (name: string) => {

@@ -48,8 +48,8 @@ test("la cabecera dice cuántos Activos hay, y el título y Todos abren Inversio
 
   const region = within(await section())
   const title = region.getByRole("link", { name: /^Inversiones ?2 activos$/ })
-  expect(title).toHaveAttribute("href", "/inversiones")
-  expect(region.getByRole("link", { name: "Todos" })).toHaveAttribute("href", "/inversiones")
+  expect(title).toHaveAttribute("href", "/investments")
+  expect(region.getByRole("link", { name: "Todos" })).toHaveAttribute("href", "/investments")
 })
 
 const absent = async () => {
@@ -257,7 +257,7 @@ test("tocar un Activo abre su detalle en Inversiones", async () => {
   renderApp(
     <Routes>
       <Route path="/" element={<InvestmentsToday />} />
-      <Route path="/inversiones/:assetId?" element={<Investments />} />
+      <Route path="/investments/:assetId?" element={<Investments />} />
     </Routes>,
   )
 

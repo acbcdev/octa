@@ -11,7 +11,7 @@ beforeAll(() => {
 })
 
 test("en modo local Inversiones se ve en el sidebar y avisa que requiere cuenta", async () => {
-  renderApp(<App />, {}, { route: "/inversiones" })
+  renderApp(<App />, {}, { route: "/investments" })
 
   const link = await screen.findByRole("link", { name: /Inversiones/ })
   expect(within(link).getByText("Requiere cuenta")).toBeInTheDocument()
