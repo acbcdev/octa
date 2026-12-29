@@ -15,6 +15,23 @@ export type TiptapDoc = { type: "doc"; content?: unknown[] }
 
 export type AssetKind = "stock" | "crypto"
 export type Currency = "USD" | "USDT" | "USDC" | "COP"
+// Una fila lista para `import_operations` (migración 0019): Activo y Operación juntos.
+export type ImportedOperation = {
+  kind: AssetKind
+  symbol: string
+  name: string
+  type: "buy" | "sell" | "dividend"
+  day: string
+  quantity: number | null
+  price: number | null
+  amount: number | null
+  currency: Currency
+  fee: number
+  rate: number
+  reason: string | null
+  import_key: string
+}
+
 // Desde `day`, cada unidad vieja vale `ratio` nuevas.
 export type Split = { day: string; ratio: number }
 
@@ -277,7 +294,7 @@ export type Database = {
     Functions: {
       // Migración 0019: devuelve las claves de Importación creadas.
       import_operations: {
-        Args: { batch: unknown }
+        Args: { batch: ImportedOperation[] }
         Returns: string[]
       }
       review_queue: {

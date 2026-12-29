@@ -18,14 +18,14 @@ Una tool que recibe un lote de Operaciones. `validation.ts` hoy no valida arrays
   - Editada — MET supabase/tests/0019_import_operations.test.sql:53, supabase/tests/0019_import_operations.test.sql:55
   - Borrada — MET supabase/tests/0019_import_operations.test.sql:54, supabase/tests/0019_import_operations.test.sql:55
 - [x] Un lote con una fila inválida no guarda ninguna y dice cuál falló. — MET supabase/functions/mcp/mcp.test.ts:625
-  - No guarda ninguna — MET src/investments/import.ts:127, supabase/tests/0019_import_operations.test.sql:72, supabase/functions/mcp/mcp.test.ts:625
-  - Dice cuál falló — MET src/investments/import.ts:118, supabase/functions/mcp/validation.ts:133, supabase/functions/mcp/mcp.test.ts:637
-- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/import.ts:164
-- [x] Se rechazan las filas declaradas como ETF o CFD, los símbolos que no son `.US` y las monedas fuera del spec. — MET src/investments/import.ts:99
-  - ETF declarado — MET src/investments/import.ts:99, supabase/functions/mcp/mcp.test.ts:667
-  - CFD declarado — MET src/investments/import.ts:99, supabase/functions/mcp/mcp.test.ts:668
-  - Símbolos que no son `.US` — MET src/investments/import.ts:102, supabase/functions/mcp/mcp.test.ts:671
-  - Monedas fuera del spec — MET src/investments/import.ts:186, src/investments/import.ts:94, supabase/functions/mcp/mcp.test.ts:679
+  - No guarda ninguna — MET src/investments/import.ts:115, supabase/tests/0019_import_operations.test.sql:72, supabase/functions/mcp/mcp.test.ts:625
+  - Dice cuál falló — MET src/investments/import.ts:105, supabase/functions/mcp/validation.ts:133, supabase/functions/mcp/mcp.test.ts:637
+- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/import.ts:152
+- [x] Se rechazan las filas declaradas como ETF o CFD, los símbolos que no son `.US` y las monedas fuera del spec. — MET src/investments/import.ts:86
+  - ETF declarado — MET src/investments/import.ts:86, supabase/functions/mcp/mcp.test.ts:667
+  - CFD declarado — MET src/investments/import.ts:86, supabase/functions/mcp/mcp.test.ts:668
+  - Símbolos que no son `.US` — MET src/investments/import.ts:89, supabase/functions/mcp/mcp.test.ts:671
+  - Monedas fuera del spec — MET src/investments/import.ts:174, src/investments/import.ts:80, supabase/functions/mcp/mcp.test.ts:679
 - [x] Las instrucciones del MCP y `skills/octa-mcp/SKILL.md` exigen mostrar el lote completo y pedir confirmación antes de importar. — MET supabase/functions/mcp/handler.ts:33
   - Las instrucciones del MCP — MET supabase/functions/mcp/handler.ts:33
   - `skills/octa-mcp/SKILL.md` — MET skills/octa-mcp/SKILL.md:28, skills/octa-mcp/SKILL.md:122

@@ -14,10 +14,11 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
 - **`import_operations`:** sólo existe en este servidor (el Agente del browser no propone
   Inversiones). Las reglas están en `src/investments/import.ts`; la escritura es la función SQL
   `import_operations`, que corre con los permisos del caller. Requiere las migraciones
-  `0018_investments.sql` y `0019_import_operations.sql`. La TRM sale de datos.gov.co.
+  `0018_investments.sql` y `0019_import_operations.sql`. La TRM sale de
+  datos.gov.co y, si falla, de trm-colombia.vercel.app (`src/investments/trm.ts`).
 - **`get_portfolio` y `get_company`:** leen Inversiones; sólo existen en este servidor y están en
-  `src/investments/investments.tools.ts`. Requieren las migraciones `0018_investments.sql` y
-  `0020_market.sql`. Los términos de Alpaca prohíben poner sus datos en un servidor MCP: de una acción
+  `src/investments/investments.tools.ts`. Requieren la migración `0018_investments.sql`. La TRM
+  se lee en cada llamada; si fallan las dos fuentes, dice "sin dato". Los términos de Alpaca prohíben poner sus datos en un servidor MCP: de una acción
   no salen precio, cierres, valor, ganancia sin vender, Valor razonable ni Margen de seguridad. Un test
   compara la salida con distintos precios y cierres.
 - **Sin `service_role`:** la función usa únicamente la anon/publishable key y el Bearer JWT del

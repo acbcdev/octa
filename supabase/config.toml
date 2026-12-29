@@ -411,7 +411,7 @@ deno_version = 2
 [functions.mcp]
 verify_jwt = false
 
-# Precios y TRM (ADR 0033): valida el JWT del usuario dentro de la función, igual que `mcp`.
+# Precios y resultados de empresas (ADR 0033): valida el JWT del usuario dentro de la función, igual que `mcp`.
 [functions.market]
 verify_jwt = false
 

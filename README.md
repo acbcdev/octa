@@ -89,7 +89,7 @@ The `--no-verify-jwt` flag is required so RFC 9728 discovery, `OPTIONS` CORS pre
 
 ### Deploy the market Edge Function
 
-`market` brings stock and crypto prices, the exchange rate and each company's annual results for Inversiones ([ADR 0033](./docs/adr/0033-edge-function-market.md)). Apply the database migrations first, set the `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` and `SEC_USER_AGENT` secrets, then:
+`market` brings stock and crypto prices and each company's annual results for Inversiones ([ADR 0033](./docs/adr/0033-edge-function-market.md)). Apply the database migrations first, set the `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` and `SEC_USER_AGENT` secrets, then:
 
 ```bash
 pnpm market:deploy

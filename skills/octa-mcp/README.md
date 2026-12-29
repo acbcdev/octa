@@ -37,7 +37,7 @@ los **Skill** internos del chat de octa (ADR 0028).
   los tokens OAuth el hard delete, escribir `read_log` y acceder a `skills` o Storage
   (`supabase/migrations/0016_oauth_client_limits.sql` y `0017_oauth_soft_delete.sql`; aplicalas antes de conectar clientes).
     La Importación de Operaciones necesita además `0018_investments.sql` y `0019_import_operations.sql`;
-    la lectura de Inversiones, `0018_investments.sql` y `0020_market.sql`.
+    la lectura de Inversiones, `0018_investments.sql`.
 - **Revocar acceso:** desde **Ajustes → Conexiones MCP** en octa (`listGrants` / `revokeGrant`).
 
 ## Conectar clientes MCP

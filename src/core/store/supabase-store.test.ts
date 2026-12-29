@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest"
 import { supabaseStore } from "@/core/store/supabase-store"
+import type { ImportedOperation } from "@/core/types/database"
 
 const auth = {
   signInWithOtp: vi.fn(),
@@ -39,9 +40,10 @@ const from = (table: string) => {
 }
 
 const functions = { invoke: vi.fn() }
+const rpc = vi.fn()
 
 vi.mock("@/core/lib/supabase", () => ({
-  getSupabase: () => ({ auth, from, functions }),
+  getSupabase: () => ({ auth, from, functions, rpc }),
 }))
 
 const store = supabaseStore()
@@ -223,6 +225,16 @@ test.each([1000, 2500])("snapshot trae %i Operaciones sin perder ni repetir", as
 test("snapshot falla si no puede leer las Operaciones, en vez de devolverlas vacías", async () => {
   failing.operations = new Error("sin red")
   await expect(store.snapshot()).rejects.toThrow("sin red")
+})
+
+test("importOperations guarda el lote en una sola llamada y propaga su error", async () => {
+  const batch = [{ symbol: "AAPL", import_key: "k" } as ImportedOperation]
+  rpc.mockResolvedValue({ data: ["k"], error: null })
+  await expect(store.importOperations(batch)).resolves.toEqual(["k"])
+  expect(rpc).toHaveBeenCalledWith("import_operations", { batch })
+
+  rpc.mockResolvedValue({ data: null, error: new Error("sin red") })
+  await expect(store.importOperations(batch)).rejects.toThrow("sin red")
 })
 
 test("refreshMarket llama a la función market y propaga su error", async () => {

@@ -1,11 +1,12 @@
-# ADR 0033 — Edge Function `market` para precios y TRM
+# ADR 0033 — Edge Function `market` para precios, y TRM directa
 
 **Status:** Accepted (2026-12-28). Enmienda [ADR 0030](0030-mcp-remoto-oauth-supabase.md): el MCP
-remoto deja de ser la única superficie server-side.
+remoto deja de ser la única superficie server-side. Enmendado el 2026-12-28: la TRM ya no pasa por la
+función ni tiene tabla.
 
-Inversiones necesita datos externos: precio y splits de acciones (Alpaca), precio de crypto
-(Binance) y TRM vigente (datos.gov.co). La key de Alpaca no puede llegar al browser, así que los trae
-una **Supabase Edge Function** (`supabase/functions/market`) que la app llama detrás del `Store`.
+Inversiones necesita datos externos: precio y splits de acciones (Alpaca) y precio de crypto
+(Binance). La key de Alpaca no puede llegar al browser, así que los trae una **Supabase Edge
+Function** (`supabase/functions/market`) que la app llama detrás del `Store`.
 
 - **Sesión del usuario.** La función valida el Bearer JWT y lee y escribe con **ese** JWT, bajo RLS.
   Nunca usa `service_role`. Como `mcp`, se despliega con `verify_jwt = false` y valida adentro.
@@ -16,12 +17,10 @@ una **Supabase Edge Function** (`supabase/functions/market`) que la app llama de
   respuesta nombra lo que faltó. El precio y los splits de una acción se escriben juntos o ninguno,
   porque un precio nuevo con splits viejos da un valor falso.
 - **Dónde queda.** Precio, moneda, fuente y hora en `assets`; los splits comparten esa fuente y esa
-  hora. La TRM en `trm`, una fila por usuario (migración 0020). La hora es la de la consulta: Binance
-  no informa otra.
+  hora. La hora es la de la consulta: Binance no informa otra.
 - **Splits.** Se guarda toda la historia desde 1990, no sólo desde la primera Operación: la
   valoración ajusta con ellos los resultados por acción desde 2016.
-- **Clientes OAuth.** No escriben precios, datos de empresa (trigger de 0018) ni TRM (policies de
-  0020).
+- **Clientes OAuth.** No escriben precios ni datos de empresa (trigger de 0018).
 - **Resultados de las empresas** (ticket 06). La misma función trae de SEC EDGAR un renglón por año
   fiscal de los 10-K, y de Alpaca el cierre mensual sin ajustar del mes en que termina cada uno, y
   los guarda en `assets.company`. Los valores por acción van como se presentaron, con su fecha: el
@@ -33,19 +32,33 @@ una **Supabase Edge Function** (`supabase/functions/market`) que la app llama de
 - **Contacto para la SEC.** El User-Agent sale del secreto `SEC_USER_AGENT`; lo elige el dueño del
   proyecto. Sin él no se le pide nada a la SEC y la respuesta nombra lo que faltó.
 
+La **TRM** es pública, sin key y con CORS, así que la app y el MCP la leen directo con `trmOn(día)`
+(`src/investments/trm.ts`):
+
+- **Dos fuentes.** Primero datos.gov.co; si no responde o no tiene la fila,
+  `trm-colombia.vercel.app`. Las dos dan la tasa de la Superfinanciera (coincidieron en 10 fechas). La
+  segunda responde la última tasa cuando no hay una para el día: sólo vale si el día cae en su vigencia.
+- **La última buena.** La app la guarda en `localStorage` con su día. Si fallan las dos fuentes usa ésa,
+  dice de qué día es y muestra el error. Sin guardada, las cifras en COP quedan vacías.
+- **El MCP** no guarda nada: si fallan las dos dice "sin dato".
+- **Tasa de compra.** Nunca usa la guardada: es la del día de la Operación o un error.
+
 ## Considered Options
 
-- **Pedirlos desde el browser:** sirve para Binance y la TRM, que son públicos y aceptan CORS, pero no
-  para Alpaca, ni para SEC EDGAR (ticket 06). Dos caminos para lo mismo.
+- **Pedir los precios desde el browser:** sirve para Binance, que es público y acepta CORS, pero no para
+  Alpaca, ni para SEC EDGAR (ticket 06). Dos caminos para lo mismo.
 - **Tarea programada en el servidor:** necesita `service_role` para escribir por el usuario y gasta
   consultas aunque nadie abra la app.
-- **TRM sólo en el navegador:** evita una tabla, pero se pierde al cambiar de dispositivo y el MCP
-  podría calcular con una tasa distinta a la de la pantalla.
+- **TRM en una tabla `trm`, escrita por `market`:** fue la primera decisión y nunca se aplicó. Dejaba la
+  última TRM en todos los dispositivos, pero guardaba por usuario un dato público y, sin la migración,
+  el `Snapshot` fallaba entero.
 
 ## Consecuencias
 
-- Una función más para desplegar (`pnpm market:deploy`), después de aplicar la migración 0020: el
-  `Snapshot` lee `trm` y sin la tabla falla entero.
+- Una función más para desplegar (`pnpm market:deploy`), después de aplicar la migración 0018.
+- La TRM guardada es de cada navegador. Con las dos fuentes caídas, la app puede mostrar cifras en COP
+  con la última tasa mientras el MCP dice "sin dato"; con la misma tasa, las cifras son iguales.
+- La segunda fuente es un proyecto personal sin garantías: por eso va segunda y se valida su vigencia.
 - Los términos de Alpaca limitan los datos a uso personal y prohíben entregarlos por MCP
   (`.scratch/inversiones/issues/01-probar-alpaca.md`). Ninguna tool del MCP los expone; la lectura por
   MCP (ticket 08) tiene que resolverlo.

@@ -8,17 +8,17 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 ## Acceptance
 
 - [x] Ruta propia, accesible desde el sidebar, ⌘K y la navegación móvil. — MET src/shell/shell-routes.tsx:47
-  - Sidebar: src/shell/sidebar.tsx:199, test src/shell/investments-nav.test.tsx:51
-  - ⌘K: src/shell/command-palette.tsx:130, test src/shell/investments-nav.test.tsx:86
-  - Navegación móvil: src/shell/mobile-drawer.tsx:104, test src/shell/investments-nav.test.tsx:115
+  - Sidebar: src/shell/sidebar.tsx:199, test src/shell/investments-nav.test.tsx:54
+  - ⌘K: src/shell/command-palette.tsx:130, test src/shell/investments-nav.test.tsx:100
+  - Navegación móvil: src/shell/mobile-drawer.tsx:104, test src/shell/investments-nav.test.tsx:129
 - [x] Lista los Activos con cantidad, costo promedio y ganancia; los que el usuario no tiene se distinguen. — MET src/investments/overview.tsx:217
-  - Cantidad y costo promedio: src/investments/overview.tsx:217, src/investments/format.ts:45, test src/investments/investments.test.tsx:38
+  - Cantidad y costo promedio: src/investments/overview.tsx:217, src/investments/format.ts:46, test src/investments/investments.test.tsx:38
   - Ganancia: src/investments/overview.tsx:240, test src/investments/investments.test.tsx:54
   - Vendido y "Sin comprar": src/investments/overview.tsx:218, src/investments/overview.tsx:99, test src/investments/investments.test.tsx:54
 - [x] La fila y el detalle de un Activo muestran las mismas cifras. — MET src/investments/investments.test.tsx:71
-  - Cantidad y costo promedio salen de la misma función: src/investments/overview.tsx:184, src/investments/detail.tsx:24
+  - Cantidad y costo promedio salen de la misma función: src/investments/overview.tsx:184, src/investments/detail.tsx:34
 - [x] Se puede agregar un Activo sin haberlo comprado. — MET src/investments/add-asset.tsx:51, src/investments/investments.test.tsx:108
-- [x] El alta manual guarda el mismo símbolo que la Importación (acciones sin `.US`, crypto la moneda sola). — MET src/investments/import.ts:81, src/investments/add-asset.tsx:45, src/investments/investments.test.tsx:540
+- [x] El alta manual guarda el mismo símbolo que la Importación (acciones sin `.US`, crypto la moneda sola). — MET src/investments/import.ts:67, src/investments/add-asset.tsx:45, src/investments/investments.test.tsx:540
   - Acciones sin `.US`, con el test del acuerdo contra `importTool`: src/investments/investments.test.tsx:540
   - Crypto, la moneda sola: src/investments/investments.test.tsx:540, src/investments/investments.test.tsx:595
   - Escribir un Activo importado lo abre en vez de duplicarlo: src/investments/investments.test.tsx:560
@@ -29,9 +29,9 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
   - Borrar (lógico, con confirmación): src/investments/operations.tsx:72, test src/investments/investments.test.tsx:365
   - Tasa de compra (TRM del día, editable): src/investments/operations.tsx:141, src/investments/operations.tsx:253, test src/investments/investments.test.tsx:200
   - Razón: src/investments/operations.tsx:258, test src/investments/investments.test.tsx:312
-- [x] Sin precio todavía, el valor y la ganancia aparecen vacíos, no en cero. — MET src/investments/detail.tsx:133
+- [x] Sin precio todavía, el valor y la ganancia aparecen vacíos, no en cero. — MET src/investments/detail.tsx:144
   - Total sin precio es `null`, no cero: src/investments/portfolio.ts:67, test src/investments/portfolio.test.ts:30
-  - Celda vacía en pantalla: src/investments/detail.tsx:133, test src/investments/investments.test.tsx:38
+  - Celda vacía en pantalla: src/investments/detail.tsx:144, test src/investments/investments.test.tsx:38
 - [x] En modo local, el sidebar muestra Inversiones con el badge "Requiere cuenta". — MET src/shell/sidebar.tsx:202, src/shell/investments-local.test.tsx:13
 - [x] `docs/routes.md`, `docs/ui-principles.md` y `CONTEXT.md` dejan de decir "solo 3 pantallas". — MET docs/routes.md:25
   - docs/routes.md:25

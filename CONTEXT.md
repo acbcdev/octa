@@ -26,7 +26,7 @@ Notion sirve para **escribir**, pero no para:
 ## Stack (cerrado)
 
 Vite + React + **Tiptap** (editor WYSIWYG, licencia MIT) + **Supabase** (Postgres + Auth + RLS)
-→ SPA instalable (manifest, sin service worker: ADR 0031) en **Cloudflare Workers** (solo assets), empaquetada con **Capacitor** para Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Dos excepciones server-side en Supabase Edge Functions: el **MCP remoto** con OAuth 2.1 nativo (ADR 0030) y `market`, que trae precios y TRM (ADR 0033).
+→ SPA instalable (manifest, sin service worker: ADR 0031) en **Cloudflare Workers** (solo assets), empaquetada con **Capacitor** para Android (ADR 0029). Hosting y DB $0; el **Agente** BYOK corre 100% en el browser y llama directo al **Proveedor** del usuario con su key (en `localStorage`), sin pagar tokens. La Edge Function `generate-flashcards` se borró junto con las flashcards (2026-11-17), ver `docs/adr/0027-agente-byok-en-el-cliente.md`. Dos excepciones server-side en Supabase Edge Functions: el **MCP remoto** con OAuth 2.1 nativo (ADR 0030) y `market`, que trae precios y resultados de empresas (ADR 0033).
 
 Terceros que reciben datos: **Sentry**, solo errores (sin Replay, sin PII), y **Cloudflare Web
 Analytics** (vitals, sin cookies, vía snippet JS). Analytics de uso (PostHog o similar) recién con un segundo
@@ -112,7 +112,7 @@ Notas de licencia/tier:
 | **Activo** | Una acción de EE. UU. o una crypto spot que el usuario sigue, **la tenga o no**. Tenerla se deriva de sus Operaciones; no existe una watchlist aparte. |
 | **Operación** | Un hecho sobre un Activo: compra, venta o dividendo, con fecha, monto y moneda original (compra y venta llevan además cantidad y precio). No decir "transacción" ni "trade". |
 | **Posición** | Cuánto tiene hoy el usuario de un Activo y a qué costo. Derivada de las Operaciones, no se guarda ni se edita. |
-| **Importación** | Pasar Operaciones de un broker a octa a través del **MCP remoto**: el cliente lee un archivo o screenshot, el usuario confirma y octa guarda. Repetirla no duplica Operaciones. No decir "sincronización": no hay conexión con el broker. |
+| **Importación** | Pasar Operaciones de un broker a octa: el usuario sube el export de XTB en Inversiones, o un cliente del **MCP remoto** lee un archivo o screenshot de cualquier broker. En los dos casos el usuario confirma antes de guardar. Repetirla no duplica Operaciones, tampoco entre un camino y el otro. No decir "sincronización": no hay conexión con el broker. |
 | **Tasa de compra** | A cuántos COP le salió cada dólar al usuario en una Operación. Por defecto la TRM oficial de ese día, editable, y congelada en la Operación. Separa la ganancia del Activo (USD) de la que vino del dólar (COP). |
 | **Chequeo Graham** | Cinco condiciones sí/no sobre una empresa: ganancias positivas 10 años seguidos, ganancias que crecieron al menos un tercio en 10 años, activos corrientes ≥ 2× pasivos corrientes, paga dividendos, y P/E × P/B ≤ 22,5. Complementa la valoración; no es una señal de compra ni un puntaje de calidad. |
 | **Valor razonable** | Estimación de cuánto vale una acción según **su propia historia**: promedio de dos métodos (ganancias y caja libre por acción, promedio de 3 años × el múltiplo mediano sobre esa misma base), siempre con ambos números a la vista. Bancos y aseguradoras usan solo ganancias; con pérdidas es "no calculable"; crypto no tiene. Es una referencia, no una señal de compra. |
@@ -153,8 +153,6 @@ assets(id, user_id, symbol, name, kind, price, price_currency, price_source, pri
 operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, fee, rate, reason, import_key, deleted_at, created_at)
   -- Operación. type: 'buy' | 'sell' (quantity + price) | 'dividend' (amount).
   -- rate: Tasa de compra · import_key: clave de Importación, unique por usuario incluso borrada.
-trm(user_id, rate, source, fetched_at)
-  -- TRM vigente, una fila por usuario; la escribe la función `market`. Un cliente OAuth sólo la lee.
 ```
 
 - RLS en todas las tablas: `auth.uid() = user_id`.
