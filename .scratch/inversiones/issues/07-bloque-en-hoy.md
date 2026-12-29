@@ -9,49 +9,49 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 
 - [x] Es una sección de Hoy entre Hábitos y Notebooks, con la misma cabecera que ellas: título y cantidad de Activos, que abren Inversiones, y botón "Todos". — MET src/review/review.tsx:208
   - Entre Hábitos y Notebooks — MET src/review/review.tsx:208, src/investments/today.test.tsx:404
-  - Título y cantidad de Activos, que abren Inversiones — MET src/investments/today.tsx:54, src/investments/today.tsx:63, src/investments/today.test.tsx:39
-  - Botón "Todos" — MET src/investments/today.tsx:91, src/investments/today.test.tsx:52
-- [x] La cabecera muestra la hora de los precios y permite actualizarlos. — MET src/investments/today.tsx:88
-  - La hora, con la misma regla que Inversiones — MET src/investments/today.tsx:88, src/investments/format.ts:71, src/investments/today.test.tsx:309
-  - Permite actualizarlos — MET src/investments/today.tsx:75, src/investments/today.test.tsx:312
-- [x] Muestra ganancia total y valor total, en COP y USD, y la ganancia en porcentaje. El color sigue a la ganancia en COP; el USD va sin color. — MET src/investments/today.tsx:126
-  - Ganancia en COP y USD — MET src/investments/today.tsx:126, src/investments/today.tsx:130, src/investments/today.test.tsx:99
-  - Valor en COP y USD — MET src/investments/today.tsx:149, src/investments/today.tsx:150, src/investments/today.test.tsx:109
-  - Ganancia en porcentaje — MET src/investments/today.tsx:131, src/investments/today.test.tsx:108
-  - El color sigue a la ganancia en COP; el USD sin color — MET src/investments/today.tsx:123, src/investments/today.test.tsx:112
-- [x] Desglosa la ganancia en COP en cuatro líneas: "Activo sin vender", "Dólar sin vender", "Vendido" y "Dividendos". Una línea en cero no aparece. — MET src/investments/today.tsx:108
-  - Cuatro líneas — MET src/investments/today.tsx:108, src/investments/today.test.tsx:133
-  - Una línea en cero no aparece — MET src/investments/today.tsx:136, src/investments/today.test.tsx:159
+  - Título y cantidad de Activos, que abren Inversiones — MET src/investments/today.tsx:55, src/investments/today.tsx:64, src/investments/today.test.tsx:39
+  - Botón "Todos" — MET src/investments/today.tsx:92, src/investments/today.test.tsx:52
+- [x] La cabecera muestra la hora de los precios y permite actualizarlos. — MET src/investments/today.tsx:89
+  - La hora, con la misma regla que Inversiones — MET src/investments/today.tsx:89, src/investments/format.ts:71, src/investments/today.test.tsx:309
+  - Permite actualizarlos — MET src/investments/today.tsx:76, src/investments/today.test.tsx:312
+- [x] Muestra ganancia total y valor total, en COP y USD, y la ganancia en porcentaje. El color sigue a la ganancia en COP; el USD va sin color. — MET src/investments/today.tsx:127
+  - Ganancia en COP y USD — MET src/investments/today.tsx:127, src/investments/today.tsx:131, src/investments/today.test.tsx:99
+  - Valor en COP y USD — MET src/investments/today.tsx:150, src/investments/today.tsx:151, src/investments/today.test.tsx:109
+  - Ganancia en porcentaje — MET src/investments/today.tsx:132, src/investments/today.test.tsx:108
+  - El color sigue a la ganancia en COP; el USD sin color — MET src/investments/today.tsx:124, src/investments/today.test.tsx:112
+- [x] Desglosa la ganancia en COP en cuatro líneas: "Activo sin vender", "Dólar sin vender", "Vendido" y "Dividendos". Una línea en cero no aparece. — MET src/investments/today.tsx:109
+  - Cuatro líneas — MET src/investments/today.tsx:109, src/investments/today.test.tsx:133
+  - Una línea en cero no aparece — MET src/investments/today.tsx:137, src/investments/today.test.tsx:159
 - [x] Test: las líneas del desglose suman la ganancia total. — MET src/investments/today.test.tsx:127, src/investments/today.test.tsx:142
-- [x] Una barra monocroma reparte el valor total por Activo. — MET src/investments/today.tsx:176
-  - Monocroma — MET src/investments/today.tsx:27, src/investments/today.test.tsx:252
-  - Reparte el valor total por Activo — MET src/investments/today.tsx:181, src/investments/today.test.tsx:240
+- [x] Una barra monocroma reparte el valor total por Activo. — MET src/investments/today.tsx:177
+  - Monocroma — MET src/investments/today.tsx:28, src/investments/today.test.tsx:252
+  - Reparte el valor total por Activo — MET src/investments/today.tsx:182, src/investments/today.test.tsx:240
 - [x] Lista los 5 Activos de mayor valor con valor, ganancia y porcentaje del total; el resto va en una fila "N más" con su porcentaje. En mobile la fila no muestra el valor. — MET src/investments/today.test.tsx:223
-  - Los 5 de mayor valor — MET src/investments/today.tsx:164, src/investments/today.tsx:167, src/investments/today.test.tsx:227
-  - Valor, ganancia y porcentaje — MET src/investments/today.tsx:231, src/investments/today.tsx:239, src/investments/today.tsx:241
-  - El resto en "N más" con su porcentaje — MET src/investments/today.tsx:196, src/investments/today.tsx:197, src/investments/today.test.tsx:227
-  - En mobile sin el valor — MET src/investments/today.tsx:230, src/investments/today.test.tsx:237
-- [x] Tocar un Activo abre su detalle en Inversiones. — MET src/investments/today.tsx:223, src/investments/today.test.tsx:255
+  - Los 5 de mayor valor — MET src/investments/today.tsx:165, src/investments/today.tsx:168, src/investments/today.test.tsx:227
+  - Valor, ganancia y porcentaje — MET src/investments/today.tsx:232, src/investments/today.tsx:240, src/investments/today.tsx:242
+  - El resto en "N más" con su porcentaje — MET src/investments/today.tsx:197, src/investments/today.tsx:198, src/investments/today.test.tsx:227
+  - En mobile sin el valor — MET src/investments/today.tsx:231, src/investments/today.test.tsx:237
+- [x] Tocar un Activo abre su detalle en Inversiones. — MET src/investments/today.tsx:224, src/investments/today.test.tsx:255
 - [x] Test: ganancia, valor, "Vendido" y "Dividendos" coinciden con los de la pantalla Inversiones. — MET src/investments/today.test.tsx:172
 - [x] Sin precios lista cantidad y costo promedio, sin totales ni barra, nunca en cero. — MET src/investments/today.test.tsx:270
-  - Cantidad y costo promedio — MET src/investments/today.tsx:226, src/investments/today.test.tsx:278
-  - Sin totales ni barra — MET src/investments/today.tsx:107, src/investments/today.tsx:175, src/investments/today.test.tsx:286
+  - Cantidad y costo promedio — MET src/investments/today.tsx:227, src/investments/today.test.tsx:278
+  - Sin totales ni barra — MET src/investments/today.tsx:108, src/investments/today.tsx:176, src/investments/today.test.tsx:286
   - Nunca en cero — MET src/investments/today.test.tsx:288
 - [x] Si la actualización falla, la cabecera muestra una alerta y la fecha de los últimos precios. — MET src/investments/today.test.tsx:317
-  - Alerta — MET src/investments/today.tsx:69, src/investments/today.tsx:80, src/investments/today.test.tsx:334
-  - Fecha de los últimos precios — MET src/investments/today.tsx:88, src/investments/format.ts:55, src/investments/today.test.tsx:337
+  - Alerta — MET src/investments/today.tsx:70, src/investments/today.tsx:81, src/investments/today.test.tsx:334
+  - Fecha de los últimos precios — MET src/investments/today.tsx:89, src/investments/format.ts:55, src/investments/today.test.tsx:337
 - [x] Un Activo con historial incompleto queda fuera del total y se nombra al lado ("sin Alphabet"). — MET src/investments/today.test.tsx:359
   - Fuera del total — MET src/investments/portfolio.ts:51, src/investments/today.test.tsx:368
-  - Se nombra al lado — MET src/investments/today.tsx:132, src/investments/today.test.tsx:367
+  - Se nombra al lado — MET src/investments/today.tsx:133, src/investments/today.test.tsx:367
 - [x] Mientras carga muestra un skeleton con la forma de la sección. — MET src/shell/skeletons.tsx:168
-  - La sección y el skeleton de Hoy — MET src/investments/today.tsx:43, src/shell/skeletons.tsx:311, src/shell/skeletons.tsx:349, src/investments/today.test.tsx:374
+  - La sección y el skeleton de Hoy — MET src/investments/today.tsx:44, src/shell/skeletons.tsx:311, src/shell/skeletons.tsx:349, src/investments/today.test.tsx:374
 - [x] No muestra el cambio del día. — MET src/investments/today.test.tsx:434
-- [x] No aparece sin Operaciones ni en modo local. — MET src/investments/today.tsx:35
-  - Sin Operaciones — MET src/investments/today.tsx:44, src/investments/today.test.tsx:62
-  - En modo local — MET src/investments/today.tsx:35, src/investments/today.test.tsx:68
+- [x] No aparece sin Operaciones ni en modo local. — MET src/investments/today.tsx:36
+  - Sin Operaciones — MET src/investments/today.tsx:45, src/investments/today.test.tsx:62
+  - En modo local — MET src/investments/today.tsx:36, src/investments/today.test.tsx:68
 - [x] En mobile, la barra superior dice "Inversiones" al pasar por la sección (`mobile-section.ts` y `mobile-chrome.tsx`). — MET src/shell/mobile-chrome.tsx:15
   - `mobile-section.ts` y `mobile-chrome.tsx` — MET src/shell/mobile-section.ts:1, src/shell/mobile-chrome.tsx:15
-  - Al pasar por la sección — MET src/investments/today.tsx:52, src/shell/investments-nav.test.tsx:126
+  - Al pasar por la sección — MET src/investments/today.tsx:53, src/shell/investments-nav.test.tsx:126
 
 ## Comments
 

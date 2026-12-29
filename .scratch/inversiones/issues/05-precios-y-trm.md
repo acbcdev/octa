@@ -17,10 +17,10 @@ Blocked by: 01, 02, 04
   - Precio de crypto, con fuente y hora — MET supabase/functions/market/sources.ts:121, supabase/functions/market/sources.ts:132, supabase/functions/market/market.test.ts:230
   - Splits, con la fuente y la hora del precio (se escriben juntos) — MET supabase/functions/market/sources.ts:114, supabase/functions/market/handler.ts:55, supabase/functions/market/market.test.ts:188
   - TRM vigente, con fuente y hora — MET supabase/functions/market/handler.ts:63, supabase/functions/market/market.test.ts:188
-- [x] Al abrir octa actualiza lo que tenga más de 15 minutos; el botón actualiza siempre. — MET src/app.tsx:285
-  - Al abrir octa — MET src/app.tsx:285, src/investments/market.api.ts:25, src/shell/investments-nav.test.tsx:74
+- [x] Al abrir octa actualiza lo que tenga más de 15 minutos; el botón actualiza siempre. — MET src/shell/shell.tsx:157
+  - Al abrir octa — MET src/shell/shell.tsx:157, src/investments/market.api.ts:25, src/shell/investments-nav.test.tsx:74
   - Lo que tenga más de 15 minutos — MET supabase/functions/market/handler.ts:43, supabase/functions/market/market.test.ts:249
-  - El botón actualiza siempre — MET src/investments/investments.tsx:89, src/investments/market.api.ts:33, supabase/functions/market/market.test.ts:249, src/investments/market.test.tsx:92
+  - El botón actualiza siempre — MET src/investments/investments.tsx:90, src/investments/market.api.ts:33, supabase/functions/market/market.test.ts:249, src/investments/market.test.tsx:92
 - [x] Test: si la fuente falla, queda el precio anterior con su hora y el usuario ve el error. — MET src/investments/market.test.tsx:126
   - Queda el precio anterior con su hora — MET supabase/functions/market/market.test.ts:268, src/investments/market.test.tsx:137, src/investments/market.test.tsx:139
   - El usuario ve el error — MET src/investments/market.test.tsx:134, src/investments/market.test.tsx:149

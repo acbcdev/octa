@@ -7,10 +7,10 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 
 ## Acceptance
 
-- [x] Ruta propia, accesible desde el sidebar, ⌘K y la navegación móvil. — MET src/app.tsx:446
-  - Sidebar: src/shell/sidebar.tsx:198, test src/shell/investments-nav.test.tsx:51
-  - ⌘K: src/shell/command-palette.tsx:129, test src/shell/investments-nav.test.tsx:86
-  - Navegación móvil: src/shell/mobile-drawer.tsx:103, test src/shell/investments-nav.test.tsx:115
+- [x] Ruta propia, accesible desde el sidebar, ⌘K y la navegación móvil. — MET src/shell/shell-routes.tsx:47
+  - Sidebar: src/shell/sidebar.tsx:199, test src/shell/investments-nav.test.tsx:51
+  - ⌘K: src/shell/command-palette.tsx:130, test src/shell/investments-nav.test.tsx:86
+  - Navegación móvil: src/shell/mobile-drawer.tsx:104, test src/shell/investments-nav.test.tsx:115
 - [x] Lista los Activos con cantidad, costo promedio y ganancia; los que el usuario no tiene se distinguen. — MET src/investments/overview.tsx:217
   - Cantidad y costo promedio: src/investments/overview.tsx:217, src/investments/format.ts:45, test src/investments/investments.test.tsx:38
   - Ganancia: src/investments/overview.tsx:240, test src/investments/investments.test.tsx:54
@@ -32,9 +32,9 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 - [x] Sin precio todavía, el valor y la ganancia aparecen vacíos, no en cero. — MET src/investments/detail.tsx:133
   - Total sin precio es `null`, no cero: src/investments/portfolio.ts:67, test src/investments/portfolio.test.ts:30
   - Celda vacía en pantalla: src/investments/detail.tsx:133, test src/investments/investments.test.tsx:38
-- [x] En modo local, el sidebar muestra Inversiones con el badge "Requiere cuenta". — MET src/shell/sidebar.tsx:201, src/shell/investments-local.test.tsx:13
-- [x] `docs/routes.md`, `docs/ui-principles.md` y `CONTEXT.md` dejan de decir "solo 3 pantallas". — MET docs/routes.md:24
-  - docs/routes.md:24
+- [x] En modo local, el sidebar muestra Inversiones con el badge "Requiere cuenta". — MET src/shell/sidebar.tsx:202, src/shell/investments-local.test.tsx:13
+- [x] `docs/routes.md`, `docs/ui-principles.md` y `CONTEXT.md` dejan de decir "solo 3 pantallas". — MET docs/routes.md:25
+  - docs/routes.md:25
   - docs/ui-principles.md:69
   - CONTEXT.md:168
 
