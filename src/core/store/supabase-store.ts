@@ -240,6 +240,18 @@ export function supabaseStore(): Store {
       return data
     },
 
+    async importedKeys() {
+      const rows = await allRows((from, to) =>
+        getSupabase()
+          .from("operations")
+          .select("import_key")
+          .not("import_key", "is", null)
+          .order("id")
+          .range(from, to),
+      )
+      return rows.map((r) => r.import_key!)
+    },
+
     // `invoke` manda el JWT de la sesión.
     async refreshMarket(force) {
       const { data, error } = await getSupabase().functions.invoke<MarketRefresh>("market", {

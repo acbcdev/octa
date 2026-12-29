@@ -32,6 +32,7 @@ const from = (table: string) => {
     Object.assign(reply(), {
       select: query,
       is: query,
+      not: query,
       order: query,
       range: reply,
       maybeSingle: () => reply().then((r) => ({ ...r, data: r.data?.[0] ?? null })),
@@ -235,6 +236,17 @@ test("importOperations guarda el lote en una sola llamada y propaga su error", a
 
   rpc.mockResolvedValue({ data: null, error: new Error("sin red") })
   await expect(store.importOperations(batch)).rejects.toThrow("sin red")
+})
+
+test("importedKeys trae las claves de todas las páginas y propaga su error", async () => {
+  tables.operations = Array.from({ length: 1500 }, (_, i) => ({
+    id: String(i),
+    import_key: `k${i}`,
+  }))
+  expect(new Set(await store.importedKeys()).size).toBe(1500)
+
+  failing.operations = new Error("sin red")
+  await expect(store.importedKeys()).rejects.toThrow("sin red")
 })
 
 test("refreshMarket llama a la función market y propaga su error", async () => {

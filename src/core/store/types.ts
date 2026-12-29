@@ -228,6 +228,8 @@ export type Store = {
   // Importación: crea los Activos que falten y sus Operaciones, todo o nada. Devuelve las claves
   // creadas; las que ya existían, aunque se hayan editado o borrado, se omiten.
   importOperations(batch: ImportedOperation[]): Promise<string[]>
+  // Las claves de todo lo importado, también de lo que se borró: es lo que `importOperations` omite.
+  importedKeys(): Promise<string[]>
 
   // Precios (ADR 0033): los trae el servidor y quedan en el Snapshot. Actualiza los que tengan más de
   // 15 minutos, o todos con `force`. Lo que falla conserva su valor anterior.

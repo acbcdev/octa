@@ -390,6 +390,9 @@ export function localStore(): Store {
     async importOperations() {
       throw new Error(INVESTMENTS_LOCAL_ERROR)
     },
+    async importedKeys() {
+      return []
+    },
 
     // Sin Inversiones no hay nada que actualizar.
     async refreshMarket() {

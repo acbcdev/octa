@@ -112,7 +112,13 @@ const live = <T extends Row>(rows: T[]) => rows.filter((r) => !r.deleted_at)
 
 export function fakeStore(): Pick<
   Store,
-  "mode" | "snapshot" | "save" | "softDelete" | "importOperations" | "refreshMarket"
+  | "mode"
+  | "snapshot"
+  | "save"
+  | "softDelete"
+  | "importOperations"
+  | "importedKeys"
+  | "refreshMarket"
 > {
   return {
     mode: "supabase",
@@ -138,6 +144,9 @@ export function fakeStore(): Pick<
     async softDelete(entity, id) {
       const rows = db[entity as keyof typeof db] as Row[]
       rows.find((r) => r.id === id)!.deleted_at = new Date().toISOString()
+    },
+    async importedKeys() {
+      return db.operations.flatMap((op) => op.import_key ?? [])
     },
     // Como `import_operations` (migración 0019): una clave que ya existe se omite, aunque su
     // Operación esté borrada, y sólo se crean los Activos de filas nuevas.
