@@ -1,6 +1,6 @@
 # 09: Importar el export de XTB desde octa
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 03, 04
 
 El usuario sube en Inversiones el archivo de transacciones que exporta XTB, revisa las filas y las
@@ -11,16 +11,16 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 
 ## Acceptance
 
-- [ ] Se elige un export de XTB en Inversiones y se ven sus Operaciones antes de guardar.
-- [ ] Nada se guarda hasta que el usuario confirma.
-- [ ] Test con un export anonimizado: compras, ventas, dividendos y comisiones salen con el día, la cantidad, el precio y la moneda del archivo.
-- [ ] Test: la retención de un dividendo se guarda como su comisión, y un dividendo sin retención también se importa.
-- [ ] Test: una orden ejecutada en partes suma la cantidad total.
-- [ ] Las filas del archivo que no se importan (depósitos, ETFs, CFDs, otros mercados) se muestran con el motivo.
-- [ ] Test: importar dos veces el mismo archivo no crea nada la segunda vez, y la pantalla lo dice.
-- [ ] Test: la misma Operación importada por el archivo y por el MCP tiene la misma clave de Importación.
-- [ ] Un archivo que no es un export de XTB muestra un error y no guarda nada.
-- [ ] Sin Tasa de compra en la fila, se usa la TRM de ese día.
+- [x] Se elige un export de XTB en Inversiones y se ven sus Operaciones antes de guardar. — MET src/investments/import-xtb.tsx:56, src/investments/import-xtb.test.tsx:72
+- [x] Nada se guarda hasta que el usuario confirma. — MET src/investments/import-xtb.tsx:122, src/investments/import-xtb.test.tsx:80, src/investments/import-xtb.test.tsx:95
+- [x] Test con un export anonimizado: compras, ventas, dividendos y comisiones salen con el día, la cantidad, el precio y la moneda del archivo. — MET src/investments/xtb.test.ts:31, src/investments/xtb.test.ts:48, src/test/xtb.ts:34
+- [x] Test: la retención de un dividendo se guarda como su comisión, y un dividendo sin retención también se importa. — MET src/investments/xtb.ts:135, src/investments/xtb.test.ts:48
+- [x] Test: una orden ejecutada en partes suma la cantidad total. — MET src/investments/xtb.ts:38, src/investments/xtb.test.ts:108
+- [x] Las filas del archivo que no se importan (depósitos, ETFs, CFDs, otros mercados) se muestran con el motivo. — MET src/investments/import-xtb.tsx:85, src/investments/import-xtb.test.tsx:103, src/investments/xtb.test.ts:122
+- [x] Test: importar dos veces el mismo archivo no crea nada la segunda vez, y la pantalla lo dice. — MET src/investments/import-xtb.test.tsx:113
+- [x] Test: la misma Operación importada por el archivo y por el MCP tiene la misma clave de Importación. — MET src/investments/investments.api.ts:110, src/investments/xtb.test.ts:174
+- [x] Un archivo que no es un export de XTB muestra un error y no guarda nada. — MET src/investments/xtb.ts:72, src/investments/xtb.test.ts:153, src/investments/import-xtb.test.tsx:128
+- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/investments.api.ts:110, src/investments/import.ts:153, src/investments/import-xtb.test.tsx:88
 
 ## Formato del export (visto en uno real, 2026-12-28)
 
@@ -45,3 +45,16 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 
 - Pedido por el usuario el 2026-12-28, después de cerrar la v1 del spec. El fixture se arma
   anonimizado, con cantidades y montos inventados.
+- El `.xlsx` se lee con `DecompressionStream` y `DOMParser`, sin dependencia: 2,3 KB gzip que se
+  descargan al elegir un archivo. Tope de 20 MB, comprimido o no, y se rechaza un XML con DTD.
+- Una orden ejecutada en partes son varias Operaciones, una por fila: cada parte tiene su precio, y es
+  lo que un cliente del MCP lee del mismo archivo. La Posición las suma.
+- El día es el del archivo, en UTC.
+- El export no dice la moneda por fila. Si el monto de una compra o venta no da cantidad × precio, la
+  cuenta no está en USD y se rechaza el archivo. Uno que sólo traiga dividendos no se puede detectar.
+- Una retención positiva (devolución) o sin su dividendo se muestra como no importada.
+- Probado con el export real el 2026-12-28, en local y en Chrome con un store de prueba: salieron
+  todas las compras, ventas, dividendos y retenciones, y sólo los depósitos quedaron afuera.
+- Pantalla vista en Chrome a 1280 y 375 px. A 375 los tres controles del encabezado no entraban en una
+  línea: la hora de los precios pasó abajo del título.
+- Sin probar contra Supabase. Necesita la migración 0019 aplicada.

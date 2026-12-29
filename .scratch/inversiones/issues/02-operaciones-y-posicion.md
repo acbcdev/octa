@@ -18,7 +18,7 @@ Blocked by: —
   - Un cliente OAuth no escribe datos de empresa — MET supabase/tests/0018_investments.test.sql:96, supabase/tests/0018_investments.test.sql:100
 - [x] El `Snapshot` trae Activos y Operaciones vivos, y no pierde filas con más de 1.000 Operaciones. — MET src/core/store/supabase-store.ts:149
   - Activos y Operaciones vivos — MET src/core/store/supabase-store.ts:149, src/core/store/supabase-store.ts:150
-  - Más de 1.000 Operaciones — MET src/core/store/supabase-store.ts:150, src/core/store/supabase-store.test.ts:214
+  - Más de 1.000 Operaciones — MET src/core/store/supabase-store.ts:150, src/core/store/supabase-store.test.ts:216
 - [x] Test: el ejemplo de costo promedio del spec da US$150. — MET src/investments/position.test.ts:47
 - [x] Test: el ejemplo en pesos da +70.000 COP, con +370.000 del Activo y −300.000 del dólar. — MET src/investments/position.test.ts:53
   - +70.000 COP — MET src/investments/position.test.ts:55

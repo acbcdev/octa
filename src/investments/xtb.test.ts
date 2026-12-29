@@ -116,6 +116,7 @@ test("una orden ejecutada en partes suma la cantidad total", async () => {
     [1, 100],
     [0.45, 100.5],
   ])
+  expect(rows.reduce((sum, r) => sum + r.quantity!, 0)).toBeCloseTo(1.45, 8)
 })
 
 test("lo que no se importa sale con su motivo y sin el comentario del depósito", async () => {
