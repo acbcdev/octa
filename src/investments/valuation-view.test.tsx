@@ -29,10 +29,10 @@ const priced = (price: number, over: Parameters<typeof asset>[0]) =>
 // Ganancias 60 y caja libre 56: el Valor razonable es 58.
 const DATA = company([1, 2, 3, 4, 5, 6, 7], (y) => ({ cfo: y.cfo! + 100 }))
 
-function open(route = "/inversiones") {
+function open(route = "/investments") {
   renderApp(
     <Routes>
-      <Route path="/inversiones/:assetId?" element={<Investments />} />
+      <Route path="/investments/:assetId?" element={<Investments />} />
     </Routes>,
     {},
     { route },
@@ -45,7 +45,7 @@ const row = (title: string) => screen.getByText(title).closest("li, div") as HTM
 test("el detalle muestra los dos métodos, su promedio, el margen y el Chequeo Graham", async () => {
   db.assets = [priced(87, { id: "a", name: "Apple", company: DATA })]
   db.operations = [buy("a", 10, 100)]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const apple = await detail("Apple")
   const value = within(apple).getByRole("region", { name: "Valor razonable" })
@@ -81,7 +81,7 @@ test("la etiqueta del portafolio y la del detalle son la misma", async () => {
     priced(90, { id: "v", name: "Visa", symbol: "V", company: DATA }),
   ]
   db.operations = [buy("a", 1, 40), buy("k", 1, 60)]
-  open("/inversiones/todo")
+  open("/investments/todo")
 
   const nav = await screen.findByRole("navigation", { name: "Activos" })
   for (const [name, label] of [
@@ -100,7 +100,7 @@ test("la etiqueta del portafolio y la del detalle son la misma", async () => {
 test("una crypto muestra Posición y Operaciones, sin valoración", async () => {
   db.assets = [priced(50_000, { id: "b", name: "Bitcoin", symbol: "BTC", kind: "crypto" })]
   db.operations = [buy("b", 0.5, 40_000)]
-  open("/inversiones/b")
+  open("/investments/b")
 
   const bitcoin = await detail("Bitcoin")
   expect(within(bitcoin).getByRole("row", { name: /Ganancia/ })).toBeInTheDocument()
@@ -116,13 +116,13 @@ test("sin 10-K dice sin datos; sin historia suficiente, no calculable; un banco 
     priced(40, { id: "j", name: "JPMorgan", symbol: "JPM", company: { ...DATA, sic: "6021" } }),
   ]
 
-  open("/inversiones/a")
+  open("/investments/a")
   const arm = await detail("Arm")
   expect(arm).toHaveTextContent("Sin datos de la empresa.")
   expect(within(arm).queryByRole("region")).not.toBeInTheDocument()
 
   cleanup()
-  open("/inversiones/s")
+  open("/investments/s")
   const snowflake = await detail("Snowflake")
   const value = within(snowflake).getByRole("region", { name: "Valor razonable" })
   expect(value).toHaveTextContent("Valor razonableNo calculable")
@@ -135,7 +135,7 @@ test("sin 10-K dice sin datos; sin historia suficiente, no calculable; un banco 
   )
 
   cleanup()
-  open("/inversiones/j")
+  open("/investments/j")
   const bank = within(await detail("JPMorgan")).getByRole("region", { name: "Valor razonable" })
   expect(bank).toHaveTextContent("Valor razonableUS$60,00")
   expect(screen.queryByText("Por caja libre")).not.toBeInTheDocument()

@@ -55,7 +55,7 @@ test("el sidebar lleva a Inversiones, sin badge con cuenta", async () => {
 
   fireEvent.click(link)
   await onScreen()
-  expect(where()).toHaveTextContent("/inversiones")
+  expect(where()).toHaveTextContent("/investments")
   expect(link).toHaveAttribute("aria-current", "page")
 })
 
@@ -91,16 +91,16 @@ test("⌘K lleva a Inversiones", async () => {
   const palette = await screen.findByRole("dialog")
   fireEvent.click(within(palette).getByRole("option", { name: "Inversiones" }))
   await onScreen()
-  expect(where()).toHaveTextContent("/inversiones")
+  expect(where()).toHaveTextContent("/investments")
 })
 
 test("en Inversiones, N agrega un Activo en vez de crear un notebook", async () => {
-  open("/inversiones")
+  open("/investments")
   await onScreen()
   fireEvent.keyDown(document.body, { key: "n", code: "KeyN" })
 
   expect(await screen.findByRole("dialog", { name: "Agregar activo" })).toBeInTheDocument()
-  expect(where().textContent).toBe("/inversiones")
+  expect(where().textContent).toBe("/investments")
 })
 
 describe("en mobile", () => {
@@ -119,7 +119,7 @@ describe("en mobile", () => {
     fireEvent.click(within(menu).getByRole("link", { name: "Inversiones" }))
 
     await onScreen()
-    expect(where()).toHaveTextContent("/inversiones")
+    expect(where()).toHaveTextContent("/investments")
   })
 })
 

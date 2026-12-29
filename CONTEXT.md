@@ -179,7 +179,7 @@ trm(user_id, rate, source, fetched_at)
 2. **Notebooks** — lista con estado, progreso derivado, fechas. La pantalla del notebook tiene el % de
    retención.
 3. **Nota** — editor Tiptap.
-4. **Inversiones** (`/inversiones`, ADR 0032) — los Activos con su cantidad, costo promedio y
+4. **Inversiones** (`/investments`, ADR 0032) — los Activos con su cantidad, costo promedio y
    ganancia, y al lado el detalle con sus Operaciones. `N` agrega un Activo. Requiere cuenta.
 
 El límite sigue vigente para cualquier otra feature.

@@ -18,6 +18,7 @@ import {
   Sun,
 } from "lucide-react"
 import { NavLink, useLocation } from "react-router-dom"
+import { ROUTES } from "@/routes"
 import { SidebarGroupSkeleton } from "@/shell/skeletons"
 import { readSample, useSaveSample } from "@/core/lib/sample"
 import { store } from "@/core/store"
@@ -195,7 +196,7 @@ export function Sidebar({
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton asChild className={`${ROW} ${ACTIVE} transition-none`}>
-                <NavLink to="/inversiones">
+                <NavLink to={ROUTES.investments}>
                   <ChartNoAxesColumn />
                   <span>Inversiones</span>
                   {local && <Badge className="ml-auto">Requiere cuenta</Badge>}

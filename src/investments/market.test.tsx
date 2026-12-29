@@ -30,10 +30,10 @@ const trm = (rate: number, fetched_at = AT) => ({
   fetched_at,
 })
 
-function open(route = "/inversiones") {
+function open(route = "/investments") {
   renderApp(
     <Routes>
-      <Route path="/inversiones/:assetId?" element={<Investments />} />
+      <Route path="/investments/:assetId?" element={<Investments />} />
     </Routes>,
     {},
     { route },
@@ -98,7 +98,7 @@ test("el detalle muestra el precio y la TRM, cada uno con su hora", async () => 
   db.assets = [priced({ id: "a", name: "Apple", price: 110 })]
   db.operations = [buy("a", 10, 100)]
   db.trm = trm(3700.5, LATER)
-  open("/inversiones/a")
+  open("/investments/a")
 
   const apple = await screen.findByRole("region", { name: "Apple" })
   expect(apple).toHaveTextContent("US$110,00 · 10 mar., 14:42")
@@ -126,7 +126,7 @@ test("si la fuente falla, queda el precio anterior con su hora y se ve el error"
   db.trm = trm(3700)
   // La función responde, pero Alpaca no: no toca el precio guardado.
   market.refresh = async () => ({ updated: 0, failed: ["Apple"] })
-  open("/inversiones/a")
+  open("/investments/a")
 
   expect(await screen.findByRole("alert")).toHaveTextContent("No se actualizó: Apple.")
   const apple = screen.getByRole("region", { name: "Apple" })

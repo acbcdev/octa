@@ -23,10 +23,10 @@ beforeEach(() => {
   db.operations = []
 })
 
-function open(route = "/inversiones") {
+function open(route = "/investments") {
   renderApp(
     <Routes>
-      <Route path="/inversiones/:assetId?" element={<Investments />} />
+      <Route path="/investments/:assetId?" element={<Investments />} />
     </Routes>,
     {},
     { route },
@@ -153,7 +153,7 @@ const save = (form: ReturnType<typeof within>) =>
 
 test("una Operación nueva trae como Tasa de compra la TRM de su día, y guarda la razón", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await newOperation()
   type(field(form, "Cantidad"), "8")
@@ -191,7 +191,7 @@ test("una Operación nueva trae como Tasa de compra la TRM de su día, y guarda 
 
 test("la Tasa de compra escrita a mano manda sobre la TRM", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await newOperation()
   type(field(form, "COP por dólar"), "3999")
@@ -205,7 +205,7 @@ test("la Tasa de compra escrita a mano manda sobre la TRM", async () => {
 
 test("un dividendo guarda un monto, sin cantidad ni precio", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await newOperation()
   fireEvent.click(form.getByRole("radio", { name: "Dividendo" }))
@@ -225,7 +225,7 @@ test("un dividendo guarda un monto, sin cantidad ni precio", async () => {
 // La DB exige amount > 0; un precio 0 sí existe (acciones regaladas).
 test("un dividendo de cero no pasa el formulario, una compra a precio cero sí", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await newOperation()
   const passes = (name: string) => (field(form, name) as HTMLInputElement).checkValidity()
@@ -239,7 +239,7 @@ test("un dividendo de cero no pasa el formulario, una compra a precio cero sí",
 
 test("sin TRM publicada la Tasa de compra queda vacía y no se puede guardar sin ella", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await newOperation()
   type(field(form, "Fecha"), "2024-01-01")
@@ -266,7 +266,7 @@ function pendingSave() {
 
 test("una Operación se ve antes de que el server responda, y si falla se retira", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await newOperation()
   type(field(form, "Cantidad"), "1")
@@ -304,7 +304,7 @@ async function editOperation(name: RegExp) {
 test("editar una Operación cambia la Tasa de compra y la razón, sin duplicarla", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
   db.operations = [buy("a", 8, 227.4, { id: "o1", day: "2025-02-11", rate: 4000, reason: "x" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await editOperation(/Compra/)
   expect(field(form, "COP por dólar")).toHaveValue(4000)
@@ -325,7 +325,7 @@ test("editar una Operación cambia la Tasa de compra y la razón, sin duplicarla
 test("pasar una compra a dividendo deja sólo el monto", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
   db.operations = [buy("a", 8, 227.4, { id: "o1" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await editOperation(/Compra/)
   fireEvent.click(form.getByRole("radio", { name: "Dividendo" }))
@@ -342,7 +342,7 @@ test("pasar una compra a dividendo deja sólo el monto", async () => {
 test("Esc cierra el formulario sin guardar", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
   db.operations = [buy("a", 8, 227.4, { id: "o1" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await editOperation(/Compra/)
   type(field(form, "Cantidad"), "99")
@@ -357,7 +357,7 @@ test("Esc cierra el formulario sin guardar", async () => {
 test("borrar una Operación pide confirmación y es un borrado lógico", async () => {
   db.assets = [asset({ id: "a", name: "Apple" })]
   db.operations = [buy("a", 8, 227.4, { id: "o1", day: "2025-02-11" })]
-  open("/inversiones/a")
+  open("/investments/a")
 
   const form = await editOperation(/Compra/)
   fireEvent.click(form.getByRole("button", { name: "Borrar operación" }))
@@ -482,7 +482,7 @@ test("si el detalle no cabe junto a la lista van por separado, sin perder lo esc
   onTestFinished(() => void (globalThis.ResizeObserver = original))
   db.assets = [asset({ id: "a", name: "Apple" })]
   db.operations = [buy("a", 1, 100)]
-  open("/inversiones/a")
+  open("/investments/a")
 
   fireEvent.click(await screen.findByRole("button", { name: "Operación" }))
   fireEvent.change(screen.getByLabelText("Cantidad"), { target: { value: "3" } })

@@ -18,6 +18,7 @@ import { Operations } from "@/investments/operations"
 import { ALL, Overview } from "@/investments/overview"
 import type { Portfolio as PortfolioData } from "@/investments/portfolio"
 import type { Asset, Trm } from "@/core/types/database"
+import { route, ROUTES } from "@/routes"
 
 const PAGE = "fade-in mx-auto max-w-shell px-4 pt-9 pb-16 max-md:pt-3 sm:px-8"
 const TITLE = "text-2xl font-semibold tracking-tight max-md:text-xl"
@@ -66,11 +67,11 @@ function Account() {
   // entrada: así "atrás" vuelve al portafolio y no recorre cada selección.
   const fromList = !!(state as { fromList?: boolean } | null)?.fromList
   const select = (id: string) =>
-    navigate(`/inversiones/${id}`, {
+    navigate(route.investments(id), {
       replace: !stacked && !!assetId,
       state: { fromList: assetId ? fromList : true },
     })
-  const back = () => (fromList ? navigate(-1) : navigate("/inversiones", { replace: true }))
+  const back = () => (fromList ? navigate(-1) : navigate(ROUTES.investments, { replace: true }))
 
   useSafeHotkeys("n", () => setAdding(true), { preventDefault: true })
   // Los overlays de Radix consumen su propio Esc (preventDefault): ese no es para volver.
