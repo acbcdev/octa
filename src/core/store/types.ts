@@ -5,6 +5,7 @@ import type {
   Grade,
   Habit,
   HabitLog,
+  ImportedOperation,
   Note,
   SkillRow,
   NoteKind,
@@ -227,6 +228,10 @@ export type Store = {
     opts?: { create?: boolean },
   ): Promise<WriteResult[E]>
   softDelete(entity: SoftDeletable, id: string): Promise<void>
+
+  // Importación: crea los Activos que falten y sus Operaciones, todo o nada. Devuelve las claves
+  // creadas; las que ya existían, aunque se hayan editado o borrado, se omiten.
+  importOperations(batch: ImportedOperation[]): Promise<string[]>
 
   // Precios y TRM (ADR 0033): los trae el servidor y quedan en el Snapshot. Actualiza lo que tenga
   // más de 15 minutos, o todo con `force`. Lo que falla conserva su valor anterior.

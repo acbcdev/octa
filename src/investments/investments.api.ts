@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query"
 import { useSnapshot, useSnapshotMutation } from "@/core/lib/snapshot"
 import { store } from "@/core/store"
 import type { OperationInput } from "@/core/store/types"
-import type { Asset, Operation } from "@/core/types/database"
+import type { Asset, ImportedOperation, Operation } from "@/core/types/database"
+import { planImport } from "@/investments/import"
 import { portfolio } from "@/investments/portfolio"
 import { trmOn } from "@/investments/trm"
 
@@ -95,4 +96,25 @@ export function useSaveOperation() {
       },
     },
   )
+}
+
+// Lo que se ve antes de confirmar es el mismo lote que se guarda. `id` distingue cada vez que se
+// elige un archivo: un File no sirve de clave.
+export function useXtbExport(id: string, file: File) {
+  return useQuery({
+    queryKey: ["xtb-export", id],
+    queryFn: async () => {
+      // Aparte: este módulo entra en la carga inicial (la sección de Hoy) y el lector no.
+      const { readXtb } = await import("@/investments/xtb")
+      const { rows, skipped } = await readXtb(file)
+      return { batch: await planImport("xtb", rows, trmOn), skipped }
+    },
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+}
+
+export function useImportOperations() {
+  return useSnapshotMutation((batch: ImportedOperation[]) => store.importOperations(batch))
 }

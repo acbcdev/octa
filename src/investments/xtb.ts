@@ -1,0 +1,144 @@
+import { problemOf, type ImportRow } from "@/investments/import"
+import { readSheet } from "@/investments/xlsx"
+
+// El export de XTB → las filas que valida y guarda la Importación (`import.ts`). Alcanza con la hoja
+// "Cash Operations"; el formato está en .scratch/inversiones/issues/09-importar-export-xtb.md.
+
+// Una fila del archivo que no se importa. El comentario no sale: el de un depósito trae datos de pago.
+export type Skipped = { type: string; symbol: string; day: string; reason: string }
+
+const COLUMNS = ["Type", "Instrument", "Ticker", "Category", "Time", "Amount", "Comment"] as const
+type Entry = {
+  type: string
+  name: string
+  symbol: string
+  category: string
+  // Días, con decimales.
+  time: number
+  day: string
+  amount: number
+  comment: string
+}
+
+// Maps y no objetos: la clave la escribe el archivo.
+const LABELS = new Map([
+  ["Stock purchase", "Compra"],
+  ["Stocks/ETF sale", "Venta"],
+  ["Dividend", "Dividendo"],
+  ["Withholding tax", "Retención"],
+  ["Deposit", "Depósito"],
+])
+const CATEGORIES = new Map<string, ImportRow["instrument"]>([
+  ["STOCK", "stock"],
+  ["ETF", "etf"],
+  ["CFD", "cfd"],
+])
+
+// "OPEN BUY ABC.US 1/1.45 @ 100.00": de 1,45 pedidas, esta fila ejecutó 1.
+const SIZE = String.raw`(?:\S+ )?(\d+(?:\.\d+)?)(?:/\d+(?:\.\d+)?)? @ (\d+(?:\.\d+)?)$`
+const TRADES = new Map([
+  ["Stock purchase", { type: "buy" as const, size: new RegExp(`^OPEN BUY ${SIZE}`) }],
+  ["Stocks/ETF sale", { type: "sell" as const, size: new RegExp(`^CLOSE BUY ${SIZE}`) }],
+])
+
+const MINUTE = 1 / (24 * 60)
+
+export async function readXtb(file: Blob): Promise<{ rows: ImportRow[]; skipped: Skipped[] }> {
+  const read = (await readEntries(file)).map((entry) => ({ entry, row: rowOf(entry) }))
+  const taxes = pairTaxes(
+    read.flatMap(({ entry, row }) =>
+      entry.type === "Dividend" && typeof row !== "string" ? [entry] : [],
+    ),
+    // Una devolución (monto positivo) no es una comisión.
+    read.flatMap(({ entry: e }) => (e.type === "Withholding tax" && e.amount < 0 ? [e] : [])),
+  )
+  const paired = new Set(taxes.values())
+
+  const rows: ImportRow[] = []
+  const skipped: Skipped[] = []
+  for (const { entry, row } of read) {
+    const tax = taxes.get(entry)
+    if (typeof row !== "string")
+      rows.push(tax ? { ...row, fee: -tax.amount, fee_currency: "USD" } : row)
+    else if (!paired.has(entry)) {
+      const { type, symbol, day } = entry
+      skipped.push({ type: LABELS.get(type) ?? type, symbol, day, reason: row })
+    }
+  }
+  return { rows, skipped }
+}
+
+async function readEntries(file: Blob): Promise<Entry[]> {
+  const foreign = new Error("No es un export de XTB.")
+  const sheet = await readSheet(file, "Cash Operations").catch(() => null)
+  if (!sheet) throw foreign
+  const start = sheet.findIndex((row) => {
+    const names = new Set(row.values())
+    return COLUMNS.every((name) => names.has(name))
+  })
+  if (start < 0) throw foreign
+  const letters = new Map([...sheet[start]].map(([letter, name]) => [name, letter]))
+
+  return sheet.slice(start + 1).flatMap((row) => {
+    const [type, name, symbol, category, serial, amount, comment] = COLUMNS.map(
+      (column) => row.get(letters.get(column)!)?.trim() ?? "",
+    )
+    // La última fila es el total.
+    if (!type || type === "Total") return []
+    // Una fecha serial de Excel en UTC: días desde 1899-12-30.
+    const time = Number(serial)
+    const at = new Date(Date.UTC(1899, 11, 30) + time * 86_400_000)
+    if (!time || Number.isNaN(at.getTime()) || Number.isNaN(Number(amount))) throw foreign
+    const day = at.toISOString().slice(0, 10)
+    return [{ type, name, symbol, category, time, day, amount: Number(amount), comment }]
+  })
+}
+
+// La fila que se importa, o por qué no.
+function rowOf(e: Entry): ImportRow | string {
+  if (e.type === "Withholding tax") return "sin un dividendo importado"
+  const trade = TRADES.get(e.type)
+  if (!trade && e.type !== "Dividend") return "no es compra, venta ni dividendo"
+  const instrument = CATEGORIES.get(e.category)
+  if (!instrument) return `${e.category || "sin categoría"} no se importa`
+
+  const base = {
+    instrument,
+    symbol: e.symbol,
+    name: e.name || undefined,
+    day: e.day,
+    currency: "USD" as const,
+  }
+  if (!trade) return check({ ...base, type: "dividend", amount: e.amount })
+
+  const size = trade.size.exec(e.comment)
+  if (!size) return "sin cantidad y precio"
+  const [quantity, price] = [Number(size[1]), Number(size[2])]
+  const row = check({ ...base, type: trade.type, quantity, price })
+  if (typeof row !== "string") assertUsd(e, quantity * price)
+  return row
+}
+
+const check = (row: ImportRow) => problemOf(row) ?? row
+
+// El archivo no dice la moneda de cada fila. En una cuenta en otra moneda el monto viene convertido y
+// no da cantidad × precio; el margen es por el precio, que viene redondeado.
+function assertUsd({ type, symbol, amount }: Entry, total: number) {
+  if (Math.abs(Math.abs(amount) - total) > 0.02 + total * 0.01)
+    throw new Error(
+      `Sólo se importan cuentas de XTB en USD: el monto de una ${LABELS.get(type)!.toLowerCase()} de ${symbol} no coincide con cantidad × precio.`,
+    )
+}
+
+// Dividendo → su retención, que es una fila aparte con la misma acción y a milisegundos. Van en
+// orden, así dos dividendos juntos no se cruzan las retenciones.
+function pairTaxes(dividends: Entry[], taxes: Entry[]) {
+  const byTime = (a: Entry, b: Entry) => a.time - b.time
+  const free = dividends.toSorted(byTime)
+  const pairs = new Map<Entry, Entry>()
+  for (const tax of taxes.toSorted(byTime)) {
+    const at = free.findIndex((d) => d.symbol === tax.symbol && Math.abs(byTime(d, tax)) < MINUTE)
+    if (at >= 0) pairs.set(free.splice(at, 1)[0], tax)
+  }
+  return pairs
+}

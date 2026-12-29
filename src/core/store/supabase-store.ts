@@ -237,6 +237,12 @@ export function supabaseStore(): Store {
       if (error) throw error
     },
 
+    async importOperations(batch) {
+      const { data, error } = await getSupabase().rpc("import_operations", { batch })
+      if (error) throw error
+      return data
+    },
+
     // `invoke` manda el JWT de la sesión.
     async refreshMarket(force) {
       const { data, error } = await getSupabase().functions.invoke<MarketRefresh>("market", {

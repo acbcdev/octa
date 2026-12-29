@@ -2,8 +2,7 @@
 import { createClient } from "@supabase/supabase-js"
 import type { AgentView, Op } from "@/core/agent/tool"
 import { allRows } from "@/core/store/all-rows"
-import type { Database } from "@/core/types/database"
-import type { ImportedOperation } from "@/investments/import"
+import type { Database, ImportedOperation } from "@/core/types/database"
 import type { McpSession } from "./handler.ts"
 
 const EMPTY_PENDING: ReadonlySet<string> = new Set<string>()

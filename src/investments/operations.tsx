@@ -17,7 +17,7 @@ import { FOCUS } from "@/investments/overview"
 import type { Holding } from "@/investments/portfolio"
 import { netUsd } from "@/investments/position"
 
-const TYPES: Record<Operation["type"], string> = {
+export const TYPES: Record<Operation["type"], string> = {
   buy: "Compra",
   sell: "Venta",
   dividend: "Dividendo",
