@@ -12,6 +12,7 @@ import { Skeleton } from "@/core/ui/skeleton"
 import { AddAsset } from "@/investments/add-asset"
 import { Detail } from "@/investments/detail"
 import { pricesAt } from "@/investments/format"
+import { ImportXtb } from "@/investments/import-xtb"
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
 import { Operations } from "@/investments/operations"
@@ -82,7 +83,7 @@ function Account() {
 
   return (
     <div ref={measure} className={PAGE}>
-      <header className="mb-6 flex items-center gap-2">
+      <header className="mb-6 flex items-center gap-2 max-md:mb-4 max-md:flex-wrap">
         <h1 className={cn(TITLE, "mr-auto")}>Inversiones</h1>
         {assets.length > 0 && (
           <Button
@@ -90,7 +91,8 @@ function Account() {
             onClick={market.refresh}
             disabled={market.refreshing}
             title="Actualizar precios"
-            className="font-mono text-xs text-muted-foreground max-md:h-11 max-md:px-2"
+            // En 375 px no entra junto a los otros dos botones: va abajo del título.
+            className="font-mono text-xs text-muted-foreground max-md:order-last max-md:-mt-3 max-md:h-11 max-md:basis-full max-md:justify-start max-md:px-0"
           >
             <RotateCw
               className={cn(market.refreshing && "animate-spin motion-reduce:animate-none")}
@@ -99,6 +101,7 @@ function Account() {
             {pricesAt(assets, data?.trm)}
           </Button>
         )}
+        <ImportXtb />
         <Button
           variant="secondary"
           onClick={() => setAdding(true)}

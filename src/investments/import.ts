@@ -1,12 +1,14 @@
-import type { AssetKind, Currency, Operation } from "@/core/types/database"
+import type { AssetKind, Currency, ImportedOperation, Operation } from "@/core/types/database"
 
 // Importación (.scratch/inversiones/spec.md): un lote leído de un archivo del broker → las filas que
-// escribe la función SQL `import_operations` (migración 0019).
+// escribe la función SQL `import_operations` (migración 0019). El export de XTB (`xtb.ts`) y el MCP
+// pasan por acá, así arman la misma clave.
 
 const BROKERS = ["xtb", "binance", "arq"] as const
 export const CURRENCIES: Currency[] = ["USD", "USDT", "USDC", "COP"]
 
-type Row = {
+// Una fila como la dice el broker, antes de validarla.
+export type ImportRow = {
   instrument: AssetKind | "etf" | "cfd"
   symbol: string
   name?: string
@@ -22,22 +24,6 @@ type Row = {
   reason?: string
 }
 
-export type ImportedOperation = {
-  kind: AssetKind
-  symbol: string
-  name: string
-  type: Operation["type"]
-  day: string
-  quantity: number | null
-  price: number | null
-  amount: number | null
-  currency: Currency
-  fee: number
-  rate: number
-  reason: string | null
-  import_key: string
-}
-
 export type ImportDeps = {
   // COP por dólar vigente ese día.
   rateOn(day: string): Promise<number>
@@ -46,7 +32,7 @@ export type ImportDeps = {
 }
 
 // Sin el `.US` y con la clase tras un punto: BRK-B y BRK.B son la misma acción.
-const symbolOf = ({ symbol }: Pick<Row, "symbol">) =>
+const symbolOf = ({ symbol }: Pick<ImportRow, "symbol">) =>
   symbol.trim().toUpperCase().replace(/\.US$/, "").replace("-", ".")
 
 export const VERBS = { buy: "compra", sell: "venta", dividend: "dividendo" }
@@ -86,7 +72,7 @@ export function assetSymbol(kind: AssetKind, typed: string): string | null {
 
 const unitOf = (currency: string) => (["USD", "USDT", "USDC"].includes(currency) ? "USD" : currency)
 
-function feeProblem({ fee = 0, fee_currency, currency }: Row): string | undefined {
+function feeProblem({ fee = 0, fee_currency, currency }: ImportRow): string | undefined {
   if (fee < 0) return "fee no puede ser negativa"
   if (fee_currency === undefined) return fee > 0 ? "con fee falta fee_currency" : undefined
   const paidIn = fee_currency.trim().toUpperCase()
@@ -95,7 +81,8 @@ function feeProblem({ fee = 0, fee_currency, currency }: Row): string | undefine
     return `comisión en ${paidIn}: tiene que venir en la moneda de la Operación (${currency})`
 }
 
-function problemOf(row: Row): string | undefined {
+// Por qué una fila no se puede importar.
+export function problemOf(row: ImportRow): string | undefined {
   if (row.instrument === "etf" || row.instrument === "cfd")
     return `${row.instrument.toUpperCase()} no se importa: sólo acciones de EE. UU. y crypto spot`
   const symbol = SYMBOLS[row.instrument]
@@ -113,14 +100,15 @@ function problemOf(row: Row): string | undefined {
   return feeProblem(row)
 }
 
-const rowError = (row: Row, i: number, problem: string) =>
+const rowError = (row: ImportRow, i: number, problem: string) =>
   new Error(
     `fila ${i + 1} (${VERBS[row.type]} ${symbolOf(row)} ${row.day}): ${problem}. No se guardó ninguna fila.`,
   )
 
-async function planImport(
+// Valida el lote y le pone Tasa de compra y clave de Importación. No escribe nada.
+export async function planImport(
   broker: string,
-  rows: Row[],
+  rows: ImportRow[],
   rateOn: ImportDeps["rateOn"],
 ): Promise<ImportedOperation[]> {
   // Las reglas primero, sin red: un lote inválido no consulta la TRM.
@@ -229,7 +217,7 @@ export const importTool = {
     additionalProperties: false,
   },
   async run(args: Record<string, unknown>, { rateOn, save }: ImportDeps): Promise<string> {
-    const { broker, operations } = args as { broker: string; operations: Row[] }
+    const { broker, operations } = args as { broker: string; operations: ImportRow[] }
     const batch = await planImport(broker, operations, rateOn)
     return report(broker, batch, new Set(await save(batch)))
   },

@@ -18,7 +18,7 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 - [x] La fila y el detalle de un Activo muestran las mismas cifras. — MET src/investments/investments.test.tsx:71
   - Cantidad y costo promedio salen de la misma función: src/investments/overview.tsx:184, src/investments/detail.tsx:24
 - [x] Se puede agregar un Activo sin haberlo comprado. — MET src/investments/add-asset.tsx:51, src/investments/investments.test.tsx:108
-- [x] El alta manual guarda el mismo símbolo que la Importación (acciones sin `.US`, crypto la moneda sola). — MET src/investments/import.ts:81, src/investments/add-asset.tsx:45, src/investments/investments.test.tsx:540
+- [x] El alta manual guarda el mismo símbolo que la Importación (acciones sin `.US`, crypto la moneda sola). — MET src/investments/import.ts:67, src/investments/add-asset.tsx:45, src/investments/investments.test.tsx:540
   - Acciones sin `.US`, con el test del acuerdo contra `importTool`: src/investments/investments.test.tsx:540
   - Crypto, la moneda sola: src/investments/investments.test.tsx:540, src/investments/investments.test.tsx:595
   - Escribir un Activo importado lo abre en vez de duplicarlo: src/investments/investments.test.tsx:560

@@ -388,6 +388,10 @@ export function localStore(): Store {
       )
     },
 
+    async importOperations() {
+      throw new Error(INVESTMENTS_LOCAL_ERROR)
+    },
+
     // Sin Inversiones no hay nada que actualizar.
     async refreshMarket() {
       return { updated: 0, failed: [] }

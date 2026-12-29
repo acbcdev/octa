@@ -20,11 +20,11 @@ Blocked by: 01, 02, 04
 - [x] Al abrir octa actualiza lo que tenga más de 15 minutos; el botón actualiza siempre. — MET src/shell/shell.tsx:157
   - Al abrir octa — MET src/shell/shell.tsx:157, src/investments/market.api.ts:25, src/shell/investments-nav.test.tsx:74
   - Lo que tenga más de 15 minutos — MET supabase/functions/market/handler.ts:43, supabase/functions/market/market.test.ts:249
-  - El botón actualiza siempre — MET src/investments/investments.tsx:90, src/investments/market.api.ts:33, supabase/functions/market/market.test.ts:249, src/investments/market.test.tsx:92
+  - El botón actualiza siempre — MET src/investments/investments.tsx:91, src/investments/market.api.ts:33, supabase/functions/market/market.test.ts:249, src/investments/market.test.tsx:92
 - [x] Test: si la fuente falla, queda el precio anterior con su hora y el usuario ve el error. — MET src/investments/market.test.tsx:126
   - Queda el precio anterior con su hora — MET supabase/functions/market/market.test.ts:268, src/investments/market.test.tsx:137, src/investments/market.test.tsx:139
   - El usuario ve el error — MET src/investments/market.test.tsx:134, src/investments/market.test.tsx:149
-- [x] El portafolio muestra valor y ganancia en USD y COP, y cuánto vino del dólar. — MET src/investments/investments.api.ts:12
+- [x] El portafolio muestra valor y ganancia en USD y COP, y cuánto vino del dólar. — MET src/investments/investments.api.ts:13
   - Valor en USD y COP — MET src/investments/detail.tsx:90, src/investments/market.test.tsx:63
   - Ganancia en USD y COP — MET src/investments/detail.tsx:96, src/investments/overview.tsx:131, src/investments/market.test.tsx:64
   - Cuánto vino del dólar — MET src/investments/detail.tsx:100, src/investments/market.test.tsx:66
