@@ -78,7 +78,7 @@ export function Overview({
         </dl>
       )}
 
-      <ul className="-mx-3 flex flex-col">
+      <ul className="-mx-3 flex flex-col gap-1.5">
         {holdings.map((holding) => (
           <li key={holding.asset.id}>
             <BarRow
