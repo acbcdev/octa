@@ -118,7 +118,10 @@ test("las cifras y los resultados de la tool son los de la pantalla", async () =
   expect(checks).toHaveLength(5)
   for (const check of checks) {
     const title = check.querySelector("span")!.textContent!
-    const result = within(check).getByRole("img").getAttribute("aria-label")!
+    // Sin dato no lleva ícono con etiqueta: lo dice el texto de la fila.
+    const result =
+      within(check).queryByRole("img")?.getAttribute("aria-label") ??
+      check.lastElementChild!.textContent!
     expect(appraisal).toContain(`\n- ${title}: ${result.toLowerCase()}\n`)
   }
 })
