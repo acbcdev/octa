@@ -533,6 +533,9 @@ test.each([
   { instrument: "stock", typed: "aapl", broker: "AAPL.US" },
   { instrument: "stock", typed: " AAPL.us ", broker: "AAPL.US" },
   { instrument: "stock", typed: "brk.b", broker: "BRK.B.US" },
+  // La clase con guion es la misma acción, venga del formulario o del archivo.
+  { instrument: "stock", typed: "BRK-B", broker: "BRK.B.US" },
+  { instrument: "stock", typed: "brk.b", broker: "BRK-B.US" },
   { instrument: "crypto", typed: "btc", broker: "BTC" },
 ] as const)(
   "el alta manual de \x27$typed\x27 guarda el mismo Activo que importar $broker",

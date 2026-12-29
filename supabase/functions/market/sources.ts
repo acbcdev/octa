@@ -68,7 +68,8 @@ const alpacaHeaders = (sources: Sources) => ({
   "APCA-API-SECRET-KEY": sources.alpaca.secret,
 })
 
-// La clase va con punto (BRK.B); a mano también se puede escribir BRK-B.
+// La clase va con punto (BRK.B). La app la guarda así; una fila escrita directo en la tabla puede
+// traer guion.
 const alpacaTicker = (symbol: string) => symbol.replace("-", ".")
 
 // Cierres mensuales sin ajustar desde 2016, por mes "YYYY-MM": el ajuste por split se hace al derivar.
