@@ -43,3 +43,4 @@ Blocked by: 03, 06
 - **Sin probar contra producción** (PostgREST ni la función desplegada).
 - **Despliegue:** requiere las migraciones 0018 a 0020 y `pnpm mcp:deploy`. `mcp` importa ahora más
   archivos de `src/`; el bundler de `supabase functions deploy` no se probó.
+- Fuera de las tools: quien tenga el token OAuth de un cliente puede leer `assets.price` y `assets.company` por PostgREST (`supabase/migrations/0018_investments.sql:66`). El recorte del MCP no lo cubre; va en la misma decisión sobre Alpaca.
