@@ -1,4 +1,5 @@
 import type { Operation, Split } from "@/core/types/database"
+import { splitFactor } from "@/investments/market"
 
 // Ganancia en las dos monedas. En COP se separa lo que vino del Activo de lo que vino del dólar:
 // `cop = asset + dollar`.
@@ -72,7 +73,7 @@ export function position(operations: Operation[], { price, trm, splits }: Market
       continue
     }
     // Un split multiplica las unidades previas; el monto pagado no cambia.
-    const units = splits.reduce((n, s) => (op.day < s.day ? n * s.ratio : n), op.quantity)
+    const units = op.quantity * splitFactor(splits, op.day)
     if (op.type === "buy") {
       const paid = netUsd(op)
       quantity += units

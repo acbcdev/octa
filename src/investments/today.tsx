@@ -19,7 +19,7 @@ import {
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
 import { Excluded, FOCUS } from "@/investments/overview"
-import type { Holding, Portfolio } from "@/investments/portfolio"
+import { held, type Holding, type Portfolio } from "@/investments/portfolio"
 import { InvestmentsSkeleton } from "@/shell/skeletons"
 
 const TOP = 5
@@ -150,7 +150,6 @@ function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
 }
 
 const worth = ({ position: p }: Holding) => (p.incomplete ? 0 : (p.value?.cop ?? 0))
-const held = ({ position: p }: Holding) => p.incomplete || p.quantity > 0
 
 // Dónde está la plata: la barra y los Activos de mayor valor. `whole` = valor total en COP; en cero
 // no se sabe cuánto vale nada, y se lista lo que se tiene como viene: lo que más costó primero.

@@ -1,4 +1,5 @@
 import type { Asset, Company, Filed, Split } from "@/core/types/database"
+import { splitFactor } from "@/investments/market"
 
 // Un año fiscal con las cifras por acción en las acciones de hoy. null = sin dato.
 export type Year = {
@@ -17,14 +18,12 @@ export type Year = {
 }
 
 export function annualSeries({ years }: Company, splits: Split[]): Year[] {
-  // Cuántas acciones de hoy es una de `day`.
-  const factor = (day: string) => splits.reduce((n, s) => (day < s.day ? n * s.ratio : n), 1)
   // Se ajusta por la fecha de presentación, no por el año fiscal: un 10-K posterior a un split ya
   // trae reexpresados los años anteriores.
-  const perShare = (value: Filed | null) => value && value.val / factor(value.filed)
+  const perShare = (value: Filed | null) => value && value.val / splitFactor(splits, value.filed)
 
   return years.map((y) => {
-    const shares = y.shares && y.shares.val * factor(y.shares.filed)
+    const shares = y.shares && y.shares.val * splitFactor(splits, y.shares.filed)
     return {
       end: y.end,
       eps: perShare(y.eps),
@@ -38,7 +37,7 @@ export function annualSeries({ years }: Company, splits: Split[]): Year[] {
       dividend: perShare(y.dividend),
       paysDividend: y.paysDividend,
       // El cierre del mes ya trae los splits que rigieron dentro de ese mes.
-      close: y.close && y.close.price / factor(`${y.close.month}-31`),
+      close: y.close && y.close.price / splitFactor(splits, `${y.close.month}-31`),
     }
   })
 }

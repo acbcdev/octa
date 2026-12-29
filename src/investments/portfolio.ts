@@ -30,7 +30,8 @@ export type Portfolio = {
 type Complete = Holding & { position: Extract<Position, { incomplete: false }> }
 
 const isComplete = (h: Holding): h is Complete => !h.position.incomplete
-const held = ({ position: p }: Holding) => p.incomplete || p.quantity > 0
+// Se tiene, o le falta historia y no se sabe cuánto.
+export const held = ({ position: p }: Holding) => p.incomplete || p.quantity > 0
 // Sin ganancia conocida va al final (`??` y no `||`: una ganancia de cero es un dato).
 const gainCop = ({ position: p }: Holding) =>
   (p.incomplete ? null : p.total?.cop) ?? Number.MIN_SAFE_INTEGER

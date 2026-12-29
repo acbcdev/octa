@@ -13,6 +13,7 @@
     "@/investments/format": "../../../src/investments/format.ts",
     "@/investments/import": "../../../src/investments/import.ts",
     "@/investments/investments.tools": "../../../src/investments/investments.tools.ts",
+    "@/investments/market": "../../../src/investments/market.ts",
     "@/investments/portfolio": "../../../src/investments/portfolio.ts",
     "@/investments/position": "../../../src/investments/position.ts",
     "@/investments/trm": "../../../src/investments/trm.ts",
