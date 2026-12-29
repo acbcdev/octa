@@ -31,10 +31,13 @@ export function Detail({
           {asset?.name ?? "Todo"}
         </h2>
         {!asset && <Excluded names={portfolio.excluded} />}
+        {/* La hora se ve una sola vez, en la cabecera: la de cada dato queda al pasar el mouse. */}
         {asset?.price != null && asset.price_at && (
-          <p className="ml-auto font-mono text-sm" title={asset.price_source ?? undefined}>
-            {money(asset.price, "usd")}{" "}
-            <span className="text-xs text-muted-foreground">· {timeText(asset.price_at)}</span>
+          <p
+            className="ml-auto font-mono text-sm"
+            title={`${asset.price_source} · ${timeText(asset.price_at)}`}
+          >
+            {money(asset.price, "usd")}
           </p>
         )}
       </div>
@@ -52,8 +55,8 @@ export function Detail({
       )}
       {/* Con la que se pasó a pesos lo que se tiene. */}
       {figures && open && trm && (
-        <p className="mono-dim mt-3" title={trm.source}>
-          TRM ${rate(trm.rate)} · {timeText(trm.fetched_at)}
+        <p className="mono-dim mt-3" title={`${trm.source} · ${timeText(trm.fetched_at)}`}>
+          TRM ${rate(trm.rate)}
         </p>
       )}
       {/* Una crypto no tiene resultados que valorar. */}
