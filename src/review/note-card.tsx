@@ -13,6 +13,7 @@ type Props = {
   notebook?: Notebook
   position: string
   stats?: ReactNode // racha + meta de lectura (ReadChip), al lado de la posición
+  headingAs?: "h1" | "h2"
   onOpen: () => void
   onOpenExpanded: () => void
   onPrev: () => void
@@ -25,6 +26,7 @@ export function NoteCard({
   notebook,
   position,
   stats,
+  headingAs = "h1",
   onOpen,
   onOpenExpanded,
   onPrev,
@@ -32,6 +34,7 @@ export function NoteCard({
   isFirst,
 }: Props) {
   const isMobile = useIsMobile()
+  const Heading = headingAs
   return (
     <>
       <button
@@ -53,9 +56,9 @@ export function NoteCard({
       </div>
       <div key={note?.id} className="note-in mb-5">
         {/* text-display: 44px, peso por tema (--display-weight). */}
-        <h1 className="mb-2.5 line-clamp-2 min-h-[2lh] text-display text-pretty max-md:min-h-0 max-md:text-2xl">
+        <Heading className="mb-2.5 line-clamp-2 min-h-[2lh] text-display text-pretty max-md:min-h-0 max-md:text-2xl">
           {note && (note.title || "(sin título)")}
-        </h1>
+        </Heading>
         <p className="line-clamp-5 min-h-[5lh] max-w-[70ch] text-muted-foreground max-md:min-h-0 max-md:line-clamp-4">
           {note && (docToPlainText(note.content) || <em>Nota sin contenido todavía.</em>)}
         </p>
