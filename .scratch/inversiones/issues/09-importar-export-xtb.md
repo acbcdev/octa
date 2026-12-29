@@ -11,16 +11,16 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 
 ## Acceptance
 
-- [x] Se elige un export de XTB en Inversiones y se ven sus Operaciones antes de guardar. — MET src/investments/import-xtb.tsx:56, src/investments/import-xtb.test.tsx:72
-- [x] Nada se guarda hasta que el usuario confirma. — MET src/investments/import-xtb.tsx:122, src/investments/import-xtb.test.tsx:80, src/investments/import-xtb.test.tsx:95
+- [x] Se elige un export de XTB en Inversiones y se ven sus Operaciones antes de guardar. — MET src/investments/import-file.tsx:103, src/investments/import-file.test.tsx:107
+- [x] Nada se guarda hasta que el usuario confirma. — MET src/investments/import-file.tsx:112, src/investments/import-file.test.tsx:107, src/investments/import-file.test.tsx:131
 - [x] Test con un export anonimizado: compras, ventas, dividendos y comisiones salen con el día, la cantidad, el precio y la moneda del archivo. — MET src/investments/xtb.test.ts:31, src/investments/xtb.test.ts:48, src/test/xtb.ts:34
-- [x] Test: la retención de un dividendo se guarda como su comisión, y un dividendo sin retención también se importa. — MET src/investments/xtb.ts:155, src/investments/xtb.test.ts:48
-- [x] Test: una orden ejecutada en partes suma la cantidad total. — MET src/investments/xtb.ts:38, src/investments/xtb.test.ts:108
-- [x] Las filas del archivo que no se importan (depósitos, ETFs, CFDs, otros mercados) se muestran con el motivo. — MET src/investments/import-xtb.tsx:85, src/investments/import-xtb.test.tsx:103, src/investments/xtb.test.ts:122
-- [x] Test: importar dos veces el mismo archivo no crea nada la segunda vez, y la pantalla lo dice. — MET src/investments/import-xtb.test.tsx:113
-- [x] Test: la misma Operación importada por el archivo y por el MCP tiene la misma clave de Importación. — MET src/investments/investments.api.ts:112, src/investments/xtb.test.ts:184
-- [x] Un archivo que no es un export de XTB muestra un error y no guarda nada. — MET src/investments/xtb.ts:85, src/investments/xtb.test.ts:153, src/investments/import-xtb.test.tsx:128
-- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/investments.api.ts:112, src/investments/import.ts:153, src/investments/import-xtb.test.tsx:88
+- [x] Test: la retención de un dividendo se guarda como su comisión, y un dividendo sin retención también se importa. — MET src/investments/xtb.ts:157, src/investments/xtb.test.ts:48
+- [x] Test: una orden ejecutada en partes suma la cantidad total. — MET src/investments/xtb.ts:40, src/investments/xtb.test.ts:108
+- [x] Las filas del archivo que no se importan (depósitos, ETFs, CFDs, otros mercados) se muestran con el motivo. — MET src/investments/import-file.test.tsx:139, src/investments/xtb.test.ts:122
+- [x] Test: importar dos veces el mismo archivo no crea nada la segunda vez, y la pantalla lo dice. — MET src/investments/import-file.test.tsx:150
+- [x] Test: la misma Operación importada por el archivo y por el MCP tiene la misma clave de Importación. — MET src/investments/investments.api.ts:109, src/investments/xtb.test.ts:184
+- [x] Un archivo que no es un export de XTB muestra un error y no guarda nada. — MET src/investments/xtb.ts:87, src/investments/xtb.test.ts:153, src/investments/import-file.test.tsx:199
+- [x] Sin Tasa de compra en la fila, se usa la TRM de ese día. — MET src/investments/investments.api.ts:109, src/investments/import.ts:154, src/investments/import-file.test.tsx:107
 
 ## Formato del export (visto en uno real, 2026-12-28)
 
@@ -60,3 +60,5 @@ Antes: `docs/design-system.md` y `docs/ui-principles.md`.
 - Pantalla vista en Chrome a 1280 y 375 px. A 375 los tres controles del encabezado no entraban en una
   línea: la hora de los precios pasó abajo del título.
 - Sin probar contra Supabase; la migración 0019 ya está aplicada.
+- El ticket 10 reemplazó la pantalla (`import-file.tsx`) y sumó archivos de otros brokers; la evidencia
+  de arriba apunta al código nuevo.
