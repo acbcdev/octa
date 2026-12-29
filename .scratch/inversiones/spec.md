@@ -92,4 +92,5 @@ datos se muestra "sin dato" y no cuenta como falla.
 
 1. `01` Probar Alpaca · 2. `02` Operaciones y Posición · 3. `03` Importación por MCP ·
 4. `04` Pantalla de portafolio · 5. `05` Precios y TRM · 6. `06` Valoración y detalle ·
-7. `07` Sección en Hoy · 8. `08` Lectura por MCP
+7. `07` Sección en Hoy · 8. `08` Lectura por MCP ·
+9. `09` Importar el export de XTB desde octa
