@@ -68,6 +68,14 @@ test("una URL linkeada a sí misma y las líneas en blanco no cuentan como pérd
   expect(markdownLoses(saved(content))).toBe(false)
 })
 
+test("una URL linkeada en medio de una frase no cuenta como pérdida", () => {
+  const url = "https://x.com/a"
+  const link = { type: "link", attrs: { href: url } }
+  expect(markdownLoses(saved(doc(paragraph(text("ver "), text(url, link), text(" hoy")))))).toBe(
+    false,
+  )
+})
+
 test.each([
   ["link con texto propio", { type: "link", attrs: { href: "https://x.com" } }],
   ["underline", { type: "underline" }],

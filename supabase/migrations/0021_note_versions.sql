@@ -56,9 +56,9 @@ create trigger notes_keep_version
   execute function notes_keep_version();
 
 -- El único camino para restaurar, de la app y del MCP. Corre con los permisos del que llama: RLS
--- decide qué versión se ve y qué nota se puede escribir.
+-- decide qué versión se ve y qué nota se puede escribir. Devuelve el cuerpo restaurado.
 create function restore_note_version(version uuid)
-returns void
+returns jsonb
 language plpgsql
 set search_path = ''
 as $$
@@ -77,6 +77,7 @@ begin
     raise exception 'La nota está borrada';
   end if;
   perform set_config('octa.restoring', 'off', true);
+  return chosen.content;
 end;
 $$;
 

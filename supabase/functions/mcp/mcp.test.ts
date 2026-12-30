@@ -1147,13 +1147,15 @@ Deno.test("session: versions are read and restored through the SQL function with
   } finally {
     globalThis.fetch = original
   }
-  const [list, restore] = requests
+  const [note, list, restore] = requests
+  assert.equal(note.url.pathname, "/rest/v1/notes")
+  assert.equal(note.url.searchParams.get("deleted_at"), "is.null")
   assert.equal(list.url.pathname, "/rest/v1/note_versions")
   assert.equal(list.url.searchParams.get("note_id"), "eq.n1")
   assert.equal(restore.url.pathname, "/rest/v1/rpc/restore_note_version")
   assert.deepEqual(restore.body, { version: "v1" })
   assert.deepEqual(
     requests.map((r) => r.token),
-    ["Bearer valid-jwt", "Bearer valid-jwt"],
+    ["Bearer valid-jwt", "Bearer valid-jwt", "Bearer valid-jwt"],
   )
 })

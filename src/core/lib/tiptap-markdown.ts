@@ -500,17 +500,31 @@ function canon(n: Node): unknown {
       ([k, v]) => v != null && DEFAULT_ATTRS[k] !== v && !(n.type === "image" && k === "height"),
     )
     .toSorted(([a], [b]) => a.localeCompare(b))
-  const marks = (n.marks ?? [])
-    // Una URL linkeada a sí misma la vuelve a pintar PlainUrlLinks.
-    .filter((m) => !(m.type === "link" && m.attrs?.href === n.text))
+  const marks = keptMarks(n)
     .map((m) => m.type)
     .toSorted()
-  // ponytail: las líneas en blanco (párrafos vacíos) no cuentan como pérdida.
-  const content = (n.content ?? [])
-    .filter((c) => c.type !== "paragraph" || c.content?.length)
-    .map(canon)
-  return [n.type, n.text, attrs, marks, content]
+  // Sin la URL linkeada, sus vecinos tienen las mismas marks y el parser los devuelve en un solo texto.
+  const children: Node[] = []
+  for (const c of n.content ?? []) {
+    // ponytail: las líneas en blanco (párrafos vacíos) no cuentan como pérdida.
+    if (c.type === "paragraph" && !c.content?.length) continue
+    const prev = children.at(-1)
+    if (prev?.type === "text" && c.type === "text" && markKey(prev) === markKey(c))
+      children[children.length - 1] = { ...prev, text: `${prev.text}${c.text}` }
+    else children.push({ ...c, marks: c.marks && keptMarks(c) })
+  }
+  return [n.type, n.text, attrs, marks, children.map(canon)]
 }
+
+// Una URL linkeada a sí misma la vuelve a pintar PlainUrlLinks.
+const keptMarks = (n: Node) =>
+  (n.marks ?? []).filter((m) => !(m.type === "link" && m.attrs?.href === n.text))
+
+const markKey = (n: Node) =>
+  keptMarks(n)
+    .map((m) => m.type)
+    .toSorted()
+    .join()
 
 // ¿Se pierde algo si el cuerpo sale a Markdown y vuelve? Comparar el round-trip, y no una lista de
 // nodos prohibidos, cubre también lo que el editor sume mañana.

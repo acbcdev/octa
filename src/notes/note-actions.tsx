@@ -153,7 +153,7 @@ export function NoteActions({
               <DropdownMenuSubContent>
                 {versions.map((v) => (
                   <DropdownMenuItem key={v.id} onSelect={() => restore.mutate(v.id)}>
-                    {new Date(v.created_at).toLocaleString(undefined, {
+                    {new Date(v.created_at).toLocaleString("es", {
                       dateStyle: "medium",
                       timeStyle: "short",
                     })}

@@ -201,8 +201,11 @@ export function supabaseStore(): Store {
     },
 
     async restoreNoteVersion(versionId) {
-      const { error } = await getSupabase().rpc("restore_note_version", { version: versionId })
+      const { data, error } = await getSupabase().rpc("restore_note_version", {
+        version: versionId,
+      })
       if (error) throw error
+      return data
     },
 
     async save<E extends Writable>(

@@ -326,7 +326,7 @@ export type Database = {
       // Migración 0021.
       restore_note_version: {
         Args: { version: string }
-        Returns: undefined
+        Returns: TiptapDoc
       }
       review_queue: {
         Args: Record<string, never>

@@ -236,7 +236,8 @@ export type Store = {
   // Versiones del cuerpo de una nota (migración 0021), de la más nueva a la más vieja. Fuera del
   // Snapshot: se piden al abrir el menú. En local no hay ninguna.
   noteVersions(noteId: string): Promise<NoteVersionRef[]>
-  restoreNoteVersion(versionId: string): Promise<void>
+  // Devuelve el cuerpo restaurado.
+  restoreNoteVersion(versionId: string): Promise<TiptapDoc>
 
   // Importación: crea los Activos que falten y sus Operaciones, todo o nada. Devuelve las claves
   // creadas; las que ya existían, aunque se hayan editado o borrado, se omiten.

@@ -10,7 +10,7 @@ vi.mock("@/core/store", () => ({
     note: vi.fn(),
     save: vi.fn(async () => ({})),
     snapshot: vi.fn(async () => ({})),
-    restoreNoteVersion: vi.fn(async () => {}),
+    restoreNoteVersion: vi.fn(),
   },
 }))
 
@@ -91,44 +91,53 @@ function setupRestore() {
   })
 }
 
-test("restaurar guarda primero lo pendiente, y el borrador muestra lo restaurado sin pisarlo", async () => {
+const restored = { type: "doc", content: [{ type: "horizontalRule" }] } as never
+const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// Qué salió hacia el server, en orden. Guardar y restaurar tardan lo que digan.
+function server({ save = 0, restore = 0 } = {}) {
   const calls: string[] = []
-  let server = notes.n1
-  vi.mocked(store.note).mockImplementation(async () => server)
-  // El guardado tarda: restaurar tiene que esperarlo, no sólo dispararlo.
   vi.mocked(store.save).mockImplementation(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await later(save)
     calls.push("save")
     return {} as never
   })
+  vi.mocked(store.restoreNoteVersion).mockReset()
   vi.mocked(store.restoreNoteVersion).mockImplementation(async () => {
+    await later(restore)
     calls.push("restore")
-    server = { ...notes.n1, title: "Restaurada" }
+    return restored
   })
+  return calls
+}
+
+test("restaurar guarda primero lo pendiente, y el borrador muestra lo restaurado sin pisarlo", async () => {
+  const calls = server({ save: 50, restore: 50 })
   const { result } = setupRestore()
   await flushQueries()
   act(() => result.current.draft.onDocChange(doc))
+  // Las relecturas devuelven lo viejo: es el peor caso para lo restaurado.
+  vi.mocked(store.note).mockImplementation(async () => {
+    calls.push("read")
+    return notes.n1
+  })
 
   act(() => result.current.restore.mutate("v1"))
-  await act(() => vi.advanceTimersByTimeAsync(100))
+  await act(() => vi.advanceTimersByTimeAsync(20))
+  expect(result.current.draft.restoring).toBe(true)
+  await act(() => vi.advanceTimersByTimeAsync(150))
 
-  expect(calls).toEqual(["save", "restore"])
-  expect(result.current.draft.title).toBe("Restaurada")
+  expect(calls).toEqual(["save", "read", "restore"])
+  expect(result.current.draft.restoring).toBe(false)
+  expect(result.current.draft.note?.content).toEqual(restored)
+  expect(result.current.draft.getDoc()).toEqual(restored)
   expect(result.current.draft.rev).toBe(1)
   await act(() => vi.advanceTimersByTimeAsync(800))
-  expect(calls).toEqual(["save", "restore"])
+  expect(calls).toEqual(["save", "read", "restore"])
 })
 
 test("restaurar espera un autosave que ya estaba en vuelo", async () => {
-  const calls: string[] = []
-  vi.mocked(store.save).mockImplementation(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    calls.push("save")
-    return {} as never
-  })
-  vi.mocked(store.restoreNoteVersion).mockImplementation(async () => {
-    calls.push("restore")
-  })
+  const calls = server({ save: 500 })
   const { result } = setupRestore()
   await flushQueries()
   act(() => result.current.draft.onDocChange(doc))
@@ -139,9 +148,23 @@ test("restaurar espera un autosave que ya estaba en vuelo", async () => {
   expect(calls).toEqual(["save", "restore"])
 })
 
-test("si no se puede guardar lo pendiente, no restaura", async () => {
+test("un autosave que había fallado se reintenta antes de restaurar", async () => {
+  const calls = server()
   vi.mocked(store.save).mockRejectedValueOnce(new Error("sin red"))
-  vi.mocked(store.restoreNoteVersion).mockClear()
+  const { result } = setupRestore()
+  await flushQueries()
+  act(() => result.current.draft.onDocChange(doc))
+  await act(() => vi.advanceTimersByTimeAsync(810))
+  expect(calls).toEqual([])
+
+  act(() => result.current.restore.mutate("v1"))
+  await act(() => vi.advanceTimersByTimeAsync(20))
+  expect(calls).toEqual(["save", "restore"])
+})
+
+test("si no se puede guardar lo pendiente, no restaura", async () => {
+  server()
+  vi.mocked(store.save).mockRejectedValueOnce(new Error("sin red"))
   const { result } = setupRestore()
   await flushQueries()
   act(() => result.current.draft.onDocChange(doc))
@@ -149,5 +172,6 @@ test("si no se puede guardar lo pendiente, no restaura", async () => {
   act(() => result.current.restore.mutate("v1"))
   await flushQueries()
   expect(result.current.restore.isError).toBe(true)
+  expect(result.current.draft.restoring).toBe(false)
   expect(store.restoreNoteVersion).not.toHaveBeenCalled()
 })

@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState } from "react"
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { store } from "@/core/store"
 import { notebookNotes, noteRefs } from "@/core/store/derive"
 import { useLatest } from "@/core/hooks/use-latest"
-import {
-  notifyExternalWrite,
-  onExternalWrite,
-  useSnapshot,
-  useSnapshotMutation,
-} from "@/core/lib/snapshot"
+import { onExternalWrite, useSnapshot, useSnapshotMutation } from "@/core/lib/snapshot"
 import type { Note, TiptapDoc } from "@/core/types/database"
 
 const EMPTY_DOC: TiptapDoc = { type: "doc", content: [] }
@@ -29,14 +24,10 @@ function onNoteTitle(fn: (detail: { id: string; title: string }) => void) {
 
 // Borradores abiertos y autosaves en vuelo. Restaurar una versión los vacía antes: un guardado que
 // llegara después pisaría lo restaurado.
-const openDrafts = new Set<() => void>()
+type OpenDraft = { flush: () => void; replace: (noteId: string, content: TiptapDoc) => void }
+const openDrafts = new Set<OpenDraft>()
 const saving = new Set<Promise<unknown>>()
-
-// Rechaza si algún guardado falla.
-function settleDrafts() {
-  for (const flush of openDrafts) flush()
-  return Promise.all(saving)
-}
+const restoreKey = (noteId: string | undefined) => ["restore-note-version", noteId]
 
 export type { NoteRef } from "@/core/store/types"
 
@@ -172,6 +163,10 @@ export function useNoteDraft(id: string | undefined, open = true) {
   const [rev, setRev] = useState(0)
   const [title, setTitle] = useState("")
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  // Mientras se restaura, la nota no se puede tocar (NoteBody la deja `inert`).
+  const restoring = useIsMutating({ mutationKey: restoreKey(id) }) > 0
+  // La nota cuyo último autosave falló: su texto todavía no está en el server.
+  const failed = useRef<string>(undefined)
   const doc = useRef<TiptapDoc>(EMPTY_DOC)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const latest = useLatest({ id, title })
@@ -226,24 +221,37 @@ export function useNoteDraft(id: string | undefined, open = true) {
     flushFor(latest.current.id)
   }
   function flushFor(noteId: string | undefined) {
-    if (timer.current === undefined) return
+    if (timer.current === undefined && (!noteId || failed.current !== noteId)) return
     clearTimeout(timer.current)
     timer.current = undefined
     const t = latest.current.title
     if (!noteId) return
+    failed.current = undefined
     const save = update.mutateAsync({ id: noteId, title: t, content: doc.current })
     saving.add(save)
     save
       .then(() => setSavedAt(new Date().toLocaleTimeString()))
       // El error ya lo muestra el MutationCache.
-      .catch(() => {})
+      .catch(() => {
+        failed.current = noteId
+      })
       .finally(() => saving.delete(save))
   }
 
+  // Muestra lo restaurado: el Editor sólo lee `content` al montar, así que remonta.
+  function replace(noteId: string, content: TiptapDoc) {
+    if (latest.current.id !== noteId) return
+    clearTimeout(timer.current)
+    timer.current = undefined
+    doc.current = content
+    setRev((r) => r + 1)
+  }
+
   useEffect(() => {
-    openDrafts.add(flush)
-    return () => void openDrafts.delete(flush)
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- flush lee solo refs: vale el del montaje.
+    const draft = { flush, replace }
+    openDrafts.add(draft)
+    return () => void openDrafts.delete(draft)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- leen solo refs: valen las del montaje.
   }, [])
 
   // Cambiar de nota o desmontar con tipeo pendiente: el cleanup corre ANTES de que `doc` pase a
@@ -270,6 +278,7 @@ export function useNoteDraft(id: string | undefined, open = true) {
     title,
     savedAt,
     rev,
+    restoring,
     flush,
     onTitleChange: (t: string) => {
       setTitle(t)
@@ -300,16 +309,21 @@ export function useRestoreNoteVersion(noteId: string) {
   const qc = useQueryClient()
   return useSnapshotMutation(
     async (versionId: string) => {
-      await settleDrafts()
-      await store.restoreNoteVersion(versionId)
-      // Nada leído antes de restaurar sirve: ni lo cacheado ni un refetch en vuelo.
+      for (const draft of openDrafts) draft.flush()
+      // Rechaza si algún guardado falla: entonces no se restaura.
+      await Promise.all(saving)
+      const content = await store.restoreNoteVersion(versionId)
       const queryKey = ["note", noteId]
+      // El refetch del autosave que se acaba de esperar traería el cuerpo anterior.
       await qc.cancelQueries({ queryKey })
-      qc.removeQueries({ queryKey, type: "inactive" })
-      void qc.invalidateQueries({ queryKey })
-      notifyExternalWrite()
+      qc.setQueryData<Note>(queryKey, (prev) => prev && { ...prev, content })
+      for (const draft of openDrafts) draft.replace(noteId, content)
+      // Sólo si no había cuerpo en cache (se estaba cargando): releer uno que sí hay podría
+      // resolver antes del remontaje y mostrar lo viejo.
+      if (!qc.getQueryData(queryKey)) void qc.invalidateQueries({ queryKey })
+      qc.removeQueries({ queryKey: ["note-versions", noteId] })
     },
-    { onSuccess: () => toast.success("Versión restaurada") },
+    { mutationKey: restoreKey(noteId) },
   )
 }
 

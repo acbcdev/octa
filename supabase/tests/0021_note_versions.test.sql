@@ -95,7 +95,7 @@ begin
 
   -- La app y el MCP restauran por la misma función y dan el mismo resultado.
   perform login(5, false);
-  perform restore_note_version(mine);
+  assert restore_note_version(mine) = '{"v":2}', 'no devolvió el cuerpo';
   perform login(5, true);
   perform restore_note_version(version_id(n2, '{"v":2}'));
   foreach note in array array[n1, n2] loop

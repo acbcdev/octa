@@ -37,7 +37,7 @@ los **Skill** internos del chat de octa (ADR 0028).
   los tokens OAuth el hard delete, escribir `read_log` y acceder a `skills` o Storage
   (`supabase/migrations/0016_oauth_client_limits.sql` y `0017_oauth_soft_delete.sql`; aplicalas antes de conectar clientes).
     La Importación de Operaciones necesita además `0018_investments.sql` y `0019_import_operations.sql`;
-    la lectura de Inversiones, `0018_investments.sql`.
+    la lectura de Inversiones, `0018_investments.sql`; las versiones de nota, `0021_note_versions.sql`.
 - **Revocar acceso:** desde **Ajustes → Conexiones MCP** en octa (`listGrants` / `revokeGrant`).
 
 ## Conectar clientes MCP
@@ -77,7 +77,7 @@ Al conectar, Cursor lee el `401` / discovery RFC 9728 y abre el navegador para a
 
 ## Instalar y usar `SKILL.md`
 
-[`SKILL.md`](./SKILL.md) resume las 11 tools (incluyendo `find_notes`, `get_portfolio` e
+[`SKILL.md`](./SKILL.md) resume las 13 tools (incluyendo `find_notes`, `get_portfolio` e
 `import_operations`), los flujos seguros de edición, hábitos, análisis e importación, la regla obligatoria de confirmación antes de escribir y la defensa contra
 prompt injection.
 

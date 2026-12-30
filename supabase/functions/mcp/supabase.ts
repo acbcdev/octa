@@ -92,6 +92,8 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
   }
 
   async function noteVersions(noteId: string) {
+    // Tira si la nota está borrada: sus versiones no se leen.
+    await view.note(noteId)
     return must(
       await db
         .from("note_versions")
