@@ -51,9 +51,9 @@ test("el detalle muestra los dos métodos, su promedio, el margen y el Chequeo G
 
   const apple = await detail("Apple")
   const value = within(apple).getByRole("region", { name: "Valor razonable" })
-  expect(value).toHaveTextContent("Valor razonableUS$58,00")
-  expect(row("Por ganancias")).toHaveTextContent("US$60,00")
-  expect(row("Por caja libre")).toHaveTextContent("US$56,00")
+  expect(value).toHaveTextContent("Valor razonable$58,00")
+  expect(row("Por ganancias")).toHaveTextContent("$60,00")
+  expect(row("Por caja libre")).toHaveTextContent("$56,00")
   expect(row("Precio")).toHaveTextContent("50% por encima")
 
   const graham = within(apple).getByRole("region", { name: "Chequeo Graham" })
@@ -140,6 +140,6 @@ test("sin 10-K dice sin datos; sin historia suficiente, no calculable; un banco 
   cleanup()
   open("/investments/j")
   const bank = within(await detail("JPMorgan")).getByRole("region", { name: "Valor razonable" })
-  expect(bank).toHaveTextContent("Valor razonableUS$60,00")
+  expect(bank).toHaveTextContent("Valor razonable$60,00")
   expect(screen.queryByText("Por caja libre")).not.toBeInTheDocument()
 })

@@ -45,7 +45,7 @@ const gain = (proceeds: number, cost: Money, rate: number): Gain => {
 // Lo que movió una Operación, en dólares. La comisión sube lo que cuesta una compra y baja lo que
 // deja una venta o un dividendo.
 export function netUsd(op: Operation) {
-  const gross = op.type === "dividend" ? op.amount : op.quantity * op.price
+  const gross = op.amount === null ? op.quantity * op.price : op.amount
   const net = op.type === "buy" ? gross + op.fee : gross - op.fee
   return op.currency === "COP" ? net / op.rate : net
 }
@@ -68,6 +68,7 @@ export function position(operations: Operation[], { price, trm, splits }: Market
   const dust = () => operations.length * unitsBought * Number.EPSILON
 
   for (const op of operations.toSorted(byDay)) {
+    if (op.asset_id === null) continue // depósitos y retiros
     if (op.type === "dividend") {
       dividends = add(dividends, gain(netUsd(op), { usd: 0, cop: 0 }, op.rate))
       continue

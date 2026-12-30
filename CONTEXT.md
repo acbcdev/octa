@@ -32,6 +32,9 @@ Terceros que reciben datos: **Sentry**, solo errores (sin Replay, sin PII), y **
 Analytics** (vitals, sin cookies, vía snippet JS). Analytics de uso (PostHog o similar) recién con un segundo
 usuario real. Ver `.scratch/web-metrics/spec.md`.
 
+Al agregar un Activo, **Yahoo Finance** recibe lo que se escribe en el buscador (desde la función `market`, sin
+datos del usuario) y **Parqet** sirve los logos directo al navegador: ve la IP y los símbolos que se muestran.
+
 Nivel medio (ver `docs/adr/0005-frontend-stack.md`):
 
 - **Routing:** React Router · **Data/estado servidor:** TanStack Query · **Styling:** Tailwind +
@@ -113,7 +116,8 @@ Notas de licencia/tier:
 | **Operación** | Un hecho sobre un Activo: compra, venta o dividendo, con fecha, monto y moneda original (compra y venta llevan además cantidad y precio). No decir "transacción" ni "trade". |
 | **Posición** | Cuánto tiene hoy el usuario de un Activo y a qué costo. Derivada de las Operaciones, no se guarda ni se edita. |
 | **Importación** | Pasar Operaciones de un broker a octa: el usuario sube en Inversiones el archivo que exporta su broker (`.csv` o `.xlsx`), o un cliente del **MCP remoto** lee un archivo o screenshot de cualquier broker. En los dos casos el usuario confirma antes de guardar. Repetirla no duplica Operaciones, tampoco entre un camino y el otro. No decir "sincronización": no hay conexión con el broker. |
-| **Tasa de compra** | A cuántos COP le salió cada dólar al usuario en una Operación. Por defecto la TRM oficial de ese día, editable, y congelada en la Operación. Separa la ganancia del Activo (USD) de la que vino del dólar (COP). |
+| **Broker** | Dónde está cada Operación: sale del prefijo de su clave de Importación; sin clave es "A mano". Inversiones reparte el total por broker y filtra la lista. Una venta descuenta primero de su broker y lo que no le alcanza (o toda, si se cargó a mano) del que compró primero. El efectivo no se reparte. |
+| **Tasa de compra** | A cuántos COP le salió cada dólar al usuario en una Operación. La fijan los depósitos (TRM oficial de su día, editable): una Operación en dólares usa el promedio ponderado de los depósitos hechos hasta ese día. Sin depósitos, o en COP, vale la de la propia Operación. Separa la ganancia del Activo (USD) de la que vino del dólar (COP); la pantalla las llama "Por el precio" y "Por el dólar". |
 | **Chequeo Graham** | Cinco condiciones sí/no sobre una empresa: ganancias positivas 10 años seguidos, ganancias que crecieron al menos un tercio en 10 años, activos corrientes ≥ 2× pasivos corrientes, paga dividendos, y P/E × P/B ≤ 22,5. Complementa la valoración; no es una señal de compra ni un puntaje de calidad. |
 | **Valor razonable** | Estimación de cuánto vale una acción según **su propia historia**: promedio de dos métodos (ganancias y caja libre por acción, promedio de 3 años × el múltiplo mediano sobre esa misma base), siempre con ambos números a la vista. Bancos y aseguradoras usan solo ganancias; con pérdidas es "no calculable"; crypto no tiene. Es una referencia, no una señal de compra. |
 | **Margen de seguridad** | Distancia entre el precio y el Valor razonable. Da la etiqueta: *Barata* (precio 20% o más por debajo), *Justa*, *Cara* (20% o más por encima). |

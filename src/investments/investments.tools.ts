@@ -1,7 +1,7 @@
 import { asData } from "@/core/agent/prompt"
 import type { Snapshot } from "@/core/store/types"
 import type { Asset } from "@/core/types/database"
-import { heldText, money, rate, signed, type Cur } from "@/investments/format"
+import { heldText, money, rate, signed, type Cur, curPrefix } from "@/investments/format"
 import { assetSymbol, VERBS, type ImportDeps } from "@/investments/import"
 import { portfolio, type Holding, type Total } from "@/investments/portfolio"
 import type { Gain, Money } from "@/investments/position"
@@ -35,7 +35,7 @@ const gain = (of: Gain | null) => amounts(of, signed)
 
 const totalGain = (of: Gain | null) =>
   of
-    ? `${gain(of)} (del activo ${signed(of.asset, "cop")}, del dólar ${signed(of.dollar, "cop")})`
+    ? `${gain(of)} (por el precio ${signed(of.asset, "cop")}, por el dólar ${signed(of.dollar, "cop")})`
     : NO_DATA
 
 // De dónde salió cada Operación: la clave de Importación empieza con el broker.
@@ -95,7 +95,11 @@ function holdingText({ asset, operations, position: p }: Holding) {
 function totalText(total: Total, stockHeld: boolean) {
   return [
     "Total",
+    ...(total.deposited ? [`Depositado: ${amounts(total.deposited)}`] : []),
     ...(total.open ? [`Costo: ${amounts(total.cost)}`] : []),
+    ...(total.cash && Math.abs(total.cash.usd) >= 0.005
+      ? [`Efectivo: ${amounts(total.cash)}`]
+      : []),
     `Vendido: ${gain(total.realized)}`,
     `Dividendos: ${gain(total.dividends)}`,
     // Con una acción en la mano, el valor y la ganancia del total llevan su precio.
@@ -115,16 +119,20 @@ async function portfolioText(
   rateOn: ImportDeps["rateOn"],
 ): Promise<string> {
   const trm = await todayTrm(rateOn).catch(() => null)
-  const { holdings, watched, total, excluded } = portfolio(assets, operations, trm?.rate ?? null)
+  const { holdings, watched, cashFlows, total, excluded } = portfolio(
+    assets,
+    operations,
+    trm?.rate ?? null,
+  )
   const stockHeld = holdings.some(
     (h) => h.asset.kind === "stock" && !h.position.incomplete && h.position.quantity > 0,
   )
   return [
     "De las Operaciones del usuario: Posición a costo promedio; en COP, cada una a su Tasa de compra.",
-    `TRM: ${trm ? `$${rate(trm.rate)} (${TRM_SOURCE}, ${trm.day})` : NO_DATA}`,
+    `TRM: ${trm ? `${curPrefix("cop")}${rate(trm.rate)} (${TRM_SOURCE}, ${trm.day})` : NO_DATA}`,
     "Por los términos de Alpaca, de las acciones no salen por MCP el precio, el valor ni la ganancia sin vender, y ninguna ganancia que los incluya: se ven en la app.",
     "",
-    ...(holdings.length ? [totalText(total, stockHeld)] : ["Sin Operaciones."]),
+    ...(holdings.length || cashFlows.length ? [totalText(total, stockHeld)] : ["Sin Operaciones."]),
     ...excluded.map((name) => `Fuera del total: ${asData("activo", { nombre: name })}`),
     "",
     // Por nombre y no como la pantalla: ordenar por ganancia delata qué precio de acción es mayor.

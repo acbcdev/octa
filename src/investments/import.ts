@@ -7,10 +7,10 @@ import type { AssetKind, Currency, ImportedOperation, Operation } from "@/core/t
 const BROKERS = ["xtb", "binance", "arq"] as const
 export const CURRENCIES: Currency[] = ["USD", "USDT", "USDC", "COP"]
 
-// Una fila como la dice el broker, antes de validarla.
+// Una fila como la dice el broker, antes de validarla. Depósitos y retiros no llevan Activo.
 export type ImportRow = {
-  instrument: AssetKind | "etf" | "cfd"
-  symbol: string
+  instrument?: AssetKind | "etf" | "cfd"
+  symbol?: string
   name?: string
   type: Operation["type"]
   day: string
@@ -24,6 +24,8 @@ export type ImportRow = {
   reason?: string
 }
 
+export const isCash = (type: Operation["type"]) => type === "deposit" || type === "withdrawal"
+
 export type ImportDeps = {
   // COP por dólar vigente ese día.
   rateOn(day: string): Promise<number>
@@ -33,14 +35,22 @@ export type ImportDeps = {
 
 // Sin el `.US` y con la clase tras un punto: BRK-B y BRK.B son la misma acción.
 const symbolOf = ({ symbol }: Pick<ImportRow, "symbol">) =>
-  symbol.trim().toUpperCase().replace(/\.US$/, "").replace("-", ".")
+  symbol?.trim().toUpperCase().replace(/\.US$/, "").replace("-", ".") ?? ""
 
-export const VERBS = { buy: "compra", sell: "venta", dividend: "dividendo" }
-// El monto de una compra o venta es cantidad × precio; un dividendo sólo tiene monto.
-const SIZE_FIELDS = {
+export const VERBS: Record<Operation["type"], string> = {
+  buy: "compra",
+  sell: "venta",
+  dividend: "dividendo",
+  deposit: "depósito",
+  withdrawal: "retiro",
+}
+// El monto de una compra o venta es cantidad × precio; dividendo, depósito y retiro llevan monto.
+const SIZE_FIELDS: Record<Operation["type"], readonly string[]> = {
   buy: ["quantity", "price"],
   sell: ["quantity", "price"],
   dividend: ["amount"],
+  deposit: ["amount"],
+  withdrawal: ["amount"],
 }
 
 // Acciones como las nombra XTB; de una crypto, la moneda sola, sin el par (BTCUSDT) ni separadores.
@@ -83,10 +93,14 @@ function feeProblem({ fee = 0, fee_currency, currency }: ImportRow): string | un
 
 // Por qué una fila no se puede importar.
 export function problemOf(row: ImportRow): string | undefined {
-  if (row.instrument === "etf" || row.instrument === "cfd")
-    return `${row.instrument.toUpperCase()} no se importa: sólo acciones de EE. UU. y crypto spot`
-  const symbol = SYMBOLS[row.instrument]
-  if (!symbol.valid.test(row.symbol.trim().toUpperCase())) return symbol.hint
+  if (!isCash(row.type)) {
+    if (!row.instrument) return "falta instrument"
+    if (row.instrument === "etf" || row.instrument === "cfd")
+      return `${row.instrument.toUpperCase()} no se importa: sólo acciones de EE. UU. y crypto spot`
+    if (!row.symbol) return "falta symbol"
+    const symbol = SYMBOLS[row.instrument]
+    if (!symbol.valid.test(row.symbol.trim().toUpperCase())) return symbol.hint
+  }
   for (const field of ["quantity", "price", "amount"] as const) {
     const wanted = SIZE_FIELDS[row.type].includes(field)
     if (wanted && row[field] === undefined) return `falta ${field}`
@@ -100,10 +114,10 @@ export function problemOf(row: ImportRow): string | undefined {
   return feeProblem(row)
 }
 
-const rowError = (row: ImportRow, i: number, problem: string) =>
-  new Error(
-    `fila ${i + 1} (${VERBS[row.type]} ${symbolOf(row)} ${row.day}): ${problem}. No se guardó ninguna fila.`,
-  )
+const rowError = (row: ImportRow, i: number, problem: string) => {
+  const what = isCash(row.type) ? VERBS[row.type] : `${VERBS[row.type]} ${symbolOf(row)}`
+  return new Error(`fila ${i + 1} (${what} ${row.day}): ${problem}. No se guardó ninguna fila.`)
+}
 
 // La clave de Importación de cada fila. Sale de lo que dice el archivo (día, símbolo, tipo, cantidad y
 // monto) más un contador: dos compras iguales el mismo día son dos Operaciones. Por el contador hay
@@ -115,7 +129,7 @@ export function importKeys(broker: string, rows: ImportRow[]): string[] {
     const base = [
       broker,
       row.day,
-      symbolOf(row),
+      isCash(row.type) ? "" : symbolOf(row),
       row.type,
       row.quantity?.toFixed(8),
       total.toFixed(2),
@@ -159,22 +173,25 @@ export async function planImport(
       }),
     )
 
-  return added.map(({ row, i }) => ({
-    // `problemOf` ya rechazó etf y cfd.
-    kind: row.instrument as AssetKind,
-    symbol: symbolOf(row),
-    name: row.name ?? symbolOf(row),
-    type: row.type,
-    day: row.day,
-    quantity: row.quantity ?? null,
-    price: row.price ?? null,
-    amount: row.amount ?? null,
-    currency: row.currency,
-    fee: row.fee ?? 0,
-    rate: row.rate ?? rates.get(row.day)!,
-    reason: row.reason?.trim() || null,
-    import_key: keys[i],
-  }))
+  return added.map(({ row, i }) => {
+    const cash = isCash(row.type)
+    return {
+      // `problemOf` ya rechazó etf y cfd.
+      kind: cash ? null : (row.instrument as AssetKind),
+      symbol: cash ? null : symbolOf(row),
+      name: cash ? null : (row.name ?? symbolOf(row)),
+      type: row.type,
+      day: row.day,
+      quantity: row.quantity ?? null,
+      price: row.price ?? null,
+      amount: row.amount ?? null,
+      currency: row.currency,
+      fee: row.fee ?? 0,
+      rate: row.rate ?? rates.get(row.day)!,
+      reason: row.reason?.trim() || null,
+      import_key: keys[i],
+    }
+  })
 }
 
 const rowSchema = {
@@ -183,7 +200,7 @@ const rowSchema = {
     instrument: { enum: ["stock", "crypto", "etf", "cfd"] },
     symbol: { type: "string" },
     name: { type: "string" },
-    type: { enum: ["buy", "sell", "dividend"] },
+    type: { enum: ["buy", "sell", "dividend", "deposit", "withdrawal"] },
     day: { type: "string" },
     quantity: { type: "number" },
     price: { type: "number" },
@@ -194,15 +211,17 @@ const rowSchema = {
     rate: { type: "number" },
     reason: { type: "string" },
   },
-  required: ["instrument", "symbol", "type", "day", "currency"],
+  required: ["type", "day", "currency"],
   additionalProperties: false,
 } as const
 
 // Cada fila se nombra por su posición en el lote, que es como el cliente la mostró al confirmar.
 function report(broker: string, batch: ImportedOperation[], created: Set<string>): string {
   const lines = batch.map((op, i) => {
-    const size = op.type === "dividend" ? op.amount : `${op.quantity} × ${op.price}`
-    return `- fila ${i + 1}: ${VERBS[op.type]} ${op.symbol} ${op.day}, ${size} ${op.currency}, comisión ${op.fee}, tasa ${op.rate}`
+    const size =
+      op.type === "buy" || op.type === "sell" ? `${op.quantity} × ${op.price}` : op.amount
+    const what = op.symbol ? `${VERBS[op.type]} ${op.symbol}` : VERBS[op.type]
+    return `- fila ${i + 1}: ${what} ${op.day}, ${size} ${op.currency}, comisión ${op.fee}, tasa ${op.rate}`
   })
   const added = lines.filter((_, i) => created.has(batch[i].import_key))
   const skipped = lines.filter((_, i) => !created.has(batch[i].import_key))

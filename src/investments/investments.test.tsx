@@ -3,7 +3,7 @@ import { Route, Routes } from "react-router-dom"
 import { store } from "@/core/store"
 import { importTool } from "@/investments/import"
 import { Investments } from "@/investments/investments"
-import { asset, buy, db, sell } from "@/test/investments"
+import { asset, buy, db, deposit, market, sell } from "@/test/investments"
 import { renderApp } from "@/test/harness"
 import { stubTrm, trm } from "@/test/trm"
 
@@ -21,6 +21,8 @@ beforeEach(() => {
   trm.rate = (day) => TRM[day]
   db.assets = []
   db.operations = []
+  market.search = async () => []
+  market.quotes = []
 })
 
 function open(route = "/investments") {
@@ -47,12 +49,12 @@ test("lista cada Activo con cantidad y costo promedio; sin precio la ganancia qu
   open()
 
   const apple = within(await list()).getByRole("button", { name: /Apple/ })
-  expect(apple).toHaveTextContent("20 a US$150,00")
+  expect(apple).toHaveTextContent("20 a $150,00")
   // Ni valor ni ganancia: sólo lo que se sabe sin precio, y nada en cero.
-  expect(apple.textContent).toBe("Apple20 a US$150,00")
+  expect(apple.textContent).toBe("Apple20 a $150,00")
 
   const detail = screen.getByRole("region", { name: "Todo" })
-  expect(within(detail).getByRole("row", { name: /Costo/ })).toHaveTextContent("US$3.000,00")
+  expect(within(detail).getByRole("row", { name: /Costo/ })).toHaveTextContent("$3.000,00")
   expect(within(detail).getByRole("row", { name: /Valor/ }).textContent).toBe("Valor")
   expect(within(detail).getByRole("row", { name: /Ganancia/ }).textContent).toBe("Ganancia")
 })
@@ -66,9 +68,9 @@ test("lo que no se tiene se distingue: lo vendido y lo que nunca se compró", as
   open()
 
   const nav = await list()
-  // Lo vendido conoce su ganancia sin precio: US$50 a 4.000.
+  // Lo vendido conoce su ganancia sin precio: $50 a 4.000.
   expect(within(nav).getByRole("button", { name: /Intel/ })).toHaveTextContent(
-    "IntelVendido+$200.000+US$50,00",
+    "Intel+$50,00+COP$200.000",
   )
   const watched = within(nav).getByRole("region", { name: "Sin comprar" })
   expect(within(watched).getByRole("button", { name: "Costco" })).toBeInTheDocument()
@@ -88,13 +90,14 @@ test("la fila y el detalle de un Activo muestran las mismas cifras", async () =>
   const row = (name: RegExp) => within(nav).getByRole("button", { name })
   fireEvent.click(row(/Apple/))
   const apple = await screen.findByRole("region", { name: "Apple" })
-  expect(row(/Apple/)).toHaveTextContent("6 a US$100,00")
-  expect(within(apple).getByText("6 a US$100,00")).toBeInTheDocument()
+  expect(row(/Apple/)).toHaveTextContent("6 a $100,00")
+  expect(within(apple).getByText("6 a $100,00")).toBeInTheDocument()
 
+  fireEvent.click(within(nav).getByRole("radio", { name: "Vendidas" }))
   fireEvent.click(row(/Intel/))
   const intel = await screen.findByRole("region", { name: "Intel" })
   const gain = within(intel).getByRole("row", { name: /Ganancia/ })
-  for (const figure of ["+$200.000", "+US$50,00"]) {
+  for (const figure of ["+COP$200.000", "+$50,00"]) {
     expect(row(/Intel/)).toHaveTextContent(figure)
     expect(gain).toHaveTextContent(figure)
   }
@@ -102,43 +105,100 @@ test("la fila y el detalle de un Activo muestran las mismas cifras", async () =>
 
 const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } })
 
-async function addAsset(symbol: string, name: string, kind?: "Crypto") {
+async function searchAsset(typed: string) {
   fireEvent.click(await screen.findByRole("button", { name: "Agregar activo" }))
-  const dialog = screen.getByRole("dialog", { name: "Agregar activo" })
-  if (kind) fireEvent.click(within(dialog).getByRole("radio", { name: kind }))
-  type(within(dialog).getByRole("textbox", { name: "Símbolo" }), symbol)
-  type(within(dialog).getByRole("textbox", { name: "Nombre" }), name)
-  fireEvent.click(within(dialog).getByRole("button", { name: "Agregar" }))
+  const dialog = within(screen.getByRole("dialog", { name: "Agregar activo" }))
+  type(dialog.getByPlaceholderText("Símbolo o empresa"), typed)
+  return dialog
 }
 
-test("se puede agregar un Activo sin haberlo comprado, y queda abierto", async () => {
+// La fila del resultado; el buscador tarda un momento en asentarse.
+const result = (dialog: ReturnType<typeof within>, name: RegExp) =>
+  dialog.findByRole("option", { name, hidden: false }).then(async (option: HTMLElement) => {
+    await waitFor(() => expect(option).not.toHaveAttribute("aria-disabled", "true"))
+    return option
+  })
+
+async function followAsset(typed: string, name: RegExp) {
+  const dialog = await searchAsset(typed)
+  fireEvent.click(within(await result(dialog, name)).getByRole("button", { name: "Seguir" }))
+  return dialog
+}
+
+const MICROSOFT = { symbol: "MSFT", name: "Microsoft", kind: "stock" } as const
+
+test("seguir un Activo desde la búsqueda lo agrega sin compra y deja el buscador abierto", async () => {
+  market.search = async () => [MICROSOFT]
   open()
-  await addAsset(" msft ", "Microsoft")
+  const dialog = await followAsset("micro", /Microsoft/)
+
+  await waitFor(() => expect(dialog.getByLabelText("Ya está")).toBeInTheDocument())
+  expect(db.assets).toMatchObject([MICROSOFT])
+  expect(db.operations).toEqual([])
+})
+
+test("sin resultados, una crypto escrita a mano se llama como su símbolo", async () => {
+  open()
+  await followAsset("btc", /Crypto/)
+
+  await waitFor(() => expect(db.assets).toMatchObject([{ symbol: "BTC", name: "BTC" }]))
+  expect(db.assets[0].kind).toBe("crypto")
+})
+
+test("si la búsqueda falla se avisa y se puede agregar a mano", async () => {
+  market.search = async () => {
+    throw new Error("sin red")
+  }
+  open()
+  const dialog = await searchAsset("msft")
+
+  expect(await dialog.findByRole("alert")).toHaveTextContent("No se pudo buscar.")
+  expect(dialog.getByRole("option", { name: /Acción/ })).toBeInTheDocument()
+})
+
+test("elegir un resultado y comprarlo crea el Activo y la Operación, y lo abre", async () => {
+  market.search = async () => [MICROSOFT]
+  market.quotes = [{ symbol: "MSFT", kind: "stock", price: 452.1, change: 1 }]
+  trm.rate = () => 4100
+  open()
+  const dialog = await searchAsset("msft")
+  fireEvent.click(await result(dialog, /Microsoft/))
+
+  const form = within(dialog.getByRole("form", { name: "Compra" }))
+  // El precio llega con la cotización.
+  await waitFor(() => expect(form.getByLabelText("Precio USD")).toHaveValue(452.1))
+  type(form.getByLabelText("Cantidad"), "3")
+  const submit = form.getByRole("button", { name: "Agregar compra" })
+  await waitFor(() => expect(submit).toBeEnabled())
+  fireEvent.click(submit)
 
   await screen.findByRole("region", { name: "Microsoft" })
-  const watched = within(await list()).getByRole("region", { name: "Sin comprar" })
-  expect(within(watched).getByRole("button", { name: "Microsoft" })).toBeInTheDocument()
-  expect(db.assets).toMatchObject([{ symbol: "MSFT", name: "Microsoft", kind: "stock" }])
-  expect(db.operations).toEqual([])
-  // Nada comprado: no hay cuentas que mostrar, ni siquiera en cero.
-  expect(screen.queryByRole("table")).not.toBeInTheDocument()
+  expect(db.assets).toMatchObject([MICROSOFT])
+  expect(db.operations).toMatchObject([
+    { type: "buy", asset_id: db.assets[0].id, quantity: 3, price: 452.1, rate: 4100 },
+  ])
 })
 
-test("una crypto sin nombre se llama como su símbolo", async () => {
-  open()
-  await addAsset("btc", "", "Crypto")
-
-  await screen.findByRole("region", { name: "BTC" })
-  expect(db.assets).toMatchObject([{ symbol: "BTC", name: "BTC", kind: "crypto" }])
-})
-
-test("agregar un Activo que ya está lo abre en vez de duplicarlo", async () => {
-  db.assets = [asset({ id: "a", name: "Apple" })]
+test("un Activo que ya está no se duplica: la compra se le suma", async () => {
+  db.assets = [asset({ id: "a", symbol: "MSFT", name: "Microsoft" })]
+  market.search = async () => [MICROSOFT]
+  trm.rate = () => 4100
   open()
   await list()
-  await addAsset("aapl", "Otra Apple")
+  const dialog = await searchAsset("msft")
+  const option = await result(dialog, /Microsoft/)
+  expect(within(option).queryByRole("button", { name: "Seguir" })).not.toBeInTheDocument()
+  fireEvent.click(option)
 
-  await screen.findByRole("region", { name: "Apple" })
+  const form = within(dialog.getByRole("form", { name: "Compra" }))
+  expect(form.queryByRole("button", { name: "Seguir" })).not.toBeInTheDocument()
+  type(form.getByLabelText("Cantidad"), "1")
+  type(form.getByLabelText("Precio USD"), "400")
+  const submit = form.getByRole("button", { name: "Agregar compra" })
+  await waitFor(() => expect(submit).toBeEnabled())
+  fireEvent.click(submit)
+
+  await waitFor(() => expect(db.operations).toMatchObject([{ asset_id: "a", quantity: 1 }]))
   expect(db.assets).toHaveLength(1)
 })
 
@@ -197,10 +257,10 @@ test("una Operación nueva trae como Tasa de compra la TRM de su día, y guarda 
   ])
   // 8 × 227,40 + 1 de comisión.
   const row = screen.getByRole("button", { name: /Compra/ })
-  expect(row).toHaveTextContent("8 × US$227,40")
-  expect(row).toHaveTextContent("US$1.820,20")
+  expect(row).toHaveTextContent("8 × $227,40")
+  expect(row).toHaveTextContent("$1.820,20")
   expect(row).toHaveTextContent("12 feb. 2025 · Bajó tras resultados")
-  expect(row).toHaveTextContent("a $4.101,5")
+  expect(row).toHaveTextContent("a COP$4.101,5")
 })
 
 test("la Tasa de compra escrita a mano manda sobre la TRM", async () => {
@@ -301,7 +361,8 @@ test("una Operación se ve antes de que el server responda, y si falla se retira
 test("un Activo se ve antes de que el server responda, y si falla se retira", async () => {
   open()
   const fail = pendingSave()
-  await addAsset("msft", "Microsoft")
+  market.search = async () => [MICROSOFT]
+  await followAsset("msft", /Microsoft/)
   const microsoft = { name: "Microsoft", hidden: true }
   expect(await screen.findByRole("button", microsoft)).toBeInTheDocument()
 
@@ -402,7 +463,7 @@ test("un historial incompleto no muestra cifras y queda nombrado fuera del total
   )
   const todo = screen.getByRole("region", { name: "Todo" })
   expect(todo).toHaveTextContent("sin Alphabet")
-  expect(within(todo).getByRole("row", { name: /Costo/ })).toHaveTextContent("US$100,00")
+  expect(within(todo).getByRole("row", { name: /Costo/ })).toHaveTextContent("$100,00")
 
   fireEvent.click(within(nav).getByRole("button", { name: /Alphabet/ }))
   const detail = await screen.findByRole("region", { name: "Alphabet" })
@@ -426,6 +487,7 @@ test("lo que el total no incluye se dice una sola vez", async () => {
   expect(screen.getAllByText("sin Alphabet")).toHaveLength(1)
 
   // Con otro Activo abierto el total de la lista sigue a la vista, y lo dice.
+  fireEvent.click(within(nav).getByRole("radio", { name: "Vendidas" }))
   fireEvent.click(within(nav).getByRole("button", { name: /Intel/ }))
   await screen.findByRole("region", { name: "Intel" })
   expect(screen.getAllByText("sin Alphabet")).toHaveLength(1)
@@ -450,6 +512,23 @@ test("Todo junta las Operaciones de todos los Activos con su símbolo, y Esc vue
 
   fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" })
   await screen.findByRole("region", { name: "Todo" })
+})
+
+test("Todo muestra Depositado, Efectivo y los depósitos en el historial", async () => {
+  db.assets = [asset({ id: "a", name: "Apple", price: 110 })]
+  db.operations = [
+    deposit(500, { day: "2026-01-01", rate: 4000 }),
+    buy("a", 2, 100, { day: "2026-01-02", rate: 4000 }),
+  ]
+  trm.rate = () => 4000
+  open()
+
+  await list()
+  const todo = screen.getByRole("region", { name: "Todo" })
+  expect(within(todo).getByRole("row", { name: /Depositado/ })).toHaveTextContent("$500,00")
+  expect(within(todo).getByRole("row", { name: /Costo/ })).toHaveTextContent("$200,00")
+  expect(within(todo).getByRole("row", { name: /Efectivo/ })).toHaveTextContent("$300,00")
+  expect(screen.getByRole("button", { name: /Depósito.*\$500,00/ })).toBeInTheDocument()
 })
 
 describe("en mobile", () => {
@@ -535,7 +614,7 @@ async function imported(instrument: "stock" | "crypto", symbol: string) {
     {
       rateOn: async () => 4000,
       save: async (batch) => {
-        saved = batch
+        saved = batch as typeof saved
         return []
       },
     },
@@ -555,7 +634,7 @@ test.each([
   "el alta manual de \x27$typed\x27 guarda el mismo Activo que importar $broker",
   async ({ instrument, typed, broker }) => {
     open()
-    await addAsset(typed, "", instrument === "crypto" ? "Crypto" : undefined)
+    await followAsset(typed, instrument === "crypto" ? /Crypto/ : /Acción/)
 
     await waitFor(() => expect(db.assets).toHaveLength(1))
     const { kind, symbol } = db.assets[0]
@@ -563,13 +642,14 @@ test.each([
   },
 )
 
-test("escribir un Activo importado con su sufijo .US lo abre en vez de duplicarlo", async () => {
+test("escribir un Activo importado con su sufijo .US lo reconoce en vez de duplicarlo", async () => {
   db.assets = [asset({ id: "a", ...(await imported("stock", "AAPL.US")), name: "Apple" })]
   open()
   await list()
-  await addAsset("AAPL.US", "")
+  const dialog = await searchAsset("AAPL.US")
 
-  await screen.findByRole("region", { name: "Apple" })
+  const option = await result(dialog, /Acción/)
+  expect(within(option).getByLabelText("Ya está")).toBeInTheDocument()
   expect(db.assets).toHaveLength(1)
 })
 
@@ -589,10 +669,11 @@ test.each([
   "un símbolo que la Importación rechaza no se puede agregar a mano: $typed",
   async ({ typed, broker, kind, message }) => {
     open()
-    await addAsset(typed, "", kind)
+    const dialog = await searchAsset(typed)
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(message)
-    expect(db.assets).toEqual([])
+    expect(await dialog.findByRole("alert")).toHaveTextContent(message)
+    if (kind) expect(dialog.queryByRole("option", { name: /Crypto/ })).not.toBeInTheDocument()
+    else expect(dialog.queryByRole("option")).not.toBeInTheDocument()
     await expect(imported(kind ? "crypto" : "stock", broker)).rejects.toThrow()
   },
 )

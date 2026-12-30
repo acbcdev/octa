@@ -1,4 +1,10 @@
-import { EMPTY_SNAPSHOT, type MarketRefresh, type Store } from "@/core/store/types"
+import {
+  EMPTY_SNAPSHOT,
+  type AssetMatch,
+  type AssetQuote,
+  type MarketRefresh,
+  type Store,
+} from "@/core/store/types"
 import type { Asset, Company, FiscalYear, Operation } from "@/core/types/database"
 
 // Filas de Inversiones para tests. `day` hace también de `created_at`.
@@ -94,9 +100,29 @@ export const dividend = (asset_id: string, amount: number, over: Common = {}): O
   amount,
 })
 
+export const deposit = (amount: number, over: Common = {}): Operation => ({
+  ...common(null as unknown as string, over),
+  asset_id: null,
+  type: "deposit",
+  quantity: null,
+  price: null,
+  amount,
+})
+
+export const withdrawal = (amount: number, over: Common = {}): Operation => ({
+  ...common(null as unknown as string, over),
+  asset_id: null,
+  type: "withdrawal",
+  quantity: null,
+  price: null,
+  amount,
+})
+
 // La función `market`: cada test decide qué hace.
 export const market = {
   refresh: async (_force: boolean): Promise<MarketRefresh> => ({ updated: 0, failed: [] }),
+  search: async (_query: string): Promise<AssetMatch[]> => [],
+  quotes: [] as AssetQuote[],
 }
 
 // Las tablas de Inversiones en memoria, con la semántica del adapter de Supabase: sin `id` es alta,
@@ -119,10 +145,15 @@ export function fakeStore(): Pick<
   | "importOperations"
   | "importedKeys"
   | "refreshMarket"
+  | "searchAssets"
+  | "quoteAssets"
 > {
   return {
     mode: "supabase",
     refreshMarket: (force) => market.refresh(force),
+    searchAssets: (query) => market.search(query),
+    quoteAssets: async (assets) =>
+      market.quotes.filter((q) => assets.some((a) => a.kind === q.kind && a.symbol === q.symbol)),
     async snapshot() {
       return {
         ...EMPTY_SNAPSHOT,
@@ -148,14 +179,18 @@ export function fakeStore(): Pick<
     async importedKeys() {
       return db.operations.flatMap((op) => op.import_key ?? [])
     },
-    // Como `import_operations` (migración 0019): una clave que ya existe se omite, aunque su
-    // Operación esté borrada, y sólo se crean los Activos de filas nuevas.
+    // Como `import_operations` (migraciones 0019 y 0020): una clave que ya existe se omite, aunque
+    // su Operación esté borrada, y sólo se crean los Activos de filas nuevas con Activo.
     async importOperations(batch) {
       const known = new Set(db.operations.map((op) => op.import_key))
       const added = batch.filter((op) => !known.has(op.import_key))
       for (const { kind, symbol, name, ...values } of added) {
+        if (!kind || !symbol) {
+          db.operations.push({ ...deposit(0), ...values } as Operation)
+          continue
+        }
         let owner = live(db.assets).find((a) => a.kind === kind && a.symbol === symbol)
-        if (!owner) db.assets.push((owner = asset({ kind, symbol, name })))
+        if (!owner) db.assets.push((owner = asset({ kind, symbol, name: name ?? symbol })))
         db.operations.push({ ...buy(owner.id, 0, 0), ...values } as Operation)
       }
       return added.map((op) => op.import_key)

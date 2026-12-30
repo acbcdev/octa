@@ -1,12 +1,14 @@
 import { useId } from "react"
 import { cn } from "@/core/lib/utils"
 import type { Asset } from "@/core/types/database"
+import { useCurrency } from "@/investments/currency"
 import {
   heldText,
   money,
   rate,
   shortDay,
   signed,
+  curPrefix,
   timeText,
   tone,
   type Cur,
@@ -30,9 +32,12 @@ export function Detail({
   const headingId = useId()
   const position = portfolio.holdings.find((h) => h.asset.id === asset?.id)?.position
   const own = position && !position.incomplete ? position : null
-  const figures = asset ? own : portfolio.holdings.length > 0 ? portfolio.total : null
+  const hasTodo = portfolio.holdings.length > 0 || portfolio.cashFlows.length > 0
+  const figures = asset ? own : hasTodo ? portfolio.total : null
   const held = own && heldText(own)
   const open = asset ? !!held : portfolio.total.open
+  const cash = !asset ? portfolio.total.cash : null
+  const deposited = !asset ? portfolio.total.deposited : null
 
   return (
     <section aria-labelledby={headingId}>
@@ -60,13 +65,14 @@ export function Detail({
       {/* Con cifras muy largas en una columna angosta, la tabla se desplaza en vez de recortarse. */}
       {figures && (
         <div className="overflow-x-auto">
-          <Figures figures={figures} open={open} />
+          <Figures figures={figures} open={open} deposited={deposited} cash={cash} />
         </div>
       )}
       {/* Con la que se pasó a pesos lo que se tiene, y de qué día es si no es la de hoy. */}
-      {figures && open && trm && (
+      {figures && (open || (cash && Math.abs(cash.usd) >= 0.005)) && trm && (
         <p className="mono-dim mt-3" title={TRM_SOURCE}>
-          TRM ${rate(trm.rate)}
+          TRM {curPrefix("cop")}
+          {rate(trm.rate)}
           {trm.day !== colombiaDay(new Date()) && ` del ${shortDay(`${trm.day}T12:00`)}`}
         </p>
       )}
@@ -82,33 +88,48 @@ export function Detail({
 
 const has = (gain: Money) => Math.abs(gain.usd) > 1e-8 || Math.abs(gain.cop) > 1e-8
 
-function Figures({ figures, open }: { figures: Statement; open: boolean }) {
+function Figures({
+  figures,
+  open,
+  deposited,
+  cash,
+}: {
+  figures: Statement
+  open: boolean
+  deposited: Money | null
+  cash: Money | null
+}) {
   const { total } = figures
+  const [first, second] = useCurrency()
+  const showCash = !!cash && Math.abs(cash.usd) >= 0.005
+  const showGain = open || has(figures.realized) || has(figures.dividends) || !!total
   return (
     <table className="mt-6 w-full border-collapse text-sm">
       <thead>
         <tr className="text-xs text-muted-foreground">
           <td />
-          <th className="pb-2 text-right font-normal">USD</th>
-          <th className="pb-2 text-right font-normal">COP</th>
+          <th className="pb-2 text-right font-normal">{first.toUpperCase()}</th>
+          <th className="pb-2 text-right font-normal">{second.toUpperCase()}</th>
         </tr>
       </thead>
       <tbody>
+        {deposited && <Line title="Depositado" of={deposited} />}
         {/* Sin nada en la mano, costo y valor son cero por definición: no se muestran. */}
         {open && (
           <>
             <Line title="Costo" of={figures.cost} />
             <Line title="Valor" of={figures.value} />
-            <Line title="Sin vender" of={figures.unrealized} plus top />
           </>
         )}
+        {showCash && <Line title="Efectivo" of={cash} />}
+        {open && <Line title="Sin vender" of={figures.unrealized} plus top />}
         {has(figures.realized) && <Line title="Vendido" of={figures.realized} plus />}
         {has(figures.dividends) && <Line title="Dividendos" of={figures.dividends} plus />}
-        <Line title="Ganancia" of={total} plus strong top />
+        {showGain && <Line title="Ganancia" of={total} plus strong top />}
         {total && (
           <>
-            <Line title="Del activo" of={{ cop: total.asset }} plus sub />
-            <Line title="Del dólar" of={{ cop: total.dollar }} plus sub />
+            <Line title="Por el precio" of={{ cop: total.asset }} plus sub />
+            <Line title="Por el dólar" of={{ cop: total.dollar }} plus sub />
           </>
         )}
       </tbody>
@@ -132,6 +153,7 @@ function Line({
   sub?: boolean
   top?: boolean
 }) {
+  const [first, second] = useCurrency()
   const cell = (cur: Cur) => {
     const n = of?.[cur]
     return (
@@ -164,8 +186,8 @@ function Line({
       >
         {title}
       </th>
-      {cell("usd")}
-      {cell("cop")}
+      {cell(first)}
+      {cell(second)}
     </tr>
   )
 }

@@ -20,7 +20,14 @@ export const FIELDS = {
 }
 export type Field = keyof typeof FIELDS
 
-export const VERBS = { buy: "Compra", sell: "Venta", dividend: "Dividendo", skip: "No importar" }
+export const VERBS = {
+  buy: "Compra",
+  sell: "Venta",
+  dividend: "Dividendo",
+  deposit: "Depósito",
+  withdrawal: "Retiro",
+  skip: "No importar",
+}
 export type Verb = keyof typeof VERBS
 
 export type Table = {
@@ -198,15 +205,19 @@ export function parseDay(text: string, dayFirst: boolean): string | null {
 // ── Qué es cada columna ──────────────────────────────────────────────────────
 
 export const guessVerb = (text: string): Verb | undefined =>
-  /deposit|dep[oó]sito|withdraw|retiro|interest|inter[eé]s|transfer|tax|retenci|\bfee\b/i.test(text)
+  /interest|inter[eé]s|transfer|tax|retenci|\bfee\b/i.test(text)
     ? "skip"
-    : /\b(buy|bought|compra)/i.test(text)
-      ? "buy"
-      : /\b(sell|sold|venta)/i.test(text)
-        ? "sell"
-        : /\bdiv/i.test(text)
-          ? "dividend"
-          : undefined
+    : /deposit|dep[oó]sito/i.test(text)
+      ? "deposit"
+      : /withdraw|retiro/i.test(text)
+        ? "withdrawal"
+        : /\b(buy|bought|compra)/i.test(text)
+          ? "buy"
+          : /\b(sell|sold|venta)/i.test(text)
+            ? "sell"
+            : /\bdiv/i.test(text)
+              ? "dividend"
+              : undefined
 
 const valuesOf = (t: Table, columns: Plan["columns"], field: Field) =>
   columns.includes(field) ? cellsOf(t, columns.indexOf(field)) : []
@@ -401,7 +412,7 @@ export function linesOf(source: Source, plan: Plan): Line[] {
   if (source.kind === "table")
     return source.rows.map((cells, id) => lineOf(cells, id, source, plan))
   const lines = source.rows.map((row, id): Line => {
-    const symbol = row.symbol.replace(/\.US$/, "")
+    const symbol = row.symbol?.replace(/\.US$/, "") ?? ""
     return { id, label: VERBS[row.type], symbol, day: row.day, row, problem: null }
   })
   return [
@@ -427,21 +438,39 @@ function lineOf(cells: string[], id: number, t: Table, plan: Plan): Line {
   const pair = plan.kind === "crypto" && /^(.+?)(?:[-/](USD)|[-/]?(USDT|USDC))$/.exec(typed)
   const known = assetSymbol(plan.kind, typed)
   const symbol = pair ? pair[1] : known || typed
-  const line = { id, symbol, day, label: verb && verb !== "skip" ? VERBS[verb] : get("type") }
+  const line = {
+    id,
+    symbol: verb === "deposit" || verb === "withdrawal" ? "" : symbol,
+    day,
+    label: verb && verb !== "skip" ? VERBS[verb] : get("type"),
+  }
   const out = (problem: string): Line => ({ ...line, row: null, problem })
 
-  if (verb === "skip") return out("no es compra, venta ni dividendo")
+  if (verb === "skip") return out("no es compra, venta, dividendo, depósito ni retiro")
   if (!verb) return out("sin tipo")
   if (!day) return out("sin fecha")
   const currency = (get("currency") || (pair && (pair[2] || pair[3])) || "USD").toUpperCase()
   if (!CURRENCIES.includes(currency as Currency)) return out(`${currency} no se importa`)
 
-  const quantity = size("quantity")
   const amount = size("amount")
+  const fee = size("fee")
+  if (verb === "deposit" || verb === "withdrawal") {
+    if (!amount) return out("sin total")
+    const row: ImportRow = {
+      type: verb,
+      day,
+      currency: currency as Currency,
+      amount,
+      ...(fee && { fee, fee_currency: /[A-Z]{3,}$/.exec(get("fee"))?.[0] ?? currency }),
+    }
+    const problem = problemOf(row)
+    return problem ? out(problem) : { ...line, row, problem: null }
+  }
+
+  const quantity = size("quantity")
   const price = size("price") || (quantity ? amount / quantity : 0)
   if (verb === "dividend" && !amount) return out("sin total")
   if (verb !== "dividend" && !(quantity && price)) return out("sin cantidad y precio")
-  const fee = size("fee")
   const row: ImportRow = {
     instrument: plan.kind,
     symbol: plan.kind === "stock" && known ? `${known}.US` : symbol,

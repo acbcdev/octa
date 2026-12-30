@@ -15,12 +15,13 @@ export type TiptapDoc = { type: "doc"; content?: unknown[] }
 
 export type AssetKind = "stock" | "crypto"
 export type Currency = "USD" | "USDT" | "USDC" | "COP"
-// Una fila lista para `import_operations` (migración 0019): Activo y Operación juntos.
+// Una fila lista para `import_operations` (migraciones 0019 y 0020): Activo y Operación juntos.
+// En depósitos y retiros `kind`, `symbol` y `name` van en null.
 export type ImportedOperation = {
-  kind: AssetKind
-  symbol: string
-  name: string
-  type: "buy" | "sell" | "dividend"
+  kind: AssetKind | null
+  symbol: string | null
+  name: string | null
+  type: "buy" | "sell" | "dividend" | "deposit" | "withdrawal"
   day: string
   quantity: number | null
   price: number | null
@@ -257,7 +258,6 @@ export type Database = {
         Row: {
           id: string
           user_id: string
-          asset_id: string
           day: string // date, sin hora
           currency: Currency
           fee: number // en `currency`
@@ -265,15 +265,28 @@ export type Database = {
           reason: string | null
           import_key: string | null // null = cargada a mano
         } & (
-          | { type: "buy" | "sell"; quantity: number; price: number; amount: null }
-          | { type: "dividend"; quantity: null; price: null; amount: number }
+          | {
+              asset_id: string
+              type: "buy" | "sell"
+              quantity: number
+              price: number
+              amount: null
+            }
+          | { asset_id: string; type: "dividend"; quantity: null; price: null; amount: number }
+          | {
+              asset_id: null
+              type: "deposit" | "withdrawal"
+              quantity: null
+              price: null
+              amount: number
+            }
         ) &
           Timestamps
         Insert: {
           id?: string
           user_id?: string // DB default auth.uid()
-          asset_id: string
-          type: "buy" | "sell" | "dividend"
+          asset_id?: string | null
+          type: "buy" | "sell" | "dividend" | "deposit" | "withdrawal"
           day: string
           quantity?: number | null
           price?: number | null

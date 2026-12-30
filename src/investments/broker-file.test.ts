@@ -115,10 +115,10 @@ test("pregunta de a uno lo que no puede adivinar, y con eso salen las filas", as
     { ...usd, symbol: "AAPL.US", type: "buy", day: "2026-10-02", quantity: 0.0013, price: 201.1 },
     { ...usd, symbol: "MSFT.US", type: "dividend", day: "2026-08-11", amount: 0.37, fee: 0.11 },
     { ...usd, symbol: "BRK.B.US", type: "sell", day: "2026-07-07", quantity: 0.1, fee: 0.35 },
+    { type: "deposit", day: "2026-03-02", amount: 500, currency: "USD" },
   ])
   expect(lines.flatMap((l) => (l.problem ? [[l.symbol, l.problem]] : []))).toEqual([
     ["SAP.DE", "EUR no se importa"],
-    ["", "no es compra, venta ni dividendo"],
   ])
 })
 

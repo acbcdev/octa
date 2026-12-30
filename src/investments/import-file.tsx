@@ -229,6 +229,8 @@ function Review({
     ...count("buy", "compra"),
     ...count("sell", "venta"),
     ...count("dividend", "dividendo"),
+    ...count("deposit", "depósito"),
+    ...count("withdrawal", "retiro"),
   ].join(" · ")
 
   // Trae a la vista lo que se pregunta.

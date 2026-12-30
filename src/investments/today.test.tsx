@@ -1,3 +1,4 @@
+import { setStored } from "@/core/hooks/use-stored"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -71,8 +72,8 @@ test("en modo local no aparece", async () => {
   local.mode = "supabase"
 })
 
-// 10 a US$100 con el dólar a 4.000; se venden 4 a US$150 (a 3.900) y entra un dividendo de US$20 (a
-// 3.800). Hoy: 6 acciones a US$110 con la TRM a 3.700. A mano:
+// 10 a $100 con el dólar a 4.000; se venden 4 a $150 (a 3.900) y entra un dividendo de $20 (a
+// 3.800). Hoy: 6 acciones a $110 con la TRM a 3.700. A mano:
 //   Activo sin vender  (660 − 600) × 3.700        = +222.000
 //   Dólar sin vender   600 × 3.700 − 2.400.000    = −180.000
 //   Vendido            600 × 3.900 − 1.600.000    = +740.000
@@ -92,25 +93,26 @@ const summary = async () => within(await section()).getByRole("group", { name: "
 const value = (region: HTMLElement, term: string) =>
   within(region).getByText(term, { selector: "dt" }).nextElementSibling!
 
-test("muestra ganancia y valor en COP y USD, y el porcentaje, con el color de la ganancia en COP", async () => {
+test("muestra ganancia y valor en USD y COP, y el porcentaje, con el color de la ganancia en USD", async () => {
   fourLines()
   open()
 
   const total = await summary()
-  const gain = within(total).getByText("+$858.000")
+  const gain = within(total).getByText("+$280,00")
   expect(gain).toHaveClass("text-signal")
-  const usd = within(total).getByText("+US$280,00")
-  expect(usd.closest(".text-signal, .text-destructive")).toBeNull()
-  expect(total).toHaveTextContent("+21,5%")
-  expect(value(total, "Valor")).toHaveTextContent("$2.442.000US$660,00")
+  const cop = within(total).getByText("+COP$858.000")
+  expect(cop.closest(".text-signal, .text-destructive")).toBeNull()
+  expect(total).toHaveTextContent("+28%")
+  expect(value(total, "Valor")).toHaveTextContent("$660,00COP$2.442.000")
 })
 
-test("en rojo cuando se pierde en COP aunque en USD se gane", async () => {
-  // US$1.000 a 4.000, sube 1% y el dólar baja a 3.700 → +US$10 y −263.000 pesos.
+test("con COP como moneda principal va en rojo si se pierde en COP aunque en USD se gane", async () => {
+  // $1.000 a 4.000, sube 1% y el dólar baja a 3.700 → +$10 y −263.000 pesos.
   db.assets = [priced({ id: "a", name: "Apple", price: 101 })]
   db.operations = [buy("a", 10, 100)]
   trm.rate = () => 3700
   open()
+  setStored("bita-currency", "cop")
 
   const total = await summary()
   expect(within(total).getByText("−$263.000")).toHaveClass("text-destructive")
@@ -126,9 +128,11 @@ test("las líneas del desglose suman la ganancia total", async () => {
 
   const total = await summary()
   const lines = LINES.map((term) => value(total, term).textContent!)
-  expect(lines).toEqual(["+$222.000", "−$180.000", "+$740.000", "+$76.000"])
+  expect(lines).toEqual(["+COP$222.000", "−COP$180.000", "+COP$740.000", "+COP$76.000"])
   const sum = lines.reduce((n, line) => n + pesos(line), 0)
-  expect(sum).toBe(pesos(value(total, "Ganancia").textContent!))
+  expect(sum).toBe(
+    pesos(within(total).getByText(/^[+−]COP\$/, { selector: "p > span" }).textContent!),
+  )
 })
 
 // Cifras con fracciones de peso: redondeadas una por una, las líneas no daban el total.
@@ -149,7 +153,9 @@ test.each([
   const sum = LINES.flatMap((term) => within(total).queryByText(term, { selector: "dt" }) ?? [])
     .map((title) => pesos(title.nextElementSibling!.textContent!))
     .reduce((a, b) => a + b, 0)
-  expect(sum).toBe(pesos(value(total, "Ganancia").textContent!))
+  expect(sum).toBe(
+    pesos(within(total).getByText(/^[+−]COP\$/, { selector: "p > span" }).textContent!),
+  )
 })
 
 test("una línea en cero no aparece", async () => {
@@ -160,7 +166,7 @@ test("una línea en cero no aparece", async () => {
   open()
 
   const total = await summary()
-  expect(value(total, "Activo sin vender")).toHaveTextContent("+$370.000")
+  expect(value(total, "Activo sin vender")).toHaveTextContent("+COP$370.000")
   for (const term of ["Dólar sin vender", "Vendido", "Dividendos"])
     expect(within(total).queryByText(term)).not.toBeInTheDocument()
 })
@@ -183,25 +189,22 @@ test("ganancia, valor, Vendido y Dividendos son los de la pantalla Inversiones",
 
   const today = await summary()
   const screenTotal = within(screen.getByRole("region", { name: "Todo" }))
-  // La fila de la pantalla es "USD COP"; la sección muestra COP y, donde hay, USD.
+  // La fila de la pantalla es "USD COP"; en la sección el desglose es en COP.
   const cells = (name: string) =>
     within(screenTotal.getByRole("row", { name: new RegExp(`^${name}`) }))
       .getAllByRole("cell")
       .map((cell) => cell.textContent)
 
   expect(cells("Ganancia")).toEqual([
-    within(today).getByText(/^[+−]US\$/).textContent,
     value(today, "Ganancia").textContent,
+    within(today).getByText(/^[+−]COP\$/, { selector: "p > span" }).textContent,
   ])
-  expect(cells("Valor").join("")).toBe(
-    value(today, "Valor").lastElementChild!.textContent! +
-      value(today, "Valor").firstElementChild!.textContent!,
-  )
+  expect(cells("Valor").join("")).toBe(value(today, "Valor").textContent!)
   expect(cells("Vendido")[1]).toBe(value(today, "Vendido").textContent)
   expect(cells("Dividendos")[1]).toBe(value(today, "Dividendos").textContent)
 })
 
-// Una unidad de cada uno, comprada a US$10 con la TRM de hoy (4.000). El valor total es US$1.000.
+// Una unidad de cada uno, comprada a $10 con la TRM de hoy (4.000). El valor total es $1.000.
 function sevenAssets() {
   const worth = { Gap: 20, Apple: 400, Ford: 30, Costco: 150, eBay: 50, Broadcom: 250, Disney: 100 }
   db.assets = Object.entries(worth).map(([name, price]) =>
@@ -221,16 +224,16 @@ test("lista los 5 Activos de mayor valor y junta el resto en 'N más'", async ()
   open()
 
   expect((await rows()).map((row) => row.textContent)).toEqual([
-    "Apple$1.600.000+$1.560.00040%",
-    "Broadcom$1.000.000+$960.00025%",
-    "Costco$600.000+$560.00015%",
-    "Disney$400.000+$360.00010%",
-    "eBay$200.000+$160.0005%",
+    "Apple$400,00+$390,0040%",
+    "Broadcom$250,00+$240,0025%",
+    "Costco$150,00+$140,0015%",
+    "Disney$100,00+$90,0010%",
+    "eBay$50,00+$40,005%",
     "2 más5%",
   ])
   expect(screen.getByRole("link", { name: /^Inversiones ?8 activos$/ })).toBeInTheDocument()
   // En mobile la fila no muestra el valor.
-  expect(screen.getByText("$1.600.000")).toHaveClass("max-md:hidden")
+  expect(screen.getByText("$400,00")).toHaveClass("max-md:hidden")
 })
 
 test("la barra reparte el valor total por Activo, sin color", async () => {
@@ -260,7 +263,7 @@ test("tocar un Activo abre su detalle en Inversiones", async () => {
   fireEvent.click(within(await section()).getByRole("link", { name: /^Apple/ }))
 
   const detail = await screen.findByRole("region", { name: "Apple" })
-  expect(within(detail).getByRole("row", { name: /Ganancia/ })).toHaveTextContent("+$858.000")
+  expect(within(detail).getByRole("row", { name: /Ganancia/ })).toHaveTextContent("+COP$858.000")
 })
 
 test("sin precios lista cantidad y costo promedio, sin totales ni barra ni ceros", async () => {
@@ -272,16 +275,16 @@ test("sin precios lista cantidad y costo promedio, sin totales ni barra ni ceros
 
   const region = await section()
   expect((await rows()).map((row) => row.textContent)).toEqual([
-    "Apple4 a US$150,00",
-    "Broadcom4 a US$149,00",
-    "Costco4 a US$148,00",
-    "Disney4 a US$147,00",
-    "eBay4 a US$146,00",
+    "Apple4 a $150,00",
+    "Broadcom4 a $149,00",
+    "Costco4 a $148,00",
+    "Disney4 a $147,00",
+    "eBay4 a $146,00",
     "1 más",
   ])
   expect(within(region).queryByRole("group", { name: "Total" })).not.toBeInTheDocument()
   expect(region.querySelector("[data-slot=allocation]")).toBeNull()
-  expect(region).not.toHaveTextContent("$0")
+  expect(region).not.toHaveTextContent("COP$0")
   expect(region).not.toHaveTextContent("%")
 })
 
@@ -301,12 +304,12 @@ test("la cabecera muestra la hora de los precios, y el botón pide todo y trae l
   open()
 
   const button = await refreshButton()
-  expect(button).toHaveTextContent("10 mar., 14:42")
+  expect(button).toHaveTextContent("10 mar., 2:42 p.m.")
   fireEvent.click(button)
-  await waitFor(() => expect(button).toHaveTextContent("11 mar., 09:05"))
+  await waitFor(() => expect(button).toHaveTextContent("11 mar., 9:05 a.m."))
   expect(asked.at(-1)).toBe(true)
-  // 6 acciones a US$10 más, con la TRM a 3.700.
-  expect(value(await summary(), "Ganancia")).toHaveTextContent("+$1.080.000")
+  // 6 acciones a $10 más, con la TRM a 3.700.
+  expect(value(await summary(), "Ganancia")).toHaveTextContent("+$340,00")
 })
 
 test("si la actualización falla, la cabecera alerta y muestra la fecha de los últimos precios", async () => {
@@ -321,7 +324,7 @@ test("si la actualización falla, la cabecera alerta y muestra la fecha de los �
   open()
 
   const button = await refreshButton()
-  expect(button.textContent).toBe("Actualizar precios00:05")
+  expect(button.textContent).toBe("Actualizar precios12:05 a.m.")
   expect(within(await section()).queryByRole("alert")).not.toBeInTheDocument()
 
   market.refresh = async () => ({ updated: 0, failed: ["Apple"] })
@@ -331,7 +334,7 @@ test("si la actualización falla, la cabecera alerta y muestra la fecha de los �
   )
   expect(button.textContent).toBe(`Actualizar precios${date.replace(" de ", " ")}`)
   // Los números siguen siendo los del último precio.
-  expect(value(await summary(), "Ganancia")).toHaveTextContent("+$858.000")
+  expect(value(await summary(), "Ganancia")).toHaveTextContent("+$280,00")
 
   // Sólo falla la TRM: el mismo aviso.
   market.refresh = async () => ({ updated: 0, failed: [] })
@@ -340,7 +343,7 @@ test("si la actualización falla, la cabecera alerta y muestra la fecha de los �
   await waitFor(async () =>
     expect(within(await section()).getByRole("alert")).toHaveTextContent("No se actualizó: TRM."),
   )
-  expect(value(await summary(), "Ganancia")).toHaveTextContent("+$858.000")
+  expect(value(await summary(), "Ganancia")).toHaveTextContent("+$280,00")
   trm.down = []
 
   market.refresh = async () => {
@@ -358,7 +361,7 @@ test("si la actualización falla, la cabecera alerta y muestra la fecha de los �
   await waitFor(async () =>
     expect(within(await section()).queryByRole("alert")).not.toBeInTheDocument(),
   )
-  expect(button.textContent).toBe("Actualizar precios00:05")
+  expect(button.textContent).toBe("Actualizar precios12:05 a.m.")
 })
 
 test("un Activo con historial incompleto queda fuera del total y se nombra al lado", async () => {
@@ -370,9 +373,9 @@ test("un Activo con historial incompleto queda fuera del total y se nombra al la
 
   const total = await summary()
   expect(total).toHaveTextContent("sin Alphabet")
-  expect(value(total, "Ganancia")).toHaveTextContent("+$858.000")
-  expect(value(total, "Valor")).toHaveTextContent("$2.442.000")
-  expect((await rows()).map((row) => row.textContent)).toEqual(["Apple$2.442.000+$858.000100%"])
+  expect(value(total, "Ganancia")).toHaveTextContent("+$280,00")
+  expect(value(total, "Valor")).toHaveTextContent("COP$2.442.000")
+  expect((await rows()).map((row) => row.textContent)).toEqual(["Apple$660,00+$280,00100%"])
   expect(screen.getByRole("link", { name: /^Inversiones ?2 activos$/ })).toBeInTheDocument()
 })
 
@@ -443,10 +446,10 @@ test("no muestra el cambio del día: la sección es sólo esto", async () => {
   await summary()
   expect((await section()).textContent).toBe(
     "Inversiones1 activo" +
-      "Actualizar precios10 mar., 14:42Todos" +
-      "Ganancia+$858.000+US$280,00+21,5%" +
-      "Activo sin vender+$222.000Dólar sin vender−$180.000Vendido+$740.000Dividendos+$76.000" +
-      "Valor$2.442.000US$660,00" +
-      "Apple$2.442.000+$858.000100%",
+      "Actualizar precios10 mar., 2:42 p.m.Todos" +
+      "Ganancia+$280,00+COP$858.000+28%" +
+      "Activo sin vender+COP$222.000Dólar sin vender−COP$180.000Vendido+COP$740.000Dividendos+COP$76.000" +
+      "Valor$660,00COP$2.442.000" +
+      "Apple$660,00+$280,00100%",
   )
 })

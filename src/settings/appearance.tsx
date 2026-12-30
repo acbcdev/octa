@@ -2,6 +2,7 @@ import { Button } from "@/core/ui/button"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
 import { useTheme } from "@/core/hooks/use-theme"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
+import { useCurrency } from "@/investments/currency"
 import { RadiusPicker, ThemeSegment } from "@/settings/controls"
 import { Block, Group, Page, Row } from "@/settings/ui"
 
@@ -33,6 +34,7 @@ function Preview() {
 export function AppearancePage() {
   const [dark, toggleTheme] = useTheme()
   const [collapsed, setCollapsed] = useSidebarCollapsed()
+  const [currency, , setCurrency] = useCurrency()
   return (
     <Page title="Apariencia">
       <Group title="Vista previa">
@@ -58,6 +60,19 @@ export function AppearancePage() {
           >
             <ToggleGroupItem value="0">Abierto</ToggleGroupItem>
             <ToggleGroupItem value="1">Colapsado</ToggleGroupItem>
+          </ToggleGroup>
+        </Row>
+      </Group>
+      <Group title="Inversiones">
+        <Row label="Moneda principal">
+          <ToggleGroup
+            type="single"
+            value={currency}
+            onValueChange={(v) => (v === "usd" || v === "cop") && setCurrency(v)}
+            aria-label="Moneda principal"
+          >
+            <ToggleGroupItem value="usd">USD</ToggleGroupItem>
+            <ToggleGroupItem value="cop">COP</ToggleGroupItem>
           </ToggleGroup>
         </Row>
       </Group>

@@ -29,6 +29,7 @@ const LABELS = new Map([
   ["Dividend", "Dividendo"],
   ["Withholding tax", "Retención"],
   ["Deposit", "Depósito"],
+  ["Withdrawal", "Retiro"],
 ])
 const CATEGORIES = new Map<string, ImportRow["instrument"]>([
   ["STOCK", "stock"],
@@ -109,8 +110,13 @@ async function readEntries(file: Blob): Promise<Entry[]> {
 // La fila que se importa, o por qué no.
 function rowOf(e: Entry): ImportRow | string {
   if (e.type === "Withholding tax") return "sin un dividendo importado"
+  // El comentario de depósitos/retiros trae datos de pago: nunca se lee ni se guarda.
+  if (e.type === "Deposit")
+    return check({ type: "deposit", day: e.day, currency: "USD", amount: e.amount })
+  if (e.type === "Withdrawal")
+    return check({ type: "withdrawal", day: e.day, currency: "USD", amount: Math.abs(e.amount) })
   const trade = TRADES.get(e.type)
-  if (!trade && e.type !== "Dividend") return "no es compra, venta ni dividendo"
+  if (!trade && e.type !== "Dividend") return "no es compra, venta, dividendo, depósito ni retiro"
   const instrument = CATEGORIES.get(e.category)
   if (!instrument) return `${e.category || "sin categoría"} no se importa`
 

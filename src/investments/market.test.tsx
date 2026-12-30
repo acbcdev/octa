@@ -64,16 +64,17 @@ test("el total del portafolio es la suma de sus filas, en USD y COP, con lo que 
 
   const nav = await list()
   const row = (name: RegExp) => within(nav).getByRole("button", { name })
-  expect(row(/Apple/)).toHaveTextContent("+$70.000+US$100,00")
-  expect(row(/Coca-Cola/)).toHaveTextContent("+$100.000+US$40,00")
-  expect(row(/Todo/)).toHaveTextContent("+$170.000+US$140,00")
+  expect(row(/Apple/)).toHaveTextContent("+$100,00+COP$70.000")
+  expect(row(/Coca-Cola/)).toHaveTextContent("+$40,00+COP$100.000")
+  expect(row(/Todo/)).toHaveTextContent("$1.300,00+$140,00")
+  expect(within(nav).getByText("En pesos").nextElementSibling).toHaveTextContent("+COP$170.000")
 
   const total = within(screen.getByRole("region", { name: "Todo" }))
   const line = (name: RegExp) => total.getByRole("row", { name })
-  expect(line(/Valor/)).toHaveTextContent("US$1.300,00$4.810.000")
-  expect(line(/Ganancia/)).toHaveTextContent("+US$140,00+$170.000")
-  expect(line(/Del activo/)).toHaveTextContent("+$518.000")
-  expect(line(/Del dólar/)).toHaveTextContent("−$348.000")
+  expect(line(/Valor/)).toHaveTextContent("$1.300,00COP$4.810.000")
+  expect(line(/Ganancia/)).toHaveTextContent("+$140,00+COP$170.000")
+  expect(line(/Por el precio/)).toHaveTextContent("+COP$518.000")
+  expect(line(/Por el dólar/)).toHaveTextContent("−COP$348.000")
 })
 
 const refreshButton = () => screen.findByRole("button", { name: /Actualizar precios/ })
@@ -92,21 +93,21 @@ test("la cabecera muestra la hora de los precios, y el botón pide todo y trae l
   open()
 
   const button = await refreshButton()
-  expect(button).toHaveTextContent("10 mar., 14:42")
+  expect(button).toHaveTextContent("10 mar., 2:42 p.m.")
   // Al abrir pide sólo lo viejo.
   expect(asked).toEqual([false])
 
   fireEvent.click(button)
-  await waitFor(() => expect(button).toHaveTextContent("11 mar., 09:05"))
+  await waitFor(() => expect(button).toHaveTextContent("11 mar., 9:05 a.m."))
   expect(asked).toEqual([false, true])
   const nav = await list()
-  expect(within(nav).getByRole("button", { name: /Apple/ })).toHaveTextContent("+US$200,00")
+  expect(within(nav).getByRole("button", { name: /Apple/ })).toHaveTextContent("+$200,00")
 
   // La TRM también: la vuelve a pedir aunque ya tenga la de hoy.
   trm.rate = () => 3800
   fireEvent.click(button)
   await waitFor(() =>
-    expect(screen.getByRole("region", { name: "Todo" })).toHaveTextContent("TRM $3.800"),
+    expect(screen.getByRole("region", { name: "Todo" })).toHaveTextContent("TRM COP$3.800"),
   )
 })
 
@@ -117,12 +118,14 @@ test("la hora de los precios se ve una sola vez, en la cabecera", async () => {
   open("/investments/a")
 
   const apple = await screen.findByRole("region", { name: "Apple" })
-  expect(await refreshButton()).toHaveTextContent("10 mar., 14:42")
-  expect(document.body.textContent!.match(/\d\d:\d\d/g)).toEqual(["14:42"])
+  expect(await refreshButton()).toHaveTextContent("10 mar., 2:42 p.m.")
+  expect(document.body.textContent!.match(/\d?\d:\d\d/g)).toEqual(["2:42"])
   // La de cada uno queda al pasar el mouse, con su fuente.
-  expect(within(apple).getByTitle("Alpaca · 10 mar., 14:42")).toHaveTextContent("US$110,00")
+  expect(within(apple).getByTitle("Alpaca · 10 mar., 2:42 p.m.")).toHaveTextContent("$110,00")
   // La TRM es del día: sin fecha si es la de hoy.
-  expect(await within(apple).findByTitle("Superfinanciera")).toHaveTextContent(/^TRM \$3\.700,5$/)
+  expect(await within(apple).findByTitle("Superfinanciera")).toHaveTextContent(
+    /^TRM COP\$3\.700,5$/,
+  )
 })
 
 test("sin ningún precio la cabecera lo dice; sin Activos no hay nada que actualizar", async () => {
@@ -149,9 +152,9 @@ test("si la fuente falla, queda el precio anterior con su hora y se ve el error"
   expect(await screen.findByRole("alert")).toHaveTextContent("No se actualizó: Apple.")
   const apple = screen.getByRole("region", { name: "Apple" })
   const unchanged = async () => {
-    expect(apple).toHaveTextContent("US$110,00")
-    expect(within(apple).getByRole("row", { name: /Ganancia/ })).toHaveTextContent("+US$100,00")
-    expect(await refreshButton()).toHaveTextContent("10 mar., 14:42")
+    expect(apple).toHaveTextContent("$110,00")
+    expect(within(apple).getByRole("row", { name: /Ganancia/ })).toHaveTextContent("+$100,00")
+    expect(await refreshButton()).toHaveTextContent("10 mar., 2:42 p.m.")
   }
   await unchanged()
 
@@ -185,7 +188,7 @@ test("si las dos fuentes de la TRM fallan, sigue la última buena, con su día y
   held()
   open("/investments/a")
   const apple = await screen.findByRole("region", { name: "Apple" })
-  await within(apple).findByText("TRM $3.700")
+  await within(apple).findByText("TRM COP$3.700")
 
   noon("2026-03-12")
   trm.down = ["datos.gov.co", "vercel.app"]
@@ -193,8 +196,8 @@ test("si las dos fuentes de la TRM fallan, sigue la última buena, con su día y
 
   expect(await screen.findByRole("alert")).toHaveTextContent("No se actualizó: TRM.")
   const again = screen.getByRole("region", { name: "Apple" })
-  expect(again).toHaveTextContent("TRM $3.700 del 9 mar.")
-  expect(within(again).getByRole("row", { name: /Valor/ })).toHaveTextContent("$4.070.000")
+  expect(again).toHaveTextContent("TRM COP$3.700 del 9 mar.")
+  expect(within(again).getByRole("row", { name: /Valor/ })).toHaveTextContent("COP$4.070.000")
   // La TRM es el dato más viejo.
   expect(await refreshButton()).toHaveTextContent("9 mar.")
 
@@ -207,9 +210,9 @@ test("si las dos fuentes de la TRM fallan, sigue la última buena, con su día y
   trm.down = ["datos.gov.co"]
   trm.rate = () => 3800
   fireEvent.click(await refreshButton())
-  await within(again).findByText("TRM $3.800")
+  await within(again).findByText("TRM COP$3.800")
   expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-  expect(await refreshButton()).toHaveTextContent("10 mar., 14:42")
+  expect(await refreshButton()).toHaveTextContent("10 mar., 2:42 p.m.")
 })
 
 test("sin TRM ni guardada, las cifras en COP quedan vacías, nunca en cero", async () => {
@@ -250,8 +253,8 @@ test("pide la TRM del día en Colombia una vez por día, y sólo si hay Operacio
 
   db.operations = operations
   reopen("/investments/a")
-  await screen.findByText("TRM $3.700")
+  await screen.findByText("TRM COP$3.700")
   reopen("/investments/a")
-  await screen.findByText("TRM $3.700")
+  await screen.findByText("TRM COP$3.700")
   expect(asked.mock.calls).toEqual([["2026-03-10"]])
 })

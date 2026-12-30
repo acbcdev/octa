@@ -98,10 +98,10 @@ test("las cifras y los resultados de la tool son los de la pantalla", async () =
   const rows = table("Bitcoin")
   expectSame(rows, btc, ["Costo", "Valor", "Sin vender", "Vendido", "Ganancia"])
   expect(line(btc, "Ganancia")).toContain(
-    `del activo ${rows.get("Del activo")!.cop}, del dólar ${rows.get("Del dólar")!.cop}`,
+    `por el precio ${rows.get("Por el precio")!.cop}, por el dólar ${rows.get("Por el dólar")!.cop}`,
   )
-  expect(bitcoin).toHaveTextContent("US$50.000,00")
-  expect(line(btc, "Precio")).toContain("US$50.000,00")
+  expect(bitcoin).toHaveTextContent("$50.000,00")
+  expect(line(btc, "Precio")).toContain("$50.000,00")
   expect(bitcoin).toHaveTextContent(line(btc, "Posición").replace("Posición: ", ""))
   expect(screen.getByRole("button", { name: /Compra/ })).toHaveTextContent("Reserva")
   expect(btc).toContain("<razon>\nReserva\n</razon>")

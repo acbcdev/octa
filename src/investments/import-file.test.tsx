@@ -16,7 +16,11 @@ vi.mock("@/core/store", async () => {
 stubTrm()
 
 // Sólo estos días tienen una TRM publicada.
-const TRM: Record<string, number> = { "2025-02-11": 4118, "2025-02-20": 4080.5 }
+const TRM: Record<string, number> = {
+  "2025-02-10": 4100,
+  "2025-02-11": 4118,
+  "2025-02-20": 4080.5,
+}
 
 const ABC = { ticker: "ABC.US", name: "Abecé" }
 const BUY = {
@@ -121,23 +125,28 @@ test("muestra cuántas Operaciones son nuevas antes de guardar, y guarda esas mi
   open()
   const dialog = await choose(xtbExport(ROWS))
 
-  expect(groups(dialog)).toEqual(["Nuevas2", "Ya importadas0", "No se importan1"])
-  expect(within(dialog).getByRole("status")).toHaveTextContent("1 compra · 1 dividendo")
+  expect(groups(dialog)).toEqual(["Nuevas3", "Ya importadas0", "No se importan0"])
+  expect(within(dialog).getByRole("status")).toHaveTextContent(
+    "1 compra · 1 dividendo · 1 depósito",
+  )
   expect(rowsOf(dialog)).toEqual([
-    ["20 feb 2025", "ABC", "Dividendo", "", "", "US$0,24", "US$0,80"],
-    ["11 feb 2025", "ABC", "Compra", "0,25", "US$100,00", "", "US$25,00"],
+    ["20 feb 2025", "ABC", "Dividendo", "", "", "$0,24", "$0,80"],
+    ["11 feb 2025", "ABC", "Compra", "0,25", "$100,00", "", "$25,00"],
+    ["10 feb 2025", "", "Depósito", "", "", "", "$100,00"],
   ])
+  expect(dialog).not.toHaveTextContent("99887766")
   expect(db.operations).toEqual([])
   expect(db.assets).toEqual([])
 
   await importAll(dialog)
 
-  expect(await screen.findByText("2 Operaciones importadas")).toBeInTheDocument()
+  expect(await screen.findByText("3 Operaciones importadas")).toBeInTheDocument()
   expect(db.assets).toMatchObject([{ kind: "stock", symbol: "ABC", name: "Abecé" }])
   // Sin Tasa de compra en el archivo, la TRM de ese día.
   expect(db.operations).toMatchObject([
     { type: "dividend", day: "2025-02-20", amount: 0.8, fee: 0.24, rate: 4080.5 },
     { type: "buy", day: "2025-02-11", quantity: 0.25, price: 100, fee: 0, rate: 4118 },
+    { type: "deposit", asset_id: null, day: "2025-02-10", amount: 100, fee: 0, rate: 4100 },
   ])
 })
 
@@ -154,7 +163,6 @@ test("lo que no se importa se ve con su motivo, sin los datos de pago", async ()
   const dialog = await choose(xtbExport([...ROWS, { ...BUY, ticker: "VOO.US", category: "ETF" }]))
   fireEvent.click(within(dialog).getByRole("radio", { name: /^No se importan/ }))
   expect(rowsOf(dialog).map((cells) => [cells[2], cells.at(-1)])).toEqual([
-    ["Depósito", "no es compra, venta ni dividendo"],
     ["Compra", "ETF no se importa: sólo acciones de EE. UU. y crypto spot"],
   ])
   expect(dialog).not.toHaveTextContent("99887766")
@@ -163,13 +171,15 @@ test("lo que no se importa se ve con su motivo, sin los datos de pago", async ()
 test("al volver a subir un archivo más largo separa lo nuevo, y sólo guarda eso", async () => {
   open()
   await importAll(await choose(xtbExport([BUY])))
-  const dialog = await choose(xtbExport([BUY, BUY, DEPOSIT]))
-  expect(groups(dialog)).toEqual(["Nuevas1", "Ya importadas1", "No se importan1"])
+  const dialog = await choose(
+    xtbExport([BUY, BUY, DEPOSIT, { ...BUY, ticker: "VOO.US", category: "ETF" }]),
+  )
+  expect(groups(dialog)).toEqual(["Nuevas2", "Ya importadas1", "No se importan1"])
   await importAll(dialog)
-  expect(db.operations).toHaveLength(2)
+  expect(db.operations).toHaveLength(3)
 
-  const again = await choose(xtbExport([BUY, BUY]))
-  expect(groups(again)).toEqual(["Nuevas0", "Ya importadas2", "No se importan0"])
+  const again = await choose(xtbExport([BUY, BUY, DEPOSIT]))
+  expect(groups(again)).toEqual(["Nuevas0", "Ya importadas3", "No se importan0"])
   expect(within(again).getByRole("status")).toHaveTextContent("Nada nuevo para importar")
   expect(importButton(again)).toBeDisabled()
 })
@@ -224,7 +234,7 @@ test("cambiar a un archivo que no se puede leer deja el que estaba", async () =>
     target: { files: [new File([""], "x.pdf")] },
   })
   expect(await screen.findByText("No se pudo leer x.pdf.")).toBeInTheDocument()
-  expect(groups(dialog)[0]).toBe("Nuevas2")
+  expect(groups(dialog)[0]).toBe("Nuevas3")
 })
 
 test("si falla el guardado avisa, no guarda nada y se puede reintentar sin empezar de nuevo", async () => {

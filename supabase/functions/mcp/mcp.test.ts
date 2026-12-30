@@ -625,7 +625,7 @@ const without = (row: Record<string, unknown>, key: string) =>
 Deno.test("import_operations: a malformed row saves nothing and the error names it", async () => {
   await assertRejected([
     ["AAPL", /objeto/],
-    [without(BUY, "symbol"), /requiere: symbol/],
+    [without(BUY, "symbol"), /falta symbol/],
     [without(BUY, "currency"), /requiere: currency/],
     [{ ...BUY, fees: 3 }, /no acepta: fees/],
     [{ ...BUY, quantity: "10" }, /quantity/],
@@ -751,7 +751,7 @@ Deno.test("get_portfolio: a crypto shows its position, price, value and gains in
       `Precio: US$50.000,00 (Binance, ${AT})`,
       "Valor: US$25.000,00 · $102.500.000",
       "Sin vender: +US$5.000,00 · +$22.500.000",
-      "Ganancia: +US$5.000,00 · +$22.500.000 (del activo +$20.500.000, del dólar +$2.000.000)",
+      "Ganancia: +US$5.000,00 · +$22.500.000 (por el precio +$20.500.000, por el dólar +$2.000.000)",
       "</activo>",
     ].join("\n"),
   )
@@ -806,7 +806,7 @@ Deno.test("get_portfolio: a sold stock shows its gain, and a history with a miss
   })
   const { text } = await read("get_portfolio")
   assert.match(block(text, "INTC"), /\nPosición: nada\nVendido: \+US\$50,00 · \+\$200\.000\n/)
-  assert.match(block(text, "INTC"), /\nGanancia: \+US\$50,00 · \+\$200\.000 \(del activo \+\$200\.000, del dólar \$0\)\n/)
+  assert.match(block(text, "INTC"), /\nGanancia: \+US\$50,00 · \+\$200\.000 \(por el precio \+\$200\.000, por el dólar \$0\)\n/)
   assert.match(
     block(text, "V"),
     />\nHistorial incompleto: se vendió más de lo comprado\. Posición y ganancia: sin dato\.\n<\/activo>/,

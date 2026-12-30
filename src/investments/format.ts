@@ -19,12 +19,20 @@ const PERCENT = number({ maximumFractionDigits: 1 })
 // El ruido de punto flotante no es una cifra.
 const clean = (n: number) => (Math.abs(n) < 1e-8 ? 0 : n)
 
+// Sin DOM (la función MCP) no hay preferencia: COP queda con "$" y USD con "US$".
+export const primaryCurrency = (): Cur =>
+  typeof document !== "undefined" && localStorage.getItem("bita-currency") !== "cop" ? "usd" : "cop"
+
+// La moneda principal va con "$" pelado; sólo la otra lleva código.
+export const curPrefix = (cur: Cur) =>
+  cur === primaryCurrency() ? "$" : cur === "usd" ? "US$" : "COP$"
+
 export function money(value: number, cur: Cur) {
   const n = clean(value)
   const abs = Math.abs(n)
   const tiny = abs > 0 && abs < (cur === "usd" ? 0.1 : 1)
   const text = (tiny ? TINY : cur === "usd" ? CENTS : WHOLE).format(abs)
-  return `${n < 0 ? "−" : ""}${cur === "usd" ? "US$" : "$"}${text}`
+  return `${n < 0 ? "−" : ""}${curPrefix(cur)}${text}`
 }
 
 export const signed = (n: number, cur: Cur) => (clean(n) > 0 ? "+" : "") + money(n, cur)
@@ -50,7 +58,7 @@ export const heldText = ({ quantity, cost }: { quantity: number; cost: Money }) 
 export function price(value: number, currency: Operation["currency"]) {
   if (currency === "COP") return money(value, "cop")
   const usd = money(value, "usd")
-  return currency === "USD" ? usd : usd.replace("US$", `${currency} `)
+  return currency === "USD" ? usd : usd.replace(curPrefix("usd"), `${currency} `)
 }
 
 export const shortDay = (iso: string) =>
@@ -60,9 +68,9 @@ export const shortDay = (iso: string) =>
 export function timeText(iso: string) {
   const at = new Date(iso)
   const time = at.toLocaleTimeString("es-CO", {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
-    hourCycle: "h23",
+    hourCycle: "h12",
   })
   if (dayKey(at) === dayKey(new Date())) return time
   return `${shortDay(iso)}, ${time}`

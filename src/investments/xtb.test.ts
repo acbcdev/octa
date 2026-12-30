@@ -25,6 +25,12 @@ const DEPOSIT = {
   amount: 100,
   comment: "Pago 99887766 de Fulano",
 }
+const WITHDRAWAL = {
+  type: "Withdrawal",
+  time: "2025-03-10T12:00:00Z",
+  amount: -40,
+  comment: "Cuenta 11223344",
+}
 
 const COMMON = { instrument: "stock", symbol: "ABC.US", name: "Abecé & Co", currency: "USD" }
 
@@ -119,10 +125,20 @@ test("una orden ejecutada en partes suma la cantidad total", async () => {
   expect(rows.reduce((sum, r) => sum + r.quantity!, 0)).toBeCloseTo(1.45, 8)
 })
 
-test("lo que no se importa sale con su motivo y sin el comentario del depósito", async () => {
+test("depósitos y retiros se importan sin guardar el comentario de pago", async () => {
+  const { rows, skipped } = await readXtb(xtbExport([DEPOSIT, WITHDRAWAL]))
+  expect(rows).toEqual([
+    { type: "deposit", day: "2025-02-10", currency: "USD", amount: 100 },
+    { type: "withdrawal", day: "2025-03-10", currency: "USD", amount: 40 },
+  ])
+  expect(skipped).toEqual([])
+  expect(JSON.stringify({ rows, skipped })).not.toContain("99887766")
+  expect(JSON.stringify({ rows, skipped })).not.toContain("11223344")
+})
+
+test("lo que no se importa sale con su motivo", async () => {
   const { rows, skipped } = await readXtb(
     xtbExport([
-      DEPOSIT,
       { ...BUY, ticker: "VOO.US", category: "ETF" },
       { ...BUY, category: "CFD" },
       { ...BUY, category: "BOND" },
@@ -134,7 +150,6 @@ test("lo que no se importa sale con su motivo y sin el comentario del depósito"
   )
   expect(rows).toHaveLength(1)
   expect(skipped).toEqual([
-    { type: "Depósito", symbol: "", day: "2025-02-10", reason: "no es compra, venta ni dividendo" },
     { type: "Compra", symbol: "VOO.US", day: "2025-02-11", reason: expect.stringMatching(/^ETF/) },
     { type: "Compra", symbol: "ABC.US", day: "2025-02-11", reason: expect.stringMatching(/^CFD/) },
     { type: "Compra", symbol: "ABC.US", day: "2025-02-11", reason: "BOND no se importa" },
@@ -144,10 +159,9 @@ test("lo que no se importa sale con su motivo y sin el comentario del depósito"
       type: "Free funds interest",
       symbol: "ABC.US",
       day: "2025-02-20",
-      reason: "no es compra, venta ni dividendo",
+      reason: "no es compra, venta, dividendo, depósito ni retiro",
     },
   ])
-  expect(JSON.stringify({ rows, skipped })).not.toContain("99887766")
 })
 
 test("un archivo que no es un export de XTB se rechaza", async () => {
@@ -189,7 +203,7 @@ test("el archivo y el MCP arman la misma clave de Importación", async () => {
       return []
     },
   })
-  const { rows } = await readXtb(xtbExport([BUY, BUY, SELL, TAX, DIVIDEND]))
+  const { rows } = await readXtb(xtbExport([BUY, BUY, SELL, TAX, DIVIDEND, DEPOSIT]))
   const batch = await planImport("xtb", rows, async () => 4000)
 
   // Lo que un cliente del MCP arma al leer el mismo archivo.
@@ -211,6 +225,7 @@ test("el archivo y el MCP arman la misma clave de Importación", async () => {
           fee: 0.24,
           fee_currency: "USD",
         },
+        { type: "deposit", day: "2025-02-10", amount: 100, currency: "USD" },
       ],
     },
     deps(viaMcp),
@@ -221,5 +236,6 @@ test("el archivo y el MCP arman la misma clave de Importación", async () => {
     "xtb|2025-02-11|ABC|buy|0.25000000|25.00|2",
     "xtb|2025-03-04|ABC|sell|0.20000000|24.20|1",
     "xtb|2025-02-20|ABC|dividend||0.80|1",
+    "xtb|2025-02-10||deposit||100.00|1",
   ])
 })

@@ -1,3 +1,4 @@
+import { useCurrency } from "@/investments/currency"
 import { useId } from "react"
 import { Link } from "react-router-dom"
 import { route, ROUTES } from "@/routes"
@@ -105,6 +106,7 @@ function Section() {
 // La cuenta: las líneas suman la ganancia de arriba. Sin precios no hay ni totales ni ceros.
 function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
   const { total: gain, unrealized, value, realized, dividends, bought, open } = total
+  const [first, second] = useCurrency()
   if (!gain || !unrealized) return null
   const lines = [
     ["Activo sin vender", unrealized.asset],
@@ -121,15 +123,15 @@ function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
         <dd
           className={cn(
             "font-mono text-2xl font-semibold tracking-tight whitespace-nowrap",
-            tone(gain.cop),
+            tone(gain[first]),
           )}
         >
-          {signed(gain.cop, "cop")}
+          {signed(gain[first], first)}
         </dd>
       </dl>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono text-muted-foreground">
-        <span>{signed(gain.usd, "usd")}</span>
-        {bought.cop > 0 && <span>{percent(gain.cop, bought.cop)}</span>}
+        <span>{signed(gain[second], second)}</span>
+        {bought[first] > 0 && <span>{percent(gain[first], bought[first])}</span>}
         <Excluded names={excluded} />
       </p>
       <dl className="mt-6">
@@ -147,8 +149,8 @@ function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
         <dl className="mt-auto flex items-baseline justify-between gap-3 border-t pt-4">
           <dt className="font-medium">Valor</dt>
           <dd className="text-right font-mono">
-            <span className="block whitespace-nowrap">{money(value.cop, "cop")}</span>
-            <span className="mono-dim mt-1 block">{money(value.usd, "usd")}</span>
+            <span className="block whitespace-nowrap">{money(value[first], first)}</span>
+            <span className="mono-dim mt-1 block">{money(value[second], second)}</span>
           </dd>
         </dl>
       )}
@@ -219,6 +221,7 @@ function AssetRow({
   ink: Ink
   whole: number
 }) {
+  const [first] = useCurrency()
   const own = p.incomplete ? null : p
   return (
     <Link to={route.investments(asset.id)} className={cn(ROW, FOCUS)}>
@@ -229,15 +232,15 @@ function AssetRow({
       {own?.value && own.total && (
         <>
           <span className="font-mono text-xs text-muted-foreground max-md:hidden">
-            {money(own.value.cop, "cop")}
+            {money(own.value[first], first)}
           </span>
           <span
             className={cn(
               "min-w-28 text-right font-mono text-xs whitespace-nowrap",
-              tone(own.total.cop),
+              tone(own.total[first]),
             )}
           >
-            {signed(own.total.cop, "cop")}
+            {signed(own.total[first], first)}
           </span>
           <span className="w-12 text-right font-mono text-xs">{share(own.value.cop, whole)}</span>
         </>

@@ -10,6 +10,7 @@ import { Button } from "@/core/ui/button"
 import { Card } from "@/core/ui/card"
 import { Skeleton } from "@/core/ui/skeleton"
 import { AddAsset } from "@/investments/add-asset"
+import { useCurrency } from "@/investments/currency"
 import { Detail } from "@/investments/detail"
 import { pricesAt } from "@/investments/format"
 import { ImportFile } from "@/investments/import-file"
@@ -27,7 +28,7 @@ const PAGE = "fade-in mx-auto max-w-shell px-4 pt-9 pb-16 max-md:pt-3 sm:px-8"
 const TITLE = "text-2xl font-semibold tracking-tight max-md:text-xl"
 // Con menos ancho que éste el detalle no cabe junto a la lista.
 const SIDE_BY_SIDE = 672
-const COLUMNS = "grid-cols-[min(20rem,40%)_minmax(0,1fr)]"
+const COLUMNS = "grid-cols-[min(26rem,45%)_minmax(0,1fr)]"
 
 export function Investments() {
   // El modo local no guarda Activos ni Operaciones.
@@ -47,6 +48,8 @@ function Account() {
   const { assetId } = useParams()
   const navigate = useNavigate()
   const { state } = useLocation()
+  // Cambiar la moneda en Ajustes redibuja toda la pantalla: el prefijo de cada cifra depende de ella.
+  useCurrency()
   // Lista y detalle van por separado en mobile y cuando no caben: ventana angosta o panel del Agente
   // abierto. Se mide la pantalla porque el ancho del panel es ajustable.
   const mobile = useIsMobile()
@@ -83,7 +86,7 @@ function Account() {
     ignoreEventWhen: (e) => e.defaultPrevented,
   })
 
-  const empty = !!data && assets.length === 0
+  const empty = !!data && assets.length === 0 && data.cashFlows.length === 0
   return (
     <div ref={measure} className={PAGE}>
       <header className="mb-6 flex min-h-9 items-center gap-2 max-md:mb-4 max-md:flex-wrap">
@@ -195,7 +198,7 @@ function Portfolio({
           )}
         >
           <Detail portfolio={data} trm={data.trm} asset={asset} />
-          <Operations holdings={data.holdings} asset={asset} />
+          <Operations holdings={data.holdings} cashFlows={data.cashFlows} asset={asset} />
         </Card>
       )}
     </div>
