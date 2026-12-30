@@ -22,7 +22,7 @@ export const notebooksTools: AgentTool[] = [
   {
     name: "get_overview",
     description:
-      "Panorama de la app: todos los notebooks (id, nombre, estado, área, cantidad de notas, último repaso), cantidad de hábitos y repasos de hoy. Empezá por acá para ubicarte.",
+      "Lista los notebooks: id, nombre, estado, área, fuente, cantidad de notas y último repaso de cada uno. También la cantidad de hábitos y los repasos de hoy. Empezá por acá para ubicarte.",
     schema: { type: "object", properties: {}, additionalProperties: false },
     risk: "read",
     async run(_args, { view, now }) {

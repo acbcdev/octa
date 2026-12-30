@@ -1,5 +1,5 @@
 import { agentTools } from "@/agent/tools"
-import type { AgentView, ReadTool } from "@/core/agent/tool"
+import type { AgentView, ReadTool, WriteTool } from "@/core/agent/tool"
 import { markdownToDoc } from "@/core/lib/tiptap-markdown"
 import { EMPTY_SNAPSHOT, type Snapshot } from "@/core/store/types"
 import type { Note } from "@/core/types/database"
@@ -170,4 +170,41 @@ test('find_notes marca pendiente="si" cuando el id está en view.pending()', asy
   expect(searched).toContain(
     '<nota id="n2" titulo="Guardada" notebook_id="nb1">\nhola mundo\n</nota>',
   )
+})
+
+test("find_notes y read_note dan el nombre del notebook", async () => {
+  const { view } = makeView([makeNote("n1", "Primera", "cuerpo", "nb1", 0)])
+  const snap = await view.snapshot()
+  view.snapshot = async () => ({
+    ...snap,
+    notebooks: [{ id: "nb1", name: "Curso" } as Snapshot["notebooks"][number]],
+  })
+  const ctx = { view, now: new Date("2026-01-10T12:00:00Z") }
+  const read = agentTools.find((t) => t.name === "read_note") as ReadTool
+
+  expect(await findNotesTool().run({}, ctx)).toContain('notebook_id="nb1" notebook="Curso"')
+  expect(await read.run({ id: "n1" }, ctx)).toContain('notebook_id="nb1" notebook="Curso"')
+})
+
+test("update rechaza content si la nota perdería formato, pero deja cambiar el título", async () => {
+  const note = makeNote("n1", "Primera", "", "nb1", 0)
+  note.content = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: "hola", marks: [{ type: "underline" }] }],
+      },
+    ],
+  }
+  const { view } = makeView([note])
+  const ctx = { view, now: new Date("2026-01-10T12:00:00Z") }
+  const update = agentTools.find((t) => t.name === "update") as WriteTool
+
+  await expect(update.plan({ entity: "note", id: "n1", content: "hola" }, ctx)).rejects.toThrow(
+    "Markdown no conserva",
+  )
+  await expect(
+    update.plan({ entity: "note", id: "n1", title: "Otro" }, ctx),
+  ).resolves.toMatchObject({ after: { id: "n1", title: "Otro" } })
 })

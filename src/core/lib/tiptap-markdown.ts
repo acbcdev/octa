@@ -19,7 +19,7 @@ type Node = {
   type: string
   content?: Node[]
   text?: string
-  marks?: { type: string }[]
+  marks?: { type: string; attrs?: Record<string, unknown> }[]
   attrs?: Record<string, unknown>
 }
 
@@ -487,6 +487,36 @@ function parseBlocks(text: string): Node[] {
 
 export function markdownToDoc(text: string): TiptapDoc {
   return { type: "doc", content: parseBlocks(text) }
+}
+
+// Attrs que el editor rellena solo: perderlos no cambia nada visible.
+const DEFAULT_ATTRS: Record<string, unknown> = { colspan: 1, rowspan: 1, start: 1, alt: "" }
+
+// Forma comparable de un nodo, sin lo que da igual perder.
+function canon(n: Node): unknown {
+  const attrs = Object.entries(n.attrs ?? {})
+    // height de imagen es sólo caché para CLS: se re-mide en onLoad.
+    .filter(
+      ([k, v]) => v != null && DEFAULT_ATTRS[k] !== v && !(n.type === "image" && k === "height"),
+    )
+    .toSorted(([a], [b]) => a.localeCompare(b))
+  const marks = (n.marks ?? [])
+    // Una URL linkeada a sí misma la vuelve a pintar PlainUrlLinks.
+    .filter((m) => !(m.type === "link" && m.attrs?.href === n.text))
+    .map((m) => m.type)
+    .toSorted()
+  // ponytail: las líneas en blanco (párrafos vacíos) no cuentan como pérdida.
+  const content = (n.content ?? [])
+    .filter((c) => c.type !== "paragraph" || c.content?.length)
+    .map(canon)
+  return [n.type, n.text, attrs, marks, content]
+}
+
+// ¿Se pierde algo si el cuerpo sale a Markdown y vuelve? Comparar el round-trip, y no una lista de
+// nodos prohibidos, cubre también lo que el editor sume mañana.
+export function markdownLoses(doc: TiptapDoc): boolean {
+  const back = markdownToDoc(docToMarkdown(doc))
+  return JSON.stringify(canon(doc as Node)) !== JSON.stringify(canon(back as Node))
 }
 
 // Descarga cliente-side pura (notes/03). Sin pantalla ni tabla nueva.

@@ -1,8 +1,8 @@
 import { asData } from "@/core/agent/prompt"
 import type { AgentTool } from "@/core/agent/tool"
 import { noteRefs, notebookNotes } from "@/core/store/derive"
-import { docToMarkdown, markdownToDoc } from "@/core/lib/tiptap-markdown"
-import type { NoteInput, NoteRef } from "@/core/store/types"
+import { docToMarkdown, markdownLoses, markdownToDoc } from "@/core/lib/tiptap-markdown"
+import type { NoteInput, NoteRef, Snapshot } from "@/core/store/types"
 
 const MAX_LIST = 200
 const DEFAULT_LIMIT = 50
@@ -10,13 +10,17 @@ const DEFAULT_LIMIT = 50
 // Si hace falta más, un `store.notes(ids)` en bulk.
 const BODY_SCAN = 300
 
-const ref = (n: NoteRef, pending: ReadonlySet<string>, fragmento?: string) =>
+const notebookName = (snap: Snapshot, id: string | null) =>
+  snap.notebooks.find((n) => n.id === id)?.name ?? null
+
+const ref = (n: NoteRef, snap: Snapshot, pending: ReadonlySet<string>, fragmento?: string) =>
   asData(
     "nota",
     {
       id: n.id,
       titulo: n.title || "(sin título)",
       notebook_id: n.notebook_id,
+      notebook: notebookName(snap, n.notebook_id),
       pendiente: pending.has(n.id) ? "si" : null,
     },
     fragmento,
@@ -76,7 +80,7 @@ export const notesTools: AgentTool[] = [
       const pool = id ? notebookNotes(snap, id) : noteRefs(snap)
       const raw = typeof args.query === "string" ? args.query.trim() : ""
       if (!raw) {
-        return page("Notas", pool, args, (n) => ref(n, view.pending()))
+        return page("Notas", pool, args, (n) => ref(n, snap, view.pending()))
       }
       const q = raw.toLowerCase()
       const byTitle = (n: NoteRef) => n.title.toLowerCase().includes(q)
@@ -97,7 +101,9 @@ export const notesTools: AgentTool[] = [
         rest.length > BODY_SCAN
           ? `\n(cuerpo escaneado en ${BODY_SCAN} de ${rest.length} notas: pasá notebook_id para acotar)`
           : ""
-      return page("Coincidencias", hits, args, (n) => ref(n, view.pending(), frag.get(n.id))) + cut
+      return (
+        page("Coincidencias", hits, args, (n) => ref(n, snap, view.pending(), frag.get(n.id))) + cut
+      )
     },
   },
   {
@@ -118,6 +124,7 @@ export const notesTools: AgentTool[] = [
           id: note.id,
           titulo: note.title || "(sin título)",
           notebook_id: note.notebook_id,
+          notebook: notebookName(await view.snapshot(), note.notebook_id),
           pendiente: view.pending().has(note.id) ? "si" : null,
         },
         docToMarkdown(note.content),
@@ -183,6 +190,10 @@ export const notesTools: AgentTool[] = [
         before.title = note.title
       }
       if (args.content !== undefined) {
+        if (markdownLoses(note.content))
+          throw new Error(
+            "No se puede reemplazar el cuerpo: la nota tiene formato que Markdown no conserva (links, colores, resaltado, desplegables o listas anidadas, entre otros). Editala en la app; el título sí se puede cambiar.",
+          )
         after.content = markdownToDoc(args.content as string)
         before.content = note.content
       }

@@ -98,7 +98,7 @@ export const agentTools: AgentTool[] = [
   facade(
     "update",
     "unsafe",
-    "Propone editar un notebook, nota o hábito según `entity`; solo se tocan los campos que pasás. En note, `content` REEMPLAZA el cuerpo entero (Markdown): leé la nota con read_note y devolvé el texto completo con tu cambio.",
+    "Propone editar un notebook, nota o hábito según `entity`; solo se tocan los campos que pasás. En note, `content` REEMPLAZA el cuerpo entero (Markdown): leé la nota con read_note y devolvé el texto completo con tu cambio. Se rechaza si la nota tiene formato que Markdown no conserva.",
   ),
   deleteTool,
 ]

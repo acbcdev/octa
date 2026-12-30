@@ -47,9 +47,9 @@ octa expone exactamente **11 tools** (6 de lectura y 5 de escritura).
 
 | Tool | Args | Qué devuelve |
 | --- | --- | --- |
-| `get_overview` | `{}` | Panorama: todos los notebooks (`id`, `nombre`, `estado`, `area`, `fuente`, `notas`, `ultimo_repaso`), notas sin notebook, cantidad de hábitos y repasos hoy. |
-| `find_notes` | `query?`, `notebook_id?`, `limit?`, `offset?` | Sin `query` (o vacío/espacios): lista títulos en el orden del notebook sin leer cuerpos. Con `query`: busca en título y cuerpo (case-insensitive) con fragmento; escanea hasta 300 cuerpos (pasá `notebook_id` para acotar). Paginación: `limit` entero `>= 1` (default 50, tope 200), `offset` entero `>= 0`. |
-| `read_note` | `id` (req) | Nota completa por `id`: título y cuerpo entero en Markdown (sin truncar). |
+| `get_overview` | `{}` | Lista los notebooks (`id`, `nombre`, `estado`, `area`, `fuente`, `notas`, `ultimo_repaso`), notas sin notebook, cantidad de hábitos y repasos hoy. |
+| `find_notes` | `query?`, `notebook_id?`, `limit?`, `offset?` | Sin `query` (o vacío/espacios): lista títulos en el orden del notebook sin leer cuerpos. Cada nota trae el nombre de su notebook. Con `query`: busca en título y cuerpo (case-insensitive) con fragmento; escanea hasta 300 cuerpos (pasá `notebook_id` para acotar). Paginación: `limit` entero `>= 1` (default 50, tope 200), `offset` entero `>= 0`. |
+| `read_note` | `id` (req) | Nota completa por `id`: título, notebook y cuerpo entero en Markdown (sin truncar). |
 | `get_habits` | `{}` | Lista hábitos con `tipo`, `metrica`, `meta`, `periodo`, progreso de hoy (`hoy`), `racha` y si `cumple`. |
 | `get_portfolio` | `{}` | Por Activo: Posición, costo, ganancia vendida y dividendos en USD y COP, y las razones anotadas. De las crypto, además precio, valor y ganancia sin vender. |
 | `get_company` | `symbol` (req) | Una acción: resultados anuales de la SEC, etiqueta Barata / Justa / Cara y cada condición del Chequeo Graham (cumple, falla o sin dato). |
@@ -59,7 +59,7 @@ octa expone exactamente **11 tools** (6 de lectura y 5 de escritura).
 | Tool | Args | Notas clave |
 | --- | --- | --- |
 | `create` | `entity` (req: `"notebook" \| "note" \| "habit"`) + campos de la entidad | `destructiveHint: false`. Devuelve el `id` creado. `notebook`: `name` (req), `status?` (`"active" \| "paused" \| "done"`), `area?`, `source?`. `note`: `title` (req), `content?` (Markdown), `notebook_id?`. `habit`: `name` (req), `kind?` (`"good" \| "bad"`), `metric?` (`"check" \| "count" \| "time"`), `target?`, `period?` (`"day" \| "week" \| "month"`). |
-| `update` | `entity` (req), `id` (req) + campos a modificar | `destructiveHint: true`. Solo se tocan los campos enviados. `notebook`: `name?`, `status?`, `area?`, `source?`. `note`: `title?`, `content?` (reemplazo total Markdown). `habit`: `name?`, `kind?`, `metric?`, `target?`, `period?`. |
+| `update` | `entity` (req), `id` (req) + campos a modificar | `destructiveHint: true`. Solo se tocan los campos enviados. `notebook`: `name?`, `status?`, `area?`, `source?`. `note`: `title?`, `content?` (reemplazo total Markdown; se rechaza si la nota tiene formato que Markdown no conserva). `habit`: `name?`, `kind?`, `metric?`, `target?`, `period?`. |
 | `delete` | `entity` (req), `id` (req) | `destructiveHint: true`. Soft delete: deja de verse en la app y no se puede deshacer desde ahí. Borrar un notebook no borra sus notas. |
 | `log_habit_day` | `habit_id` (req), `amount` (req), `day?` | `destructiveHint: false`. Registra el **total acumulado del día** (no un delta). `day` es `YYYY-MM-DD` real (default hoy). |
 | `import_operations` | `broker` (req: `"xtb" \| "binance" \| "arq"`), `operations` (req: lista de filas) | `destructiveHint: false`. Crea los Activos que falten y sus Operaciones, todo o nada. Devuelve qué filas se crearon y cuáles se omitieron por repetidas. Campos de cada fila: ver [Importación](#importación-de-operaciones). |
