@@ -44,11 +44,6 @@ export function Operations({
   const [editing, setEditing] = useState<string | null>(null)
   const close = () => setEditing(null)
   const remove = useDeleteOperation()
-  // preventDefault: si no, la "o" se escribiría en el campo que toma el foco.
-  useSafeHotkeys("o", () => setEditing("new"), {
-    preventDefault: true,
-    enabled: !!asset && editing === null,
-  })
   const rows: { op: Operation; symbol: string | null }[] = [
     ...holdings
       .filter((h) => !asset || h.asset.id === asset.id)
@@ -57,6 +52,12 @@ export function Operations({
   ].toSorted(
     (a, b) => b.op.day.localeCompare(a.op.day) || b.op.created_at.localeCompare(a.op.created_at),
   )
+
+  // preventDefault: si no, la "o" se escribiría en el campo que toma el foco.
+  useSafeHotkeys("o", () => setEditing("new"), {
+    preventDefault: true,
+    enabled: (!!asset || rows.length > 0) && editing === null,
+  })
 
   if (!asset && rows.length === 0) return null
 

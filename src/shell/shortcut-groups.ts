@@ -47,7 +47,10 @@ export const GROUPS: [string, [string, string][]][] = [
     "Inversiones",
     [
       ["N", "Agregar activo"],
-      ["O", "Agregar Operación al Activo abierto"],
+      ["O", "Agregar Operación (en Todo, depósito)"],
+      ["J / K  ·  ← / →", "Moverse entre Activos"],
+      ["I", "Importar"],
+      ["R", "Actualizar precios"],
     ],
   ],
   [

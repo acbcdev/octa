@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { ChevronRight } from "lucide-react"
+import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { cn } from "@/core/lib/utils"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { AssetLogo } from "@/investments/asset-logo"
@@ -75,6 +76,23 @@ export function Overview({
   const view = !sold.length
     ? "open"
     : (picked ?? (sold.some((h) => h.asset.id === selected) || !open.length ? "sold" : "open"))
+  const order = [
+    ALL,
+    ...(view === "open" ? open : sold).map((h) => h.asset.id),
+    ...(broker ? [] : watched.map((a) => a.id)),
+  ]
+  const step = (by: number) => {
+    const next = order[order.indexOf(selected ?? ALL) + by]
+    if (next) onSelect(next)
+  }
+  // Sólo con el detalle al lado. Las flechas sobre un grupo de botones son suyas (preventDefault).
+  const stepOptions = {
+    enabled: compact,
+    preventDefault: true,
+    ignoreEventWhen: (e: KeyboardEvent) => e.defaultPrevented,
+  }
+  useSafeHotkeys("j,right", () => step(1), stepOptions)
+  useSafeHotkeys("k,left", () => step(-1), stepOptions)
   const rows = (list: Holding[]) => (
     <ul className="-mx-3 flex flex-col gap-0.5 @lg:gap-1.5">
       {list.map((holding) => (

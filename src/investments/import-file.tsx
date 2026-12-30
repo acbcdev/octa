@@ -1,3 +1,4 @@
+import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react"
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react"
 import { toast } from "sonner"
@@ -68,6 +69,10 @@ export function ImportFile({ ref, hero }: { ref?: React.Ref<ImportHandle>; hero?
       setReading(false)
     }
   }
+
+  useSafeHotkeys("i", () => input.current!.click(), {
+    enabled: !open && !reading && !save.isPending,
+  })
 
   // Un archivo soltado fuera del botón, salvo que ya haya uno en curso.
   useImperativeHandle(ref, () => ({

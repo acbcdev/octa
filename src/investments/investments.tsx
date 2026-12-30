@@ -80,6 +80,7 @@ function Account() {
   const back = () => (fromList ? navigate(-1) : navigate(ROUTES.investments, { replace: true }))
 
   useSafeHotkeys("n", () => setAdding(true), { preventDefault: true })
+  useSafeHotkeys("r", market.refresh, { enabled: assets.length > 0 && !market.refreshing })
   // Los overlays de Radix consumen su propio Esc (preventDefault): ese no es para volver.
   useSafeHotkeys("escape", back, {
     enabled: !!assetId,

@@ -217,6 +217,16 @@ test("O abre el alta de Operación del Activo abierto", async () => {
   expect(await screen.findByRole("form", { name: "Operación" })).toBeInTheDocument()
 })
 
+test("J y K recorren los Activos", async () => {
+  db.assets = [asset({ id: "a", name: "Apple" })]
+  open("/investments/todo")
+  await screen.findByRole("heading", { name: "Todo" })
+  fireEvent.keyDown(document.body, { key: "j", code: "KeyJ" })
+  expect(await screen.findByRole("heading", { name: "Apple" })).toBeInTheDocument()
+  fireEvent.keyDown(document.body, { key: "k", code: "KeyK" })
+  expect(await screen.findByRole("heading", { name: "Todo" })).toBeInTheDocument()
+})
+
 async function newOperation() {
   fireEvent.click(await screen.findByRole("button", { name: "Operación" }))
   return within(screen.getByRole("form", { name: "Operación" }))
