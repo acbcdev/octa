@@ -625,7 +625,7 @@ const without = (row: Record<string, unknown>, key: string) =>
 Deno.test("import_operations: a malformed row saves nothing and the error names it", async () => {
   await assertRejected([
     ["AAPL", /objeto/],
-    [without(BUY, "symbol"), /falta symbol/],
+    [without(BUY, "symbol"), /\(compra 2026-01-02\): falta symbol/],
     [without(BUY, "currency"), /requiere: currency/],
     [{ ...BUY, fees: 3 }, /no acepta: fees/],
     [{ ...BUY, quantity: "10" }, /quantity/],

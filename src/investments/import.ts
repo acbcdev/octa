@@ -115,7 +115,7 @@ export function problemOf(row: ImportRow): string | undefined {
 }
 
 const rowError = (row: ImportRow, i: number, problem: string) => {
-  const what = isCash(row.type) ? VERBS[row.type] : `${VERBS[row.type]} ${symbolOf(row)}`
+  const what = [VERBS[row.type], !isCash(row.type) && symbolOf(row)].filter(Boolean).join(" ")
   return new Error(`fila ${i + 1} (${what} ${row.day}): ${problem}. No se guardó ninguna fila.`)
 }
 
