@@ -65,6 +65,8 @@ const FIELD_VALIDATORS: Record<string, FieldValidator> = {
   id: assertNonEmptyString,
   notebook_id: assertNonEmptyString,
   habit_id: assertNonEmptyString,
+  note_id: assertNonEmptyString,
+  version_id: assertNonEmptyString,
 }
 
 const TYPE_VALIDATORS: Record<string, FieldValidator> = {

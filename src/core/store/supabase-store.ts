@@ -190,6 +190,21 @@ export function supabaseStore(): Store {
       return data
     },
 
+    async noteVersions(noteId) {
+      const { data, error } = await getSupabase()
+        .from("note_versions")
+        .select("id, created_at")
+        .eq("note_id", noteId)
+        .order("created_at", { ascending: false })
+      if (error) throw error
+      return data
+    },
+
+    async restoreNoteVersion(versionId) {
+      const { error } = await getSupabase().rpc("restore_note_version", { version: versionId })
+      if (error) throw error
+    },
+
     async save<E extends Writable>(
       entity: E,
       input: WriteInput[E],

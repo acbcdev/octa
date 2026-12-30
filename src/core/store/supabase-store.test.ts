@@ -263,3 +263,9 @@ test("buscar y cotizar rechazan la respuesta de una función market sin desplega
   await expect(store.searchAssets("apple")).rejects.toThrow("desactualizada")
   await expect(store.quoteAssets([{ symbol: "AAPL", kind: "stock" }])).rejects.toThrow()
 })
+
+test("restaurar una versión usa la misma función SQL que el MCP", async () => {
+  rpc.mockResolvedValue({ error: null })
+  await store.restoreNoteVersion("v1")
+  expect(rpc).toHaveBeenCalledWith("restore_note_version", { version: "v1" })
+})

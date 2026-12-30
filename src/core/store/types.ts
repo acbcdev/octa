@@ -9,6 +9,7 @@ import type {
   Note,
   SkillRow,
   NoteKind,
+  NoteVersion,
   Operation,
   TiptapDoc,
 } from "@/core/types/database"
@@ -26,6 +27,9 @@ import type {
 // seam: agrega una función pura.
 
 export type StorageMode = "supabase" | "local"
+
+// Lo que lista el menú de la nota: el cuerpo de la versión no viaja al cliente.
+export type NoteVersionRef = Pick<NoteVersion, "id" | "created_at">
 
 // El tipo de sesión de la app. No el `Session` de @supabase/supabase-js, que traía 40 campos
 // para que se leyera uno.
@@ -228,6 +232,11 @@ export type Store = {
     opts?: { create?: boolean },
   ): Promise<WriteResult[E]>
   softDelete(entity: SoftDeletable, id: string): Promise<void>
+
+  // Versiones del cuerpo de una nota (migración 0021), de la más nueva a la más vieja. Fuera del
+  // Snapshot: se piden al abrir el menú. En local no hay ninguna.
+  noteVersions(noteId: string): Promise<NoteVersionRef[]>
+  restoreNoteVersion(versionId: string): Promise<void>
 
   // Importación: crea los Activos que falten y sus Operaciones, todo o nada. Devuelve las claves
   // creadas; las que ya existían, aunque se hayan editado o borrado, se omiten.

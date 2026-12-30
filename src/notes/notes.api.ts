@@ -4,7 +4,12 @@ import { toast } from "sonner"
 import { store } from "@/core/store"
 import { notebookNotes, noteRefs } from "@/core/store/derive"
 import { useLatest } from "@/core/hooks/use-latest"
-import { onExternalWrite, useSnapshot, useSnapshotMutation } from "@/core/lib/snapshot"
+import {
+  notifyExternalWrite,
+  onExternalWrite,
+  useSnapshot,
+  useSnapshotMutation,
+} from "@/core/lib/snapshot"
 import type { Note, TiptapDoc } from "@/core/types/database"
 
 const EMPTY_DOC: TiptapDoc = { type: "doc", content: [] }
@@ -20,6 +25,17 @@ function onNoteTitle(fn: (detail: { id: string; title: string }) => void) {
   const handler = (e: Event) => fn((e as CustomEvent<{ id: string; title: string }>).detail)
   window.addEventListener(NOTE_TITLE_EVENT, handler)
   return () => window.removeEventListener(NOTE_TITLE_EVENT, handler)
+}
+
+// Borradores abiertos y autosaves en vuelo. Restaurar una versión los vacía antes: un guardado que
+// llegara después pisaría lo restaurado.
+const openDrafts = new Set<() => void>()
+const saving = new Set<Promise<unknown>>()
+
+// Rechaza si algún guardado falla.
+function settleDrafts() {
+  for (const flush of openDrafts) flush()
+  return Promise.all(saving)
 }
 
 export type { NoteRef } from "@/core/store/types"
@@ -215,11 +231,20 @@ export function useNoteDraft(id: string | undefined, open = true) {
     timer.current = undefined
     const t = latest.current.title
     if (!noteId) return
-    update.mutate(
-      { id: noteId, title: t, content: doc.current },
-      { onSuccess: () => setSavedAt(new Date().toLocaleTimeString()) },
-    )
+    const save = update.mutateAsync({ id: noteId, title: t, content: doc.current })
+    saving.add(save)
+    save
+      .then(() => setSavedAt(new Date().toLocaleTimeString()))
+      // El error ya lo muestra el MutationCache.
+      .catch(() => {})
+      .finally(() => saving.delete(save))
   }
+
+  useEffect(() => {
+    openDrafts.add(flush)
+    return () => void openDrafts.delete(flush)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- flush lee solo refs: vale el del montaje.
+  }, [])
 
   // Cambiar de nota o desmontar con tipeo pendiente: el cleanup corre ANTES de que `doc` pase a
   // la nota nueva, así guarda el draft saliente. `latest` (layout effect) ya apunta al id nuevo
@@ -259,6 +284,33 @@ export function useNoteDraft(id: string | undefined, open = true) {
     // está atrasado. Lo consume NoteActions para copiar/exportar markdown.
     getDoc: () => doc.current,
   }
+}
+
+// Sólo se piden con el menú de la nota abierto. staleTime 0: el MCP las escribe desde afuera.
+export function useNoteVersions(noteId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["note-versions", noteId],
+    enabled,
+    staleTime: 0,
+    queryFn: () => store.noteVersions(noteId),
+  })
+}
+
+export function useRestoreNoteVersion(noteId: string) {
+  const qc = useQueryClient()
+  return useSnapshotMutation(
+    async (versionId: string) => {
+      await settleDrafts()
+      await store.restoreNoteVersion(versionId)
+      // Nada leído antes de restaurar sirve: ni lo cacheado ni un refetch en vuelo.
+      const queryKey = ["note", noteId]
+      await qc.cancelQueries({ queryKey })
+      qc.removeQueries({ queryKey, type: "inactive" })
+      void qc.invalidateQueries({ queryKey })
+      notifyExternalWrite()
+    },
+    { onSuccess: () => toast.success("Versión restaurada") },
+  )
 }
 
 // Soft delete (ADR 0002). Nunca DELETE.

@@ -91,5 +91,21 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
     return { assets: must(assets), operations }
   }
 
-  return { view, applyOp, importOperations, investments }
+  async function noteVersions(noteId: string) {
+    return must(
+      await db
+        .from("note_versions")
+        .select("id, created_at, content")
+        .eq("note_id", noteId)
+        .order("created_at", { ascending: false }),
+    )
+  }
+
+  // La misma función SQL que usa la app (migración 0021).
+  async function restoreNoteVersion(versionId: string): Promise<void> {
+    const { error } = await db.rpc("restore_note_version", { version: versionId })
+    if (error) throw new Error(error.message)
+  }
+
+  return { view, applyOp, importOperations, investments, noteVersions, restoreNoteVersion }
 }

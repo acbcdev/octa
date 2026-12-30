@@ -133,6 +133,8 @@ function makeHandler(overrides: Partial<McpHandlerDeps> = {}) {
       },
       applyOp: async (_op: Op) => {},
       importOperations: async () => [],
+      noteVersions: async () => [],
+      restoreNoteVersion: async () => {},
       investments: async () => NO_INVESTMENTS,
     }),
     ...overrides,
@@ -230,6 +232,7 @@ Deno.test("mcp: initialize returns instructions requiring confirmation before wr
   assert.match(instructions, /update/)
   assert.match(instructions, /delete/)
   assert.match(instructions, /log_habit_day/)
+  assert.match(instructions, /restore_note_version/)
   assert.match(instructions, /read_note/)
   assert.match(instructions, /import_operations[^.]*lote completo[^.]*confirmaci/i)
 })
@@ -253,6 +256,8 @@ Deno.test("mcp: tools/list returns the 8 agentTools plus the investment tools, w
       "create",
       "update",
       "delete",
+      "list_note_versions",
+      "restore_note_version",
       "get_portfolio",
       "get_company",
       "import_operations",
@@ -267,6 +272,7 @@ Deno.test("mcp: tools/list returns the 8 agentTools plus the investment tools, w
     "get_habits",
     "get_portfolio",
     "get_company",
+    "list_note_versions",
   ]) {
     assert.equal(byName.get(readName)?.annotations.readOnlyHint, true, readName)
     assert.equal(byName.get(readName)?.annotations.destructiveHint, false, readName)
@@ -280,6 +286,10 @@ Deno.test("mcp: tools/list returns the 8 agentTools plus the investment tools, w
 
   assert.equal(byName.get("delete")?.annotations.readOnlyHint, false)
   assert.equal(byName.get("delete")?.annotations.destructiveHint, true)
+
+  assert.equal(byName.get("restore_note_version")?.annotations.readOnlyHint, false)
+  assert.equal(byName.get("restore_note_version")?.annotations.destructiveHint, true)
+  assert.match(byName.get("restore_note_version")?.description ?? "", /confirmaci/i)
 
   assert.equal(byName.get("import_operations")?.annotations.readOnlyHint, false)
   assert.equal(byName.get("import_operations")?.annotations.destructiveHint, false)
@@ -316,6 +326,8 @@ Deno.test("mcp: tools/call rejects invalid arguments before touching view or app
         dbCalls++
         return []
       },
+      noteVersions: async () => [],
+      restoreNoteVersion: async () => {},
       investments: async () => {
         dbCalls++
         return NO_INVESTMENTS
@@ -413,6 +425,8 @@ Deno.test("mcp: tools/call executes find_notes, create, log_habit_day and delete
           applied.push(op)
         },
         importOperations: async () => [],
+        noteVersions: async () => [],
+        restoreNoteVersion: async () => {},
         investments: async () => NO_INVESTMENTS,
       }
     },
@@ -502,6 +516,8 @@ function ledger() {
         for (const op of created) rows.set(op.import_key, { ...op })
         return created.map((op) => op.import_key)
       },
+      noteVersions: async () => [],
+      restoreNoteVersion: async () => {},
       investments: async () => NO_INVESTMENTS,
     }),
   })
@@ -713,6 +729,8 @@ function reader(data: Partial<InvestmentData>, rateOn = async (_day: string) => 
       importOperations: async () => {
         throw new Error("a read must not write")
       },
+      noteVersions: async () => [],
+      restoreNoteVersion: async () => {},
       investments: async () => ({ ...NO_INVESTMENTS, ...data }),
     }),
   })
@@ -1001,7 +1019,7 @@ Deno.test("mcp: no tool writes prices or company data", async () => {
   }>).filter((t) => !t.annotations.readOnlyHint)
   assert.deepEqual(
     writes.map((t) => t.name),
-    ["log_habit_day", "create", "update", "delete", "import_operations"],
+    ["log_habit_day", "create", "update", "delete", "restore_note_version", "import_operations"],
   )
   assert.doesNotMatch(
     JSON.stringify(writes.map((t) => t.inputSchema)),
@@ -1046,4 +1064,96 @@ Deno.test("session: investments are read with the caller's token, without delete
   )
   for (const { url } of requests)
     assert.equal(url.searchParams.get("deleted_at"), "is.null", url.pathname)
+})
+
+Deno.test("mcp: list_note_versions shows each version as Markdown and restore_note_version restores it", async () => {
+  const restored: string[] = []
+  const asked: string[] = []
+  const handle = makeHandler({
+    openSession: () => ({
+      view: {
+        snapshot: async () => EMPTY_SNAPSHOT,
+        note: async () => {
+          throw new Error("unexpected note read")
+        },
+        pending: () => new Set<string>(),
+      },
+      applyOp: async () => {},
+      importOperations: async () => [],
+      noteVersions: async (noteId) => {
+        asked.push(noteId)
+        if (noteId !== "n1") return []
+        return [
+          {
+            id: "v1",
+            created_at: "2026-05-10T12:00:00+00:00",
+            content: {
+              type: "doc",
+              content: [
+                { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Antes" }] },
+              ],
+            },
+          },
+        ]
+      },
+      restoreNoteVersion: async (id) => {
+        restored.push(id)
+      },
+      investments: async () => NO_INVESTMENTS,
+    }),
+  })
+  const call = async (name: string, args: Record<string, unknown>) =>
+    (await rpc(handle, "tools/call", { name, arguments: args })).result
+
+  const list = await call("list_note_versions", { note_id: "n1" })
+  assert.equal(list?.isError, false)
+  assert.equal(
+    list?.content?.[0]?.text,
+    '<nota version_id="v1" fecha="2026-05-10T12:00:00+00:00">\n## Antes\n</nota>',
+  )
+  assert.match((await call("list_note_versions", { note_id: "n2" }))?.content?.[0]?.text, /no tiene versiones/)
+  assert.deepEqual(asked, ["n1", "n2"])
+
+  const restore = await call("restore_note_version", { version_id: "v1" })
+  assert.equal(restore?.isError, false)
+  assert.deepEqual(restored, ["v1"])
+
+  for (const [name, args] of [
+    ["list_note_versions", {}],
+    ["list_note_versions", { note_id: " " }],
+    ["restore_note_version", { version_id: "" }],
+  ] as const) {
+    assert.equal((await call(name, args))?.isError, true, name)
+  }
+  assert.deepEqual(restored, ["v1"])
+})
+
+Deno.test("session: versions are read and restored through the SQL function with the caller's token", async () => {
+  const requests: { url: URL; token: string | null; body: unknown }[] = []
+  const original = globalThis.fetch
+  globalThis.fetch = (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    requests.push({
+      url,
+      token: new Headers(init?.headers).get("authorization"),
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+    })
+    return Promise.resolve(Response.json([]))
+  }
+  try {
+    const session = createUserSession(SUPABASE_URL, "anon", "valid-jwt")
+    await session.noteVersions("n1")
+    await session.restoreNoteVersion("v1")
+  } finally {
+    globalThis.fetch = original
+  }
+  const [list, restore] = requests
+  assert.equal(list.url.pathname, "/rest/v1/note_versions")
+  assert.equal(list.url.searchParams.get("note_id"), "eq.n1")
+  assert.equal(restore.url.pathname, "/rest/v1/rpc/restore_note_version")
+  assert.deepEqual(restore.body, { version: "v1" })
+  assert.deepEqual(
+    requests.map((r) => r.token),
+    ["Bearer valid-jwt", "Bearer valid-jwt"],
+  )
 })
