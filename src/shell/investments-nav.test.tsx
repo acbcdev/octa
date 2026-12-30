@@ -103,7 +103,7 @@ test("⌘K lleva a Inversiones", async () => {
   fireEvent.keyDown(document.body, { key: "k", code: "KeyK", metaKey: true, ctrlKey: true })
 
   const palette = await screen.findByRole("dialog")
-  fireEvent.click(within(palette).getByRole("option", { name: "Inversiones" }))
+  fireEvent.click(within(palette).getByRole("option", { name: /^Inversiones/ }))
   await onScreen()
   expect(where()).toHaveTextContent("/investments")
 })

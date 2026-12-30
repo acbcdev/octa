@@ -128,6 +128,7 @@ function usePaletteActions({
       {
         group: "Acciones",
         label: "Inversiones",
+        kbd: "G I",
         hint: store.mode === "local" ? "requiere cuenta" : undefined,
         icon: <ChartNoAxesColumn />,
         run: () => navigate(ROUTES.investments),

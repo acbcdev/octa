@@ -235,6 +235,10 @@ function useShellHotkeys(toggleOverlay: (overlay: NonNullable<Overlay>) => void)
     sequenceTimeoutMs: 900,
     preventDefault: true,
   })
+  useSafeHotkeys("g>i", () => navigate(ROUTES.investments), {
+    sequenceTimeoutMs: 900,
+    preventDefault: true,
+  })
   // En el home la N la maneja la lista embebida (abre el form sin navegar); en Inversiones, agrega
   // un Activo.
   useSafeHotkeys("n", () => navigate(route.home({ newNotebook: true })), {

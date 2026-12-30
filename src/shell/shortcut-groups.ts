@@ -12,6 +12,7 @@ export const GROUPS: [string, [string, string][]][] = [
       [mod(alt("B")), "Mostrar / ocultar notas del notebook"],
       ["N", "Nuevo notebook"],
       ["G luego H", "Ir a Hoy"],
+      ["G luego I", "Ir a Inversiones"],
       ["G luego 1-9", "Ir al notebook N del sidebar (9 = el último)"],
       ["Esc", "Cerrar / salir"],
     ],
