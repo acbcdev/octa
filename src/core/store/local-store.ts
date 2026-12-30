@@ -398,6 +398,12 @@ export function localStore(): Store {
     async refreshMarket() {
       return { updated: 0, failed: [] }
     },
+    async searchAssets() {
+      return []
+    },
+    async quoteAssets() {
+      return []
+    },
 
     async uploadNotebookIcon(file) {
       if (file.size > MAX_ICON_BYTES) {

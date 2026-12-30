@@ -2,6 +2,8 @@ import { getSupabase } from "@/core/lib/supabase"
 import { allRows } from "@/core/store/all-rows"
 import type { Note } from "@/core/types/database"
 import type {
+  AssetMatch,
+  AssetQuote,
   MarketRefresh,
   OAuthClient,
   Snapshot,
@@ -32,6 +34,14 @@ const mapOAuthClient = (c: {
 //
 // Lo que sí sigue igual: RLS aplica (`supabase-js` habla PostgREST directo, sin ORM — ADR 0006),
 // el borrado es lógico (ADR 0002) y read_log es append-only.
+
+// Una función `market` sin desplegar ignora el pedido y refresca precios: eso no es una lista.
+async function marketList<T>(body: object): Promise<T[]> {
+  const { data, error } = await getSupabase().functions.invoke<T[]>("market", { body })
+  if (error) throw error
+  if (!Array.isArray(data)) throw new Error("La función market está desactualizada")
+  return data
+}
 
 export function supabaseStore(): Store {
   return {
@@ -260,6 +270,11 @@ export function supabaseStore(): Store {
       if (error) throw error
       return data!
     },
+
+    searchAssets: (query) => marketList<AssetMatch>({ search: query }),
+
+    quoteAssets: (assets) =>
+      marketList<AssetQuote>({ quotes: assets.map(({ symbol, kind }) => ({ symbol, kind })) }),
 
     // La carpeta tiene que ser el user_id: es lo que exige la policy de storage (migración 0004).
     async uploadNotebookIcon(file) {

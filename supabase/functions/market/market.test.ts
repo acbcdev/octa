@@ -157,8 +157,11 @@ function world({
     secUserAgent,
     now: () => NOW,
   }
-  const call = (jwt?: string, body: unknown = { force: false }) =>
-    createMarketHandler(deps)(
+  // `reply` suplanta a las fuentes en una prueba que no usa las de arriba.
+  const call = (jwt?: string, body: unknown = { force: false }, reply?: () => Response) =>
+    createMarketHandler(
+      reply ? { ...deps, fetch: async (i, init) => (await deps.fetch(i, init), reply()) } : deps,
+    )(
       new Request("https://project.supabase.co/functions/v1/market", {
         method: "POST",
         headers: jwt ? { authorization: `Bearer ${jwt}` } : {},
@@ -489,4 +492,43 @@ Deno.test("market: si fallan la SEC o los cierres, no pisa los resultados y lo n
     )
     assert.deepEqual(saved, {}, down)
   }
+})
+
+Deno.test("market: el buscador deja sólo acciones de EE. UU. y crypto, como las guarda octa", async () => {
+  const { call } = world()
+  const quotes = [
+    { symbol: "BRK-B", quoteType: "EQUITY", exchange: "NYQ", longname: "Berkshire" },
+    { symbol: "SPY", quoteType: "ETF", exchange: "PCX", longname: "SPDR" },
+    { symbol: "VOD.L", quoteType: "EQUITY", exchange: "LSE", longname: "Vodafone" },
+    { symbol: "BTC-USD", quoteType: "CRYPTOCURRENCY", shortname: "Bitcoin USD" },
+    { symbol: "BTC-EUR", quoteType: "CRYPTOCURRENCY", shortname: "Bitcoin EUR" },
+  ]
+
+  const response = await call("good", { search: "b" }, () => Response.json({ quotes }))
+
+  assert.deepEqual(await response.json(), [
+    { symbol: "BRK.B", name: "Berkshire", kind: "stock" },
+    { symbol: "BTC", name: "Bitcoin", kind: "crypto" },
+  ])
+})
+
+Deno.test("market: cotiza con el cambio del día y omite lo que no llega o no es un símbolo", async () => {
+  const { call, requests } = world()
+  // La misma respuesta para todo: Binance no la entiende y esa moneda se omite.
+  const snapshots = () =>
+    Response.json({ AAPL: { latestTrade: { p: 110 }, prevDailyBar: { c: 100 } } })
+  const quotes = [
+    { symbol: "AAPL", kind: "stock" },
+    { symbol: "BTC", kind: "crypto" },
+    { symbol: "A&feed=sip", kind: "stock" },
+  ]
+
+  const response = await call("good", { quotes }, snapshots)
+
+  const [first, ...rest] = await response.json()
+  assert.deepEqual(
+    [first.symbol, first.price, Math.round(first.change), rest],
+    ["AAPL", 110, 10, []],
+  )
+  assert.ok(requests.every((r) => !r.url.includes("sip")))
 })

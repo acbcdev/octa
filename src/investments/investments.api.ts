@@ -1,9 +1,11 @@
-import { useQuery } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useSnapshot, useSnapshotMutation } from "@/core/lib/snapshot"
 import { store } from "@/core/store"
-import type { OperationInput } from "@/core/store/types"
+import type { AssetMatch, OperationInput } from "@/core/store/types"
 import type { Asset, Operation } from "@/core/types/database"
 import { planImport, type ImportRow } from "@/investments/import"
+import { STALE_MS } from "@/investments/market"
 import { useTodayTrm } from "@/investments/market.api"
 import { portfolio } from "@/investments/portfolio"
 import { trmOn } from "@/investments/trm"
@@ -118,4 +120,39 @@ export async function importedKeys(): Promise<ReadonlySet<string>> {
   } catch {
     throw new Error("No se pudo consultar lo ya importado.")
   }
+}
+
+// Buscar para agregar un Activo. Mientras llega lo nuevo se ve lo anterior, marcado `stale`.
+export function useAssetSearch(query: string) {
+  const typed = query.trim()
+  const [settled, setSettled] = useState(typed)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(typed), 250)
+    return () => clearTimeout(timer)
+  }, [typed])
+  const search = useQuery({
+    queryKey: ["asset-search", settled.toUpperCase()],
+    queryFn: () => store.searchAssets(settled),
+    enabled: !!settled,
+    placeholderData: keepPreviousData,
+    staleTime: STALE_MS,
+    retry: false,
+  })
+  return {
+    found: typed ? (search.data ?? []) : [],
+    stale: typed !== settled || search.isFetching,
+    failed: !!typed && search.isError,
+  }
+}
+
+// Cotizaciones de ahora. Sin ellas los Activos se agregan igual.
+export function useQuotes(assets: AssetMatch[]) {
+  const { data = [] } = useQuery({
+    queryKey: ["asset-quotes", assets.map((a) => `${a.kind}-${a.symbol}`)],
+    queryFn: () => store.quoteAssets(assets),
+    enabled: assets.length > 0,
+    staleTime: STALE_MS,
+    retry: false,
+  })
+  return (asset: AssetMatch) => data.find((q) => q.kind === asset.kind && q.symbol === asset.symbol)
 }

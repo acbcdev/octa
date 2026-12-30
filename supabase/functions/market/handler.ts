@@ -6,7 +6,7 @@ import type { Asset, Company } from "@/core/types/database"
 import { COMPANY_STALE_MS, STALE_MS } from "@/investments/market"
 import { bearerToken, type VerifiedUser } from "../_shared/auth.ts"
 import { companyData, type CompanySources } from "./edgar.ts"
-import { cryptoQuote, stockQuote, type Quote } from "./sources.ts"
+import { cryptoQuote, dayQuotes, searchAssets, stockQuote, type Quote } from "./sources.ts"
 
 // `company_at` = cuándo se trajeron los resultados de la empresa.
 export type MarketAsset = Pick<Asset, "id" | "symbol" | "name" | "kind" | "price_at"> & {
@@ -74,6 +74,12 @@ async function refresh(
   return { updated, failed }
 }
 
+// Lo que llega del cliente va en URLs de terceros: sólo símbolos con forma de símbolo.
+const quotable = (a: unknown): a is Pick<Asset, "symbol" | "kind"> => {
+  const { symbol, kind } = (a ?? {}) as Partial<Asset>
+  return (kind === "stock" || kind === "crypto") && /^[A-Z0-9.]{1,15}$/.test(symbol ?? "")
+}
+
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: corsHeaders })
 
 export function createMarketHandler(deps: MarketDeps): (req: Request) => Promise<Response> {
@@ -85,6 +91,15 @@ export function createMarketHandler(deps: MarketDeps): (req: Request) => Promise
     if (!jwt || !user) return json({ error: "Sesión inválida" }, 401)
 
     const body = await req.json().catch(() => null)
+    if (typeof body?.search === "string") {
+      try {
+        return json(await searchAssets(body.search.slice(0, 40), deps))
+      } catch {
+        return json({ error: "No se pudo buscar" }, 502)
+      }
+    }
+    if (Array.isArray(body?.quotes))
+      return json(await dayQuotes(body.quotes.filter(quotable).slice(0, 12), deps))
     const force = body?.force === true
     return json(await refresh(deps.openSession(jwt), force, deps))
   }

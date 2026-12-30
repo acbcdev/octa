@@ -77,6 +77,10 @@ export const EMPTY_SNAPSHOT: Snapshot = {
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
 export type MarketRefresh = { updated: number; failed: string[] }
 
+// Lo que encuentra el buscador de Activos, y su cotización en USD con el cambio del día en %.
+export type AssetMatch = Pick<Asset, "symbol" | "name" | "kind">
+export type AssetQuote = Pick<Asset, "symbol" | "kind"> & { price: number; change: number }
+
 // Las tablas a las que se escribe. `read_log` no está en `SoftDeletable` a propósito: es
 // append-only, un repaso es un hecho absoluto (CONTEXT.md). `habit_log` tampoco: desmarcar es
 // `amount = 0`, no borrar (ADR 0009).
@@ -234,6 +238,10 @@ export type Store = {
   // Precios (ADR 0033): los trae el servidor y quedan en el Snapshot. Actualiza los que tengan más de
   // 15 minutos, o todos con `force`. Lo que falla conserva su valor anterior.
   refreshMarket(force: boolean): Promise<MarketRefresh>
+  // Para agregar un Activo: acciones de EE. UU. y crypto que coinciden, y cuánto valen ahora. Lo que
+  // no tiene cotización no vuelve.
+  searchAssets(query: string): Promise<AssetMatch[]>
+  quoteAssets(assets: Pick<Asset, "symbol" | "kind">[]): Promise<AssetQuote[]>
 
   uploadNotebookIcon(file: Blob): Promise<string>
   // Imagen pegada en el editor de notas: URL pública (Supabase, bucket 'notes-images') o data

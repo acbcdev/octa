@@ -257,3 +257,9 @@ test("refreshMarket llama a la función market y propaga su error", async () => 
   functions.invoke.mockResolvedValue({ data: null, error: new Error("sin red") })
   await expect(store.refreshMarket(false)).rejects.toThrow("sin red")
 })
+
+test("buscar y cotizar rechazan la respuesta de una función market sin desplegar", async () => {
+  functions.invoke.mockResolvedValue({ data: { updated: 0, failed: [] }, error: null })
+  await expect(store.searchAssets("apple")).rejects.toThrow("desactualizada")
+  await expect(store.quoteAssets([{ symbol: "AAPL", kind: "stock" }])).rejects.toThrow()
+})

@@ -2,6 +2,7 @@
   "imports": {
     "@/core/store/types": "../../../src/core/store/types.ts",
     "@/core/types/database": "../../../src/core/types/database.ts",
+    "@/investments/import": "../../../src/investments/import.ts",
     "@/investments/market": "../../../src/investments/market.ts",
     "@/investments/valuation": "../../../src/investments/valuation.ts",
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2.110.8",

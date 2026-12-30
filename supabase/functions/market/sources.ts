@@ -1,6 +1,8 @@
 // Alpaca (acciones: último precio y splits, ticket 01) y Binance (crypto). Cada función devuelve el
 // dato completo o tira: nunca un precio sin sus splits.
+import type { AssetMatch, AssetQuote } from "@/core/store/types"
 import type { Asset, Split } from "@/core/types/database"
+import { assetSymbol } from "@/investments/import"
 
 export type Quote = Pick<Asset, "price" | "price_currency" | "price_source"> & { splits?: Split[] }
 
@@ -116,7 +118,7 @@ export async function stockQuote(symbol: string, now: Date, sources: Sources): P
 }
 
 // El host de sólo datos de mercado: api.binance.com rechaza pedidos desde algunas regiones.
-const BINANCE = "https://data-api.binance.vision/api/v3/ticker/price"
+const BINANCE = "https://data-api.binance.vision/api/v3/ticker"
 
 export async function cryptoQuote(symbol: string, sources: Sources): Promise<Quote> {
   // Contadas 1:1 como USD (spec): contra USDT no hay par que consultar.
@@ -124,11 +126,84 @@ export async function cryptoQuote(symbol: string, sources: Sources): Promise<Quo
     return { price: 1, price_currency: "USD", price_source: "1:1 con USD" }
   const latest = await getJson<{ price: string }>(
     sources,
-    `${BINANCE}?symbol=${encodeURIComponent(symbol)}USDT`,
+    `${BINANCE}/price?symbol=${encodeURIComponent(symbol)}USDT`,
   )
   return {
     price: positive(latest.price, "Binance"),
     price_currency: "USDT",
     price_source: "Binance",
   }
+}
+
+// Bolsas de EE. UU. como las nombra Yahoo; fuera queda lo OTC, que Alpaca no cotiza.
+const US_EXCHANGES = new Set(["NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS"])
+
+type YahooQuote = {
+  symbol: string
+  quoteType: string
+  exchange?: string
+  shortname?: string
+  longname?: string
+}
+
+// Buscador de Yahoo: sin key y sin contrato. Si cambia, el alta a mano sigue funcionando.
+export async function searchAssets(query: string, sources: Sources): Promise<AssetMatch[]> {
+  const params = new URLSearchParams({ q: query, quotesCount: "12", newsCount: "0" })
+  const { quotes = [] } = await getJson<{ quotes?: YahooQuote[] }>(
+    sources,
+    `https://query1.finance.yahoo.com/v1/finance/search?${params}`,
+    { "User-Agent": "Mozilla/5.0" },
+  )
+  return quotes
+    .flatMap((q): AssetMatch[] => {
+      const name = q.longname ?? q.shortname ?? q.symbol
+      if (q.quoteType === "CRYPTOCURRENCY") {
+        const symbol = q.symbol.endsWith("-USD") && assetSymbol("crypto", q.symbol.slice(0, -4))
+        return symbol ? [{ symbol, name: name.replace(/ USD$/, ""), kind: "crypto" }] : []
+      }
+      // ETFs fuera (CONTEXT.md). Un punto es otro mercado: Yahoo escribe la clase con guion.
+      if (q.quoteType !== "EQUITY" || !US_EXCHANGES.has(q.exchange ?? "")) return []
+      const symbol = !q.symbol.includes(".") && assetSymbol("stock", q.symbol)
+      return symbol ? [{ symbol, name, kind: "stock" }] : []
+    })
+    .slice(0, 6)
+}
+
+// Precio de ahora y cambio del día. Lo que una fuente no trae, no vuelve.
+export async function dayQuotes(
+  assets: Pick<Asset, "symbol" | "kind">[],
+  sources: Sources,
+): Promise<AssetQuote[]> {
+  type Snapshot = { latestTrade?: { p: number }; prevDailyBar?: { c: number } }
+  const stocks = assets.filter((a) => a.kind === "stock").map((a) => a.symbol)
+  const fromStocks = async (): Promise<AssetQuote[]> => {
+    if (!stocks.length) return []
+    const params = new URLSearchParams({ symbols: stocks.join(","), feed: "iex" })
+    const found = await getJson<Record<string, Snapshot | undefined>>(
+      sources,
+      `${ALPACA}/v2/stocks/snapshots?${params}`,
+      alpacaHeaders(sources),
+    )
+    return stocks.flatMap((symbol): AssetQuote[] => {
+      const price = found[symbol]?.latestTrade?.p
+      const before = found[symbol]?.prevDailyBar?.c
+      if (!price || !before) return []
+      return [{ symbol, kind: "stock", price, change: (price / before - 1) * 100 }]
+    })
+  }
+  const fromCrypto = async ({ symbol }: Pick<Asset, "symbol">): Promise<AssetQuote[]> => {
+    if (symbol === "USDT" || symbol === "USDC")
+      return [{ symbol, kind: "crypto", price: 1, change: 0 }]
+    const day = await getJson<{ lastPrice: string; priceChangePercent: string }>(
+      sources,
+      `${BINANCE}/24hr?symbol=${encodeURIComponent(symbol)}USDT`,
+    )
+    const price = positive(day.lastPrice, "Binance")
+    return [{ symbol, kind: "crypto", price, change: Number(day.priceChangePercent) }]
+  }
+  const results = await Promise.allSettled([
+    fromStocks(),
+    ...assets.filter((a) => a.kind === "crypto").map(fromCrypto),
+  ])
+  return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
 }
