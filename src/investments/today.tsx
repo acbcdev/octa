@@ -128,7 +128,8 @@ function rowsOf(holdings: Holding[], cur: Cur): Row[] {
       asset,
       value,
       gain,
-      pct: (gain / paid) * 100,
+      // Sin costo pagado (regalo, airdrop) no hay rendimiento: Infinity rompía la escala de Dispersión.
+      pct: paid > 0 ? (gain / paid) * 100 : 0,
       weight: (value / whole) * 100,
       need: Math.max(0, (cost / value - 1) * 100),
     }))

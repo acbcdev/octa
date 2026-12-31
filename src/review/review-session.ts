@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { toast } from "sonner"
 import { store } from "@/core/store"
 import type { NoteRef } from "@/core/store/types"
 import type { Note } from "@/core/types/database"
@@ -106,8 +107,22 @@ export function useReviewSession(): ReviewSession {
 
   const mark = useCallback(() => {
     if (!item || marked) return
-    markRead.mutate({ noteId: item.id })
-    setMarkedIds((ids) => new Set(ids).add(item.id))
+    const id = item.id
+    // Optimista, pero si la fila no entra a read_log la nota vuelve a quedar por leer.
+    markRead.mutate(
+      { noteId: id },
+      {
+        onError: () => {
+          setMarkedIds((ids) => {
+            const rest = new Set(ids)
+            rest.delete(id)
+            return rest
+          })
+          toast.error("No se pudo marcar como leído")
+        },
+      },
+    )
+    setMarkedIds((ids) => new Set(ids).add(id))
   }, [item, marked, markRead])
 
   const next = useCallback(() => {

@@ -79,7 +79,7 @@ function parse(raw: string | null): Timer | null {
     if (typeof t?.habitId !== "string" || typeof t?.startedAt !== "number") return null
     // Fallback de timers viejos sin startedDay (pre habit-timer-attribution): se deriva de
     // startedAt en fecha local, igual que lo habría congelado el play.
-    t.startedDay ??= dayKey(new Date(t.startedAt))
+    if (typeof t.startedDay !== "string") t.startedDay = dayKey(new Date(t.startedAt))
     return t
   } catch {
     return null
@@ -105,8 +105,12 @@ function shownSeconds(amountSec: number, t: Timer, now = Date.now()) {
   return amountSec + elapsedSeconds(t, now)
 }
 
+// mm:ss, y h:mm:ss desde la hora: "90:00" se leía como 90 minutos sin pista de la hora.
 export function formatClock(s: number) {
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`
 }
 
 function shownClock(amountSec: number, t: Timer, now = Date.now()) {

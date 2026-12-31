@@ -339,6 +339,8 @@ test("dos instancias de HabitTimerHost con TimerEffects independientes no compar
 test("formatClock y webTimerEffects.onFinish formatean minutos/segundos correctamente", () => {
   expect(formatClock(0)).toBe("00:00")
   expect(formatClock(90)).toBe("01:30")
+  expect(formatClock(3599)).toBe("59:59")
+  expect(formatClock(5400)).toBe("1:30:00")
 
   const h = habit({ name: "Leer", kind: "good", metric: "time", target: 25 * 60 })
   webTimerEffects.onFinish(h, 25 * 60)
