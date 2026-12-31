@@ -16,8 +16,6 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
   `import_operations`, que corre con los permisos del caller. Requiere las migraciones
   `0018_investments.sql` y `0019_import_operations.sql`. La TRM sale de
   datos.gov.co y, si falla, de trm-colombia.vercel.app (`src/investments/trm.ts`).
-- **`list_note_versions` y `restore_note_version`:** sólo existen en este servidor. Requieren la
-  migración `0021_note_versions.sql`, que además es la que guarda las versiones.
 - **`get_portfolio` y `get_company`:** leen Inversiones; sólo existen en este servidor y están en
   `src/investments/investments.tools.ts`. Requieren la migración `0018_investments.sql`. La TRM
   se lee en cada llamada; si fallan las dos fuentes, dice "sin dato". Los términos de Alpaca prohíben poner sus datos en un servidor MCP: de una acción
@@ -35,8 +33,8 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
   `WWW-Authenticate: Bearer resource_metadata="<resource>/.well-known/oauth-protected-resource"`.
 - **Confirmación antes de escribir:** `initialize` devuelve `instructions` que exigen pedir
   confirmación explícita con los datos exactos antes de `create`, `update`, `delete`, `log_habit_day`
-  `import_operations` o `restore_note_version` (y llamar a `read_note` antes de `update` de una nota). Las descripciones de
-  las 6 tools de escritura repiten la misma regla.
+  o `import_operations` (y llamar a `read_note` antes de `update` de una nota). Las descripciones de
+  las 5 tools de escritura repiten la misma regla.
 - **Validación estricta (`validation.ts`):** antes de abrir sesión de DB se validan `entity`,
   claves permitidas/requeridas, strings no vacíos (`title`, `name`, `id`, `notebook_id`,
   `habit_id`), `day` (`YYYY-MM-DD` real), `amount`/`target` (finito `>= 0`), `limit` (entero

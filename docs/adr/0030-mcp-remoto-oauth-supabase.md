@@ -39,10 +39,6 @@ mismas policies RLS; la función nunca usa `service_role`.
 - **8 tools compartidas:** `list_notes` y `search_notes` se consolidan en `find_notes` (`query?`
   opcional), dejando 4 de lectura + 4 de escritura (`create`, `update`, `delete`,
   `log_habit_day`). `delete` (2026-12-21, revierte el "sin borrado" de v1) es soft delete (ADR 0002).
-- **Versiones de nota** (2026-12-30): `list_note_versions` (lectura) y `restore_note_version`
-  (`destructiveHint`, con confirmación) sólo existen en el MCP. `0021_note_versions.sql` guarda el
-  cuerpo anterior cuando escribe un token con `client_id`; el cliente externo no puede insertar,
-  editar ni borrar versiones, sólo desplazarlas escribiendo.
 - **`import_operations` no se comparte** (2026-12-28): es una 9ª tool que sólo existe en el MCP,
   porque el **Agente** todavía no propone Inversiones. Escribe por una función SQL
   (`0019_import_operations.sql`) para que el lote entre entero o no entre.

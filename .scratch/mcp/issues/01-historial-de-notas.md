@@ -1,6 +1,6 @@
 # Historial de notas escritas por MCP
 
-Status: resolved
+Status: wontfix
 Category: enhancement
 
 `update` con `content` reemplaza el cuerpo al instante (`supabase/functions/mcp/supabase.ts`,
@@ -97,3 +97,5 @@ anterior se pierde. No existe versionado.
 
 **Límite aceptado:** con 2 versiones, la tercera escritura OAuth seguida expulsa el original. Un
 cliente OAuth no puede borrar versiones, pero sí desplazarlas escribiendo.
+
+**2026-12-30:** funcionalidad retirada a pedido del dueño del proyecto. `0022_drop_note_versions.sql` borra la tabla, el trigger y la función. La evidencia de arriba apunta al código en `b0ab3e0`.

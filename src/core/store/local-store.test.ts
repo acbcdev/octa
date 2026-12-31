@@ -179,7 +179,3 @@ test("modo local no guarda Inversiones: avisa en vez de perderlas", async () => 
   await expect(s.softDelete("operations", "x")).rejects.toThrow("solo funciona con una cuenta")
   await expect(s.snapshot()).resolves.toMatchObject({ assets: [], operations: [] })
 })
-
-test("en local no hay versiones de notas: el menú no cambia", async () => {
-  expect(await store.noteVersions("n1")).toEqual([])
-})

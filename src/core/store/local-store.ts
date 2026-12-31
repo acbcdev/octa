@@ -310,14 +310,6 @@ export function localStore(): Store {
       return found
     },
 
-    // Las versiones las escribe un trigger de Postgres: en local no hay.
-    async noteVersions() {
-      return []
-    },
-    async restoreNoteVersion() {
-      throw new Error("Las versiones solo existen con una cuenta.")
-    },
-
     async save<E extends Writable>(
       entity: E,
       input: WriteInput[E],

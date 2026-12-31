@@ -200,19 +200,6 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["habit_log"]["Insert"]>
         Relationships: []
       }
-      // Versiones del cuerpo de una nota (migración 0021). Sólo lectura: las escribe un trigger.
-      note_versions: {
-        Row: {
-          id: string
-          note_id: string
-          user_id: string
-          content: TiptapDoc
-          created_at: string
-        }
-        Insert: Record<string, never>
-        Update: Record<string, never>
-        Relationships: []
-      }
       // Overrides de built-ins (misma `name`) y skills del usuario (ADR 0028). Hard delete: sin deleted_at.
       skills: {
         Row: {
@@ -323,11 +310,6 @@ export type Database = {
         Args: { batch: ImportedOperation[] }
         Returns: string[]
       }
-      // Migración 0021.
-      restore_note_version: {
-        Args: { version: string }
-        Returns: TiptapDoc
-      }
       review_queue: {
         Args: Record<string, never>
         Returns: Database["public"]["Tables"]["notes"]["Row"][]
@@ -360,7 +342,6 @@ export type Database = {
 // Alias cómodos para el resto de la app.
 export type Notebook = Database["public"]["Tables"]["notebooks"]["Row"]
 export type Note = Database["public"]["Tables"]["notes"]["Row"]
-export type NoteVersion = Database["public"]["Tables"]["note_versions"]["Row"]
 export type ReadLog = Database["public"]["Tables"]["read_log"]["Row"]
 export type Habit = Database["public"]["Tables"]["habits"]["Row"]
 export type SkillRow = Database["public"]["Tables"]["skills"]["Row"]

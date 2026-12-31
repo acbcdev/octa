@@ -1,9 +1,8 @@
-import { useRef, useState } from "react"
+import { useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import {
   BookOpen,
   Download,
-  History,
   Link2,
   Maximize2,
   MoreHorizontal,
@@ -19,13 +18,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
-import { useDeleteNote, useNoteVersions, useRestoreNoteVersion } from "@/notes/notes.api"
+import { useDeleteNote } from "@/notes/notes.api"
 import { focusHref } from "@/core/hooks/use-focus-mode"
 import { docToNotionMarkdown, downloadMarkdown } from "@/core/lib/tiptap-markdown"
 import type { Note, TiptapDoc } from "@/core/types/database"
@@ -63,9 +59,6 @@ export function NoteActions({
 }) {
   const navigate = useNavigate()
   const del = useDeleteNote()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const { data: versions = [] } = useNoteVersions(note.id, menuOpen)
-  const restore = useRestoreNoteVersion(note.id)
   // Radix devuelve el foco al ⋯ al cerrar: eso blurearía (y cerraría) el input de rename.
   const renamed = useRef(false)
 
@@ -86,7 +79,7 @@ export function NoteActions({
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+      <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
@@ -144,24 +137,6 @@ export function NoteActions({
             <Download />
             Export .md
           </DropdownMenuItem>
-          {versions.length > 0 && (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <History />
-                Restaurar versión
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                {versions.map((v) => (
-                  <DropdownMenuItem key={v.id} onSelect={() => restore.mutate(v.id)}>
-                    {new Date(v.created_at).toLocaleString("es", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => onConfirmingChange(true)}>
             <Trash2 />

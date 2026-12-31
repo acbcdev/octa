@@ -30,7 +30,7 @@ export function NoteBody({
   // Meta bajo el título (NoteEditor). Con caption no hay divider: la línea mono ya separa título/cuerpo.
   caption?: ReactNode
 }) {
-  const { note, rev, restoring, title, onTitleChange, onDocChange, flush } = draft
+  const { note, rev, title, onTitleChange, onDocChange, flush } = draft
   const editorRef = useRef<EditorHandle>(null)
 
   // Regla v2 (ADR 0017): las letras escriben. Con el editor desenfocado, un keydown de letra a-z
@@ -94,7 +94,7 @@ export function NoteBody({
       {/* ponytail: textarea + field-sizing:content para que el título wrapee y crezca solo.
           Un <input> no wrapea y los títulos largos se cortaban. Sin JS de auto-resize.
           border-b separa título/cuerpo (se confundían visualmente). */}
-      <div inert={restoring} className={caption ? "mb-10" : "mb-6 border-b pb-4"}>
+      <div className={caption ? "mb-10" : "mb-6 border-b pb-4"}>
         {titleWrap(
           <textarea
             rows={1}
@@ -121,7 +121,6 @@ export function NoteBody({
           pone el cursor al final (como Notion/Docs), no se queda "muerta". key: el Editor solo
           lee `content` al montar, así que remonta por nota y por escritura externa (rev). */}
       <div
-        inert={restoring}
         data-size={large ? "lg" : undefined}
         className="flex-1 cursor-text"
         onClick={(e) => {
