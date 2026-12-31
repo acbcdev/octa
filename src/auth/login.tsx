@@ -136,7 +136,7 @@ export function Login() {
             placeholder="0000 0000"
             value={groupCode(code)}
             onChange={changeCode}
-            className="h-13 px-4 font-mono text-lg tracking-widest [word-spacing:0.35em] max-md:text-lg"
+            className="h-13 px-4 font-mono text-lg tracking-widest [word-spacing:-0.25em] max-md:text-lg"
           />
         ) : (
           <Input
