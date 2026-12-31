@@ -377,3 +377,33 @@ test("NODE coincide con el name de cada extensión", () => {
     inlineMath: InlineMath.name,
   })
 })
+
+test("sublistas y links se guardan como los guarda el editor, y sobreviven el round-trip", () => {
+  const p = (...content: object[]) => ({ type: "paragraph", content })
+  const t = (text: string) => ({ type: "text", text })
+  const link = {
+    type: "text",
+    text: "docs",
+    marks: [{ type: "link", attrs: { href: "https://x.com/a_(b)" } }],
+  }
+  const li = (...content: object[]) => ({ type: "listItem", content })
+  const ul = (...content: object[]) => ({ type: "bulletList", content })
+  const doc = {
+    type: "doc",
+    content: [
+      {
+        type: "orderedList",
+        content: [li(p(t("a")), ul(li(p(t("b")), ul(li(p(t("c"))))), li(p(t("d")))))],
+      },
+      p(t("ver "), link),
+    ],
+  } as TiptapDoc
+
+  const back = markdownToDoc(docToMarkdown(doc))
+
+  // El parser omite `attrs` por defecto: se compara el árbol completo.
+  expect(back).toEqual(doc)
+  expect(markdownToDoc("[x](javascript:alert(1))").content).toEqual([
+    p(t("[x](javascript:alert(1))")),
+  ])
+})

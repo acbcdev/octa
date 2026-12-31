@@ -1,7 +1,7 @@
 import { asData } from "@/core/agent/prompt"
 import type { AgentTool } from "@/core/agent/tool"
 import { noteRefs, notebookNotes } from "@/core/store/derive"
-import { docToMarkdown, markdownLoses, markdownToDoc } from "@/core/lib/tiptap-markdown"
+import { docToMarkdown, markdownToDoc } from "@/core/lib/tiptap-markdown"
 import type { NoteInput, NoteRef, Snapshot } from "@/core/store/types"
 
 const MAX_LIST = 200
@@ -190,10 +190,6 @@ export const notesTools: AgentTool[] = [
         before.title = note.title
       }
       if (args.content !== undefined) {
-        if (markdownLoses(note.content))
-          throw new Error(
-            "No se puede reemplazar el cuerpo: la nota tiene formato que Markdown no conserva (links, colores, resaltado, desplegables o listas anidadas, entre otros). Editala en la app; el título sí se puede cambiar.",
-          )
         after.content = markdownToDoc(args.content as string)
         before.content = note.content
       }

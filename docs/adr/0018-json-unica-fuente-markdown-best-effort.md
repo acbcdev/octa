@@ -34,8 +34,8 @@ camino: exportar → re-importar es con pérdida, por diseño.
   o la extensión oficial, ver ticket 06 con las tres opciones costeadas).
 - Los nodos nuevos no serializan nada al JSON: drag-handle es plugin/decoración DOM, no nodo.
 
-- Enmienda (2026-12-30): `update_note` (MCP y Agente) sí escribe desde Markdown. Rechaza
-  `content` si el round-trip perdería algo (`markdownLoses`).
+- Enmienda (2026-12-30): `update_note` (MCP y Agente) sí escribe desde Markdown, como
+  un paste: reemplaza el cuerpo siempre y el formato que Markdown no conserva se pierde.
 
 ## Alternativas descartadas
 

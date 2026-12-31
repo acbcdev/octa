@@ -36,10 +36,22 @@ function inline(nodes: Node[] = []): string {
         else if (m.type === "code") t = `\`${t}\``
         else if (m.type === "strike") t = `~~${t}~~`
       }
+      // El link va por fuera de las otras marks. Una URL linkeada a sí misma la pinta PlainUrlLinks.
+      const href = n.marks?.find((m) => m.type === "link")?.attrs?.href
+      if (href && href !== n.text)
+        t = `[${t}](${BALANCED_URL_RE.test(String(href)) ? href : safeUrl(href)})`
       return t
     })
     .join("")
 }
+
+// Sin espacios y con paréntesis balanceados, la URL entra tal cual en `](url)`.
+const BALANCED_URL_RE = /^(?:[^\s()]|\([^\s()]*\))+$/
+// Espacios y paréntesis se percent-encodean (equivalente como URL) para no romper `](url)`.
+const safeUrl = (url: unknown) =>
+  String(url ?? "").replace(/[\s()]/g, (c) =>
+    encodeURIComponent(c).replace("(", "%28").replace(")", "%29"),
+  )
 
 function list(node: Node, ordered: boolean): string {
   return (node.content ?? [])
@@ -94,14 +106,10 @@ function block(node: Node): string {
     case "table":
       return tableToMarkdown(node)
     // width en el título (`"w=320"`). height no se serializa: se re-mide en onLoad.
-    // Espacios y paréntesis del `src` se percent-encodean (equivalente como URL) para no romper el link.
     case "image": {
       const { src, alt, width } = node.attrs ?? {}
-      const safeSrc = String(src ?? "").replace(/[\s()]/g, (c) =>
-        encodeURIComponent(c).replace("(", "%28").replace(")", "%29"),
-      )
       const safeAlt = String(alt ?? "").replace(/[[\]\n]/g, " ")
-      return `![${safeAlt}](${safeSrc}${width ? ` "w=${width}"` : ""})`
+      return `![${safeAlt}](${safeUrl(src)}${width ? ` "w=${width}"` : ""})`
     }
     default:
       return inline(node.content) // fallback: nodo desconocido → su texto
@@ -199,7 +207,7 @@ export function docToPlainText(doc: TiptapDoc): string {
 // Último grupo = Ecuación inline con la regla de pandoc: sin espacio tras el `$` de apertura ni
 // antes del cierre, sin dígito tras el cierre ("cuesta $5 y $10" queda texto). `$$` no abre.
 const INLINE_RE =
-  /`([^`]+)`|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*]+)\*|_([^_]+)_|(?<![\\$])\$([^\s$](?:[^$\n]*[^\s$])?)\$(?![\d$])/g
+  /`([^`]+)`|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*]+)\*|_([^_]+)_|(?<![\\$])\$([^\s$](?:[^$\n]*[^\s$])?)\$(?![\d$])|(?<!!)\[([^\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)/g
 
 function parseInline(text: string): Node[] {
   const nodes: Node[] = []
@@ -212,30 +220,33 @@ function parseInline(text: string): Node[] {
 
   // Recursa dentro del mark: `**$\pm$**` (lo que copia Gemini/ChatGPT) debe dar Ecuación, no
   // texto bold literal. Solo los text nodes llevan el mark; la Ecuación queda sin él.
-  const pushMarked = (inner: string, marks: string[]) => {
+  const pushMarked = (inner: string, marks: NonNullable<Node["marks"]>) => {
     for (const n of parseInline(inner))
-      nodes.push(
-        n.type === "text"
-          ? { ...n, marks: [...(n.marks ?? []), ...marks.map((type) => ({ type }))] }
-          : n,
-      )
+      nodes.push(n.type === "text" ? { ...n, marks: [...(n.marks ?? []), ...marks] } : n)
   }
 
   let last = 0
   for (const m of text.matchAll(INLINE_RE)) {
     pushText(text.slice(last, m.index))
     if (m[1] !== undefined) nodes.push({ type: "text", text: m[1], marks: [{ type: "code" }] })
-    else if (m[2] !== undefined) pushMarked(m[2], ["bold", "italic"])
-    else if (m[3] !== undefined || m[4] !== undefined) pushMarked((m[3] ?? m[4])!, ["bold"])
-    else if (m[5] !== undefined) pushMarked(m[5], ["strike"])
-    else if (m[6] !== undefined || m[7] !== undefined) pushMarked((m[6] ?? m[7])!, ["italic"])
+    else if (m[2] !== undefined) pushMarked(m[2], [{ type: "bold" }, { type: "italic" }])
+    else if (m[3] !== undefined || m[4] !== undefined)
+      pushMarked((m[3] ?? m[4])!, [{ type: "bold" }])
+    else if (m[5] !== undefined) pushMarked(m[5], [{ type: "strike" }])
+    else if (m[6] !== undefined || m[7] !== undefined)
+      pushMarked((m[6] ?? m[7])!, [{ type: "italic" }])
     else if (m[8] !== undefined) nodes.push({ type: NODE.inlineMath, attrs: { latex: m[8] } })
+    else if (SAFE_HREF_RE.test(m[10]!))
+      pushMarked(m[9]!, [{ type: "link", attrs: { href: m[10] } }])
+    else pushText(m[0])
     last = m.index + m[0].length
   }
   pushText(text.slice(last))
   return nodes
 }
 
+// El markdown puede venir del modelo o pegado: sin `javascript:` ni otros esquemas.
+const SAFE_HREF_RE = /^(?:https?:|mailto:|[^:]*$)/i
 const FENCE_RE = /^```(.*)$/
 const HEADING_RE = /^(#{1,6})\s+(.*)$/
 const HR_RE = /^(-{3,}|\*{3,}|_{3,})\s*$/
@@ -311,7 +322,9 @@ function listItems(lines: string[], start: number, itemRe: RegExp): [Node[], num
   let i = start
   while (i < lines.length && itemRe.test(lines[i])) {
     const head = lines[i]
-    const content = [{ type: "paragraph", content: parseInline(lines[i].replace(itemRe, "")) }]
+    const content: Node[] = [
+      { type: "paragraph", content: parseInline(lines[i].replace(itemRe, "")) },
+    ]
     i++
     // Líneas de continuación indentadas (paste de ChatGPT/Claude: `1. ítem` + `   más texto`)
     // y los blanks intermedios entran al MISMO listItem — cortar acá partía la lista en un
@@ -327,6 +340,16 @@ function listItems(lines: string[], start: number, itemRe: RegExp): [Node[], num
       }
       if (itemRe.test(lines[i])) break
       if (!/^(	| {2,})/.test(lines[i])) break
+      const indent = lines[i].match(/^\s*/)![0]
+      const first = lines[i].slice(indent.length)
+      if (BULLET_RE.test(first) || ORDERED_RE.test(first)) {
+        // Sublista: se toma todo lo que cuelga de esa sangría y se parsea como bloques.
+        const nested: string[] = []
+        while (i < lines.length && (lines[i].startsWith(indent) || !lines[i].trim()))
+          nested.push(lines[i++].slice(indent.length))
+        content.push(...parseBlocks(nested.join("\n")))
+        continue
+      }
       content.push({
         type: "paragraph",
         content: parseInline(lines[i].replace(/^(	| {2,})/, "")),
@@ -487,50 +510,6 @@ function parseBlocks(text: string): Node[] {
 
 export function markdownToDoc(text: string): TiptapDoc {
   return { type: "doc", content: parseBlocks(text) }
-}
-
-// Attrs que el editor rellena solo: perderlos no cambia nada visible.
-const DEFAULT_ATTRS: Record<string, unknown> = { colspan: 1, rowspan: 1, start: 1, alt: "" }
-
-// Forma comparable de un nodo, sin lo que da igual perder.
-function canon(n: Node): unknown {
-  const attrs = Object.entries(n.attrs ?? {})
-    // height de imagen es sólo caché para CLS: se re-mide en onLoad.
-    .filter(
-      ([k, v]) => v != null && DEFAULT_ATTRS[k] !== v && !(n.type === "image" && k === "height"),
-    )
-    .toSorted(([a], [b]) => a.localeCompare(b))
-  const marks = keptMarks(n)
-    .map((m) => m.type)
-    .toSorted()
-  // Sin la URL linkeada, sus vecinos tienen las mismas marks y el parser los devuelve en un solo texto.
-  const children: Node[] = []
-  for (const c of n.content ?? []) {
-    // ponytail: las líneas en blanco (párrafos vacíos) no cuentan como pérdida.
-    if (c.type === "paragraph" && !c.content?.length) continue
-    const prev = children.at(-1)
-    if (prev?.type === "text" && c.type === "text" && markKey(prev) === markKey(c))
-      children[children.length - 1] = { ...prev, text: `${prev.text}${c.text}` }
-    else children.push({ ...c, marks: c.marks && keptMarks(c) })
-  }
-  return [n.type, n.text, attrs, marks, children.map(canon)]
-}
-
-// Una URL linkeada a sí misma la vuelve a pintar PlainUrlLinks.
-const keptMarks = (n: Node) =>
-  (n.marks ?? []).filter((m) => !(m.type === "link" && m.attrs?.href === n.text))
-
-const markKey = (n: Node) =>
-  keptMarks(n)
-    .map((m) => m.type)
-    .toSorted()
-    .join()
-
-// ¿Se pierde algo si el cuerpo sale a Markdown y vuelve? Comparar el round-trip, y no una lista de
-// nodos prohibidos, cubre también lo que el editor sume mañana.
-export function markdownLoses(doc: TiptapDoc): boolean {
-  const back = markdownToDoc(docToMarkdown(doc))
-  return JSON.stringify(canon(doc as Node)) !== JSON.stringify(canon(back as Node))
 }
 
 // Descarga cliente-side pura (notes/03). Sin pantalla ni tabla nueva.
