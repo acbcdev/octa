@@ -90,6 +90,7 @@ function fourLines() {
 }
 
 const summary = async () => within(await section()).getByRole("group", { name: "Total" })
+const breakdown = async () => within(await section()).getByRole("group", { name: "Desglose" })
 const value = (region: HTMLElement, term: string) =>
   within(region).getByText(term, { selector: "dt" }).nextElementSibling!
 
@@ -103,7 +104,7 @@ test("muestra ganancia y valor en USD y COP, y el porcentaje, con el color de la
   const cop = within(total).getByText("+COP$858.000")
   expect(cop.closest(".text-signal, .text-destructive")).toBeNull()
   expect(total).toHaveTextContent("+28%")
-  expect(value(total, "Valor")).toHaveTextContent("$660,00COP$2.442.000")
+  expect(value(total, "Valor").parentElement).toHaveTextContent("$660,00COP$2.442.000")
 })
 
 test("con COP como moneda principal va en rojo si se pierde en COP aunque en USD se gane", async () => {
@@ -121,18 +122,50 @@ test("con COP como moneda principal va en rojo si se pierde en COP aunque en USD
 
 const pesos = (text: string) => Number(text.replace("−", "-").replace(/[^\d-]/g, ""))
 const LINES = ["Activo sin vender", "Dólar sin vender", "Vendido", "Dividendos"]
+const inPesos = () => setStored("bita-currency", "cop")
 
-test("las líneas del desglose suman la ganancia total", async () => {
+test("en USD el desglose no habla del dólar y suma la ganancia", async () => {
   fourLines()
   open()
 
-  const total = await summary()
-  const lines = LINES.map((term) => value(total, term).textContent!)
-  expect(lines).toEqual(["+COP$222.000", "−COP$180.000", "+COP$740.000", "+COP$76.000"])
+  const lines = await breakdown()
+  expect(lines.textContent).toBe("Sin vender+$60,00Vendido+$200,00Dividendos+$20,00")
+  expect(value(await summary(), "Ganancia")).toHaveTextContent("+$280,00")
+})
+
+test("en USD las líneas suman la ganancia que se ve, aunque cada una se redondee", async () => {
+  // Sin vender 0,004 × 3 acciones de fracción: redondeadas por separado faltaría un centavo.
+  db.assets = [priced({ id: "a", name: "Apple", price: 110.0004 })]
+  db.operations = [
+    buy("a", 10, 100),
+    sell("a", 4, 150.001, { day: "2026-02-01" }),
+    dividend("a", 20.004, { day: "2026-03-01" }),
+  ]
+  open()
+
+  const box = await breakdown()
+  const amount = (text: string) =>
+    Number(
+      text
+        .replace("−", "-")
+        .replace(/[^\d,-]/g, "")
+        .replace(",", "."),
+    )
+  const sum = [...box.querySelectorAll("dd")].reduce((n, dd) => n + amount(dd.textContent!), 0)
+  const gain = value(await summary(), "Ganancia").firstChild!.textContent!
+  expect(sum).toBeCloseTo(amount(gain), 6)
+})
+
+test("en COP las líneas del desglose suman la ganancia total", async () => {
+  fourLines()
+  open()
+  inPesos()
+
+  const box = await breakdown()
+  const lines = LINES.map((term) => value(box, term).textContent!)
+  expect(lines).toEqual(["+$222.000", "−$180.000", "+$740.000", "+$76.000"])
   const sum = lines.reduce((n, line) => n + pesos(line), 0)
-  expect(sum).toBe(
-    pesos(within(total).getByText(/^[+−]COP\$/, { selector: "p > span" }).textContent!),
-  )
+  expect(sum).toBe(pesos(value(await summary(), "Ganancia").firstChild!.textContent!))
 })
 
 // Cifras con fracciones de peso: redondeadas una por una, las líneas no daban el total.
@@ -148,14 +181,13 @@ test.each([
   ]
   trm.rate = () => 3700.0007
   open()
+  inPesos()
 
-  const total = await summary()
-  const sum = LINES.flatMap((term) => within(total).queryByText(term, { selector: "dt" }) ?? [])
+  const box = await breakdown()
+  const sum = LINES.flatMap((term) => within(box).queryByText(term, { selector: "dt" }) ?? [])
     .map((title) => pesos(title.nextElementSibling!.textContent!))
     .reduce((a, b) => a + b, 0)
-  expect(sum).toBe(
-    pesos(within(total).getByText(/^[+−]COP\$/, { selector: "p > span" }).textContent!),
-  )
+  expect(sum).toBe(pesos(value(await summary(), "Ganancia").firstChild!.textContent!))
 })
 
 test("una línea en cero no aparece", async () => {
@@ -164,11 +196,12 @@ test("una línea en cero no aparece", async () => {
   db.operations = [buy("a", 10, 100, { rate: 3700 })]
   trm.rate = () => 3700
   open()
+  inPesos()
 
-  const total = await summary()
-  expect(value(total, "Activo sin vender")).toHaveTextContent("+COP$370.000")
+  const box = await breakdown()
+  expect(value(box, "Activo sin vender")).toHaveTextContent("+$370.000")
   for (const term of ["Dólar sin vender", "Vendido", "Dividendos"])
-    expect(within(total).queryByText(term)).not.toBeInTheDocument()
+    expect(within(box).queryByText(term)).not.toBeInTheDocument()
 })
 
 test("ganancia, valor, Vendido y Dividendos son los de la pantalla Inversiones", async () => {
@@ -188,20 +221,22 @@ test("ganancia, valor, Vendido y Dividendos son los de la pantalla Inversiones",
   )
 
   const today = await summary()
+  const lines = await breakdown()
   const screenTotal = within(screen.getByRole("region", { name: "Todo" }))
-  // La fila de la pantalla es "USD COP"; en la sección el desglose es en COP.
+  // La fila de la pantalla es "USD COP"; en la sección el desglose es en la principal.
   const cells = (name: string) =>
     within(screenTotal.getByRole("row", { name: new RegExp(`^${name}`) }))
       .getAllByRole("cell")
       .map((cell) => cell.textContent)
+  const gain = value(today, "Ganancia")
 
   expect(cells("Ganancia")).toEqual([
-    value(today, "Ganancia").textContent,
-    within(today).getByText(/^[+−]COP\$/, { selector: "p > span" }).textContent,
+    gain.firstChild!.textContent,
+    gain.nextElementSibling!.textContent,
   ])
-  expect(cells("Valor").join("")).toBe(value(today, "Valor").textContent!)
-  expect(cells("Vendido")[1]).toBe(value(today, "Vendido").textContent)
-  expect(cells("Dividendos")[1]).toBe(value(today, "Dividendos").textContent)
+  expect("Valor" + cells("Valor").join("")).toBe(value(today, "Valor").parentElement!.textContent!)
+  expect(cells("Vendido")[0]).toBe(value(lines, "Vendido").textContent)
+  expect(cells("Dividendos")[0]).toBe(value(lines, "Dividendos").textContent)
 })
 
 // Una unidad de cada uno, comprada a $10 con la TRM de hoy (4.000). El valor total es $1.000.
@@ -219,36 +254,145 @@ function sevenAssets() {
 
 const rows = async () => within(await section()).getAllByRole("listitem")
 
-test("lista los 5 Activos de mayor valor y junta el resto en 'N más'", async () => {
-  sevenAssets()
+const names = async () =>
+  (await rows()).map((row) => row.querySelector("[title]")!.getAttribute("title"))
+
+// Diez Activos, una unidad de cada uno a $10: valen de 100 (A) a 10 (J).
+function tenAssets() {
+  db.assets = [..."ABCDEFGHIJ"].map((name, i) =>
+    priced({ id: name, symbol: name, name, price: 100 - i * 10 }),
+  )
+  db.operations = db.assets.map((a) => buy(a.id, 1, 10))
+  trm.rate = () => 4000
+}
+
+// El ancho que mide la lista y el gráfico: jsdom no tiene layout.
+function measure(width: number) {
+  const original = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    constructor(private notify: ResizeObserverCallback) {}
+    observe() {
+      this.notify([{ contentRect: { width, height: 200 } } as ResizeObserverEntry], this)
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  onTestFinished(() => void (globalThis.ResizeObserver = original))
+}
+
+test("la lista son dos filas de Activos, de mayor a menor valor, y el resto en '+N más'", async () => {
+  tenAssets()
   open()
 
-  expect((await rows()).map((row) => row.textContent)).toEqual([
-    "Apple$400,00+$390,0040%",
-    "Broadcom$250,00+$240,0025%",
-    "Costco$150,00+$140,0015%",
-    "Disney$100,00+$90,0010%",
-    "eBay$50,00+$40,005%",
-    "2 más5%",
-  ])
-  expect(screen.getByRole("link", { name: /^Inversiones ?8 activos$/ })).toBeInTheDocument()
-  // En mobile la fila no muestra el valor.
-  expect(screen.getByText("$400,00")).toHaveClass("max-md:hidden")
+  expect(await names()).toEqual([..."ABCDEFGH"])
+  expect((await rows())[0].textContent).toBe("A18,2%$100,00+900%+$90,00")
+  expect(screen.getByRole("link", { name: "+2 más" })).toHaveAttribute("href", "/investments")
 })
 
-test("la barra reparte el valor total por Activo, sin color", async () => {
-  sevenAssets()
+test("en angosto son dos columnas: cuatro Activos", async () => {
+  measure(340)
+  tenAssets()
   open()
 
-  await section()
-  const bar = document.querySelector("[data-slot=allocation]")!
-  const parts = [...bar.children] as HTMLElement[]
-  const shares = parts.map((part) => Number(part.style.flexGrow))
-  for (const [i, share] of [0.4, 0.25, 0.15, 0.1, 0.05, 0.05].entries())
-    expect(shares[i]).toBeCloseTo(share)
-  expect(shares).toHaveLength(6)
-  // Sólo tinta sobre la card (ADR 0023).
-  for (const part of parts) expect(part.getAttribute("style")).toContain("var(--foreground)")
+  expect(await names()).toEqual([..."ABCD"])
+  expect(screen.getByRole("link", { name: "+6 más" })).toBeInTheDocument()
+})
+
+test("ordenar cambia cuáles entran; Recuperar pone primero el más cercano a su costo", async () => {
+  // A gana; B debe subir 100% y C 25% para recuperar lo que costaron.
+  db.assets = [
+    priced({ id: "A", symbol: "A", name: "A", price: 30 }),
+    priced({ id: "B", symbol: "B", name: "B", price: 50 }),
+    priced({ id: "C", symbol: "C", name: "C", price: 8 }),
+  ]
+  db.operations = [buy("A", 1, 10), buy("B", 1, 100), buy("C", 1, 10)]
+  open()
+
+  const region = within(await section())
+  expect(await names()).toEqual(["B", "A", "C"])
+  fireEvent.click(region.getByRole("button", { name: "Ganancia" }))
+  expect(await names()).toEqual(["A", "C", "B"])
+  fireEvent.click(region.getByRole("button", { name: "Recuperar" }))
+  expect(await names()).toEqual(["C", "B", "A"])
+  const [c, b, a] = await rows()
+  expect(c).toHaveTextContent("sube +25%")
+  expect(b).toHaveTextContent("sube +100%")
+  expect(a).not.toHaveTextContent("sube")
+})
+
+const picked = async () => within(await section()).getByRole("radio", { checked: true }).textContent
+
+test("cada visita abre la vista siguiente, aunque se haya elegido a mano", async () => {
+  fourLines()
+  localStorage.removeItem("octa:investments-today-view")
+  // renderApp borra localStorage, que entre visitas reales se conserva.
+  const visit = async () => {
+    const next = localStorage.getItem("octa:investments-today-view")
+    cleanup()
+    open()
+    if (next) localStorage.setItem("octa:investments-today-view", next)
+    return picked()
+  }
+
+  expect(await visit()).toBe("Lista")
+  expect(await visit()).toBe("Dispersión")
+  expect(await visit()).toBe("Mapa")
+  expect(await visit()).toBe("Lista")
+  fireEvent.click(within(await section()).getByRole("radio", { name: "Dispersión" }))
+  expect(await visit()).toBe("Mapa")
+})
+
+test("la dispersión pone cada Activo como un link a su detalle", async () => {
+  measure(700)
+  tenAssets()
+  open()
+
+  fireEvent.click(within(await section()).getByRole("radio", { name: "Dispersión" }))
+
+  const links = (await rows()).map((row) => within(row).getByRole("link"))
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(
+    [..."ABCDEFGHIJ"].map((id) => `/investments/${id}`),
+  )
+})
+
+test("el mapa da un tile a los 9 Activos más grandes si sobra más de uno", async () => {
+  measure(700)
+  tenAssets()
+  db.assets.push(priced({ id: "K", symbol: "K", name: "K", price: 5 }))
+  db.operations.push(buy("K", 1, 10))
+  open()
+
+  fireEvent.click(within(await section()).getByRole("radio", { name: "Mapa" }))
+
+  expect((await rows()).map((row) => within(row).getByRole("link").getAttribute("href"))).toEqual(
+    [..."ABCDEFGHI"].map((id) => `/investments/${id}`),
+  )
+  expect(screen.getByRole("link", { name: /^\+2/ })).toHaveAttribute("href", "/investments")
+})
+
+test("en Hoy las flechas y Enter sobre los controles de la sección no son de Repaso", async () => {
+  fourLines()
+  renderApp(
+    <main>
+      <Review />
+    </main>,
+  )
+  const region = within(await section())
+  const controls = [
+    region.getByRole("radio", { name: "Lista" }),
+    region.getByRole("button", { name: "Valor" }),
+  ]
+
+  // Los atajos de Repaso escuchan en document: ahí no tiene que llegar nada.
+  const heard = vi.fn()
+  document.addEventListener("keydown", heard)
+  onTestFinished(() => document.removeEventListener("keydown", heard))
+  for (const control of controls) {
+    act(() => control.focus())
+    for (const key of ["Enter", "ArrowLeft", "ArrowRight"])
+      fireEvent.keyDown(control, { key, code: key })
+  }
+  expect(heard).not.toHaveBeenCalled()
 })
 
 test("tocar un Activo abre su detalle en Inversiones", async () => {
@@ -266,24 +410,20 @@ test("tocar un Activo abre su detalle en Inversiones", async () => {
   expect(within(detail).getByRole("row", { name: /Ganancia/ })).toHaveTextContent("+COP$858.000")
 })
 
-test("sin precios lista cantidad y costo promedio, sin totales ni barra ni ceros", async () => {
-  const names = ["Apple", "Broadcom", "Costco", "Disney", "eBay", "Ford"]
-  db.assets = names.map((name) => asset({ id: name, symbol: name, name }))
+test("sin precios lista cantidad y costo promedio en dos filas, sin totales ni ceros", async () => {
+  const held = [..."ABCDEFGHIJ"]
+  db.assets = held.map((name) => asset({ id: name, symbol: name, name }))
   // Cada uno cuesta menos que el anterior.
-  db.operations = names.flatMap((name, i) => [buy(name, 2, 100 - i), buy(name, 2, 200 - i)])
+  db.operations = held.flatMap((name, i) => [buy(name, 2, 100 - i), buy(name, 2, 200 - i)])
   open()
 
   const region = await section()
-  expect((await rows()).map((row) => row.textContent)).toEqual([
-    "Apple4 a $150,00",
-    "Broadcom4 a $149,00",
-    "Costco4 a $148,00",
-    "Disney4 a $147,00",
-    "eBay4 a $146,00",
-    "1 más",
-  ])
+  const texts = (await rows()).map((row) => row.textContent)
+  expect(texts).toHaveLength(9)
+  expect(texts[0]).toBe("A4 a $150,00")
+  expect(texts.at(-1)).toBe("+2 más")
   expect(within(region).queryByRole("group", { name: "Total" })).not.toBeInTheDocument()
-  expect(region.querySelector("[data-slot=allocation]")).toBeNull()
+  expect(within(region).queryByRole("radio")).not.toBeInTheDocument()
   expect(region).not.toHaveTextContent("COP$0")
   expect(region).not.toHaveTextContent("%")
 })
@@ -374,8 +514,8 @@ test("un Activo con historial incompleto queda fuera del total y se nombra al la
   const total = await summary()
   expect(total).toHaveTextContent("sin Alphabet")
   expect(value(total, "Ganancia")).toHaveTextContent("+$280,00")
-  expect(value(total, "Valor")).toHaveTextContent("COP$2.442.000")
-  expect((await rows()).map((row) => row.textContent)).toEqual(["Apple$660,00+$280,00100%"])
+  expect(value(total, "Valor").parentElement).toHaveTextContent("COP$2.442.000")
+  expect((await rows()).map((row) => row.textContent)).toEqual(["Apple100%$660,00+28%+$280,00"])
   expect(screen.getByRole("link", { name: /^Inversiones ?2 activos$/ })).toBeInTheDocument()
 })
 
@@ -397,8 +537,8 @@ test("mientras carga muestra un skeleton con la forma de la sección", async () 
     return document.querySelector("[data-slot=investments-skeleton]")
   }
   localStorage.setItem("octa:sample", sample)
-  // Ocho Activos: cinco filas y "N más".
-  expect(loading(<InvestmentsToday />)!.querySelectorAll("li")).toHaveLength(6)
+  // Ocho Activos: dos filas de cuatro.
+  expect(loading(<InvestmentsToday />)!.querySelectorAll("li")).toHaveLength(8)
   cleanup()
   // Y en el skeleton de todo Hoy.
   expect(loading(<Review />)).not.toBeNull()
@@ -447,9 +587,11 @@ test("no muestra el cambio del día: la sección es sólo esto", async () => {
   expect((await section()).textContent).toBe(
     "Inversiones1 activo" +
       "Actualizar precios10 mar., 2:42 p.m.Todos" +
-      "Ganancia+$280,00+COP$858.000+28%" +
-      "Activo sin vender+COP$222.000Dólar sin vender−COP$180.000Vendido+COP$740.000Dividendos+COP$76.000" +
       "Valor$660,00COP$2.442.000" +
-      "Apple$660,00+$280,00100%",
+      "Ganancia+$280,00+28%+COP$858.000" +
+      "ListaDispersiónMapa" +
+      "ValorGananciaRecuperar" +
+      "Apple100%$660,00+28%+$280,00" +
+      "Sin vender+$60,00Vendido+$200,00Dividendos+$20,00",
   )
 })

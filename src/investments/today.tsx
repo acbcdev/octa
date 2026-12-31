@@ -1,35 +1,51 @@
 import { useCurrency } from "@/investments/currency"
-import { useId } from "react"
+import { useEffect, useId, useState } from "react"
 import { Link } from "react-router-dom"
-import { route, ROUTES } from "@/routes"
+import { ROUTES, route } from "@/routes"
 import { CircleAlert, RotateCw } from "lucide-react"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { cn } from "@/core/lib/utils"
 import { store } from "@/core/store"
 import { Button } from "@/core/ui/button"
 import { Card } from "@/core/ui/card"
+import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import {
   heldText,
   money,
   percent,
   pricesAt,
-  share,
   shortDay,
   signed,
   tone,
+  type Cur,
 } from "@/investments/format"
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
 import { Excluded, FOCUS } from "@/investments/overview"
 import { held, type Holding, type Portfolio } from "@/investments/portfolio"
+import { keepKeys, TodayList } from "@/investments/today-list"
+import { TodayMap } from "@/investments/today-map"
+import { TodayScatter } from "@/investments/today-scatter"
 import { InvestmentsSkeleton } from "@/shell/skeletons"
 
-const TOP = 5
-// Una sola tinta, más clara cuanto más chica la parte; la última es la de "N más" (ADR 0023).
-const INK = [92, 70, 52, 38, 28, 20].map((p) => ({
-  background: `color-mix(in oklab, var(--foreground) ${p}%, var(--card))`,
-}))
-const ROW = "flex min-h-11 items-center gap-3 rounded-lg px-3 hover:bg-muted active:bg-track"
+const ROW = "flex h-full min-w-0 flex-col rounded-lg bg-muted p-3 hover:bg-track"
+const VIEWS = { list: "Lista", scatter: "Dispersión", map: "Mapa" } as const
+type View = keyof typeof VIEWS
+// La vista que toca en la próxima visita.
+const NEXT_VIEW = "octa:investments-today-view"
+
+// Un Activo que hoy se tiene y del que se sabe cuánto vale, en la moneda principal.
+export type Row = {
+  asset: Holding["asset"]
+  value: number
+  gain: number
+  // Rendimiento sobre todo lo pagado por el Activo, en %.
+  pct: number
+  // Parte del valor total, en %.
+  weight: number
+  // Cuánto debe subir para recuperar el costo de lo que se tiene, en %. 0 = ya lo recuperó.
+  need: number
+}
 
 // La sección de Inversiones en Hoy: cuánto se ganó y dónde está la plata.
 export function InvestmentsToday() {
@@ -94,157 +110,214 @@ function Section() {
           </Button>
         </div>
       </div>
-      {/* Por el ancho de la sección y no el de la ventana: el panel del Agente la angosta. */}
-      <Card className="grid gap-x-12 gap-y-6 p-6 max-md:p-4 @3xl:grid-cols-[17rem_minmax(0,1fr)]">
-        <Totals total={total} excluded={excluded} />
-        <Allocation holdings={holdings} whole={total.value?.cop ?? 0} />
-      </Card>
+      <Summary holdings={holdings} total={total} excluded={excluded} />
     </section>
   )
 }
 
-// La cuenta: las líneas suman la ganancia de arriba. Sin precios no hay ni totales ni ceros.
-function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
-  const { total: gain, unrealized, value, realized, dividends, bought, open } = total
-  const [first, second] = useCurrency()
-  if (!gain || !unrealized) return null
-  const lines = [
-    ["Activo sin vender", unrealized.asset],
-    ["Dólar sin vender", unrealized.dollar],
-    ["Vendido", realized.cop],
-    ["Dividendos", dividends.cop],
-  ] as const
+function rowsOf(holdings: Holding[], cur: Cur): Row[] {
+  const known = holdings.flatMap(({ asset, position: p }) =>
+    !p.incomplete && p.quantity > 0 && p.value && p.total
+      ? [{ asset, value: p.value[cur], gain: p.total[cur], cost: p.cost[cur], paid: p.bought[cur] }]
+      : [],
+  )
+  const whole = known.reduce((n, r) => n + r.value, 0)
+  return known
+    .filter((r) => r.value > 0)
+    .map(({ asset, value, gain, cost, paid }) => ({
+      asset,
+      value,
+      gain,
+      pct: (gain / paid) * 100,
+      weight: (value / whole) * 100,
+      need: Math.max(0, (cost / value - 1) * 100),
+    }))
+    .toSorted((a, b) => b.value - a.value)
+}
+
+const BODIES = { list: TodayList, scatter: TodayScatter, map: TodayMap }
+const ORDER = Object.keys(VIEWS) as View[]
+
+// Cada visita abre la vista que sigue a la que quedó a la vista la última vez.
+function useRotatingView(shown: boolean) {
+  const [view, setView] = useState<View>(
+    () => ORDER.find((v) => v === localStorage.getItem(NEXT_VIEW)) ?? "list",
+  )
+  useEffect(() => {
+    if (shown) localStorage.setItem(NEXT_VIEW, ORDER[(ORDER.indexOf(view) + 1) % ORDER.length])
+  }, [shown, view])
+  return [view, setView] as const
+}
+
+function Summary({
+  holdings,
+  total,
+  excluded,
+}: Pick<Portfolio, "holdings" | "total" | "excluded">) {
+  const [first] = useCurrency()
+  const rows = rowsOf(holdings, first)
+  const [view, setView] = useRotatingView(rows.length > 0)
+  const Body = BODIES[view]
+  // Sin precios no se sabe cuánto vale nada: se lista lo que se tiene.
+  const unpriced = total.value ? [] : holdings.filter(held)
 
   return (
-    <div role="group" aria-label="Total" className="flex flex-col">
-      <dl>
+    // Por el ancho de la sección y no el de la ventana: el panel del Agente la angosta.
+    <Card className="gap-4 p-6 max-md:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Totals total={total} excluded={excluded} />
+        {rows.length > 0 && (
+          <ToggleGroup
+            type="single"
+            value={view}
+            onValueChange={(next) => next && setView(next as View)}
+            onKeyDown={keepKeys}
+            aria-label="Vista"
+            className="gap-1 rounded-pill bg-background p-1"
+          >
+            {Object.entries(VIEWS).map(([key, title]) => (
+              <ToggleGroupItem key={key} value={key} className="h-7 px-3">
+                {title}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
+      </div>
+      {rows.length > 0 && (
+        <div className="h-56 max-md:h-72">
+          <Body rows={rows} />
+        </div>
+      )}
+      {unpriced.length > 0 && <Unpriced holdings={unpriced} />}
+      <Breakdown total={total} />
+    </Card>
+  )
+}
+
+// Cuánto vale y cuánto se ganó. Sin precios no hay ni totales ni ceros.
+function Totals({ total, excluded }: Pick<Portfolio, "total" | "excluded">) {
+  const { total: gain, value, bought, open } = total
+  const [first, second] = useCurrency()
+  if (!gain) return null
+  // Sin nada en la mano el valor es cero por definición: no se muestra.
+  const worth = open ? value : null
+
+  return (
+    <div
+      role="group"
+      aria-label="Total"
+      className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2"
+    >
+      {worth && (
+        <dl>
+          <dt className="sr-only">Valor</dt>
+          <dd
+            className={cn(
+              "font-mono font-light tracking-tighter break-all tabular-nums",
+              // Un monto largo baja de tamaño en vez de partirse en dos.
+              money(worth[first], first).length > 10
+                ? "text-3xl max-md:text-2xl"
+                : "text-4xl max-md:text-3xl",
+            )}
+          >
+            {money(worth[first], first)}
+          </dd>
+          <dd className="mono-dim text-xs">{money(worth[second], second)}</dd>
+        </dl>
+      )}
+      <dl className={cn(worth && "border-l pl-5 max-md:border-l-0 max-md:pl-0")}>
         <dt className="sr-only">Ganancia</dt>
-        {/* La misma letra que el total de la pantalla Inversiones. */}
         <dd
           className={cn(
-            "font-mono text-2xl font-semibold tracking-tight whitespace-nowrap",
+            "font-mono font-medium tracking-tight break-all tabular-nums",
+            worth ? "text-lg" : "text-3xl",
             tone(gain[first]),
           )}
         >
           {signed(gain[first], first)}
+          {bought[first] > 0 && (
+            <span className="ml-2 text-sm">{percent(gain[first], bought[first])}</span>
+          )}
         </dd>
+        <dd className="mono-dim text-xs">{signed(gain[second], second)}</dd>
       </dl>
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono text-muted-foreground">
-        <span>{signed(gain[second], second)}</span>
-        {bought[first] > 0 && <span>{percent(gain[first], bought[first])}</span>}
-        <Excluded names={excluded} />
-      </p>
-      <dl className="mt-6">
-        {lines
-          .filter(([, n]) => n !== 0)
-          .map(([title, n]) => (
-            <div key={title} className="flex h-8 items-center justify-between gap-3">
-              <dt className="text-muted-foreground">{title}</dt>
-              <dd className="font-mono text-xs">{signed(n, "cop")}</dd>
-            </div>
-          ))}
-      </dl>
-      {/* Sin nada en la mano el valor es cero por definición: no se muestra. */}
-      {open && value && (
-        <dl className="mt-auto flex items-baseline justify-between gap-3 border-t pt-4">
-          <dt className="font-medium">Valor</dt>
-          <dd className="text-right font-mono">
-            <span className="block whitespace-nowrap">{money(value[first], first)}</span>
-            <span className="mono-dim mt-1 block">{money(value[second], second)}</span>
-          </dd>
-        </dl>
-      )}
+      <Excluded names={excluded} />
     </div>
   )
 }
 
-const worth = ({ position: p }: Holding) => (p.incomplete ? 0 : (p.value?.cop ?? 0))
+const cents = (n: number) => Math.round(n * 100) / 100
 
-// Dónde está la plata: la barra y los Activos de mayor valor. `whole` = valor total en COP; en cero
-// no se sabe cuánto vale nada, y se lista lo que se tiene como viene: lo que más costó primero.
-function Allocation({ holdings, whole }: { holdings: Holding[]; whole: number }) {
-  const listed = whole
-    ? holdings.filter((h) => worth(h) > 0).toSorted((a, b) => worth(b) - worth(a))
-    : holdings.filter(held)
-  if (listed.length === 0) return null
-  const shown = listed.slice(0, TOP)
-  const rest = listed.slice(TOP)
-  const restWorth = rest.reduce((n, h) => n + worth(h), 0)
-  const parts = [...shown.map(worth), ...(rest.length ? [restWorth] : [])]
-
-  return (
-    // Sin totales al lado, la lista ocupa toda la card.
-    <div className={cn("min-w-0", !whole && "@3xl:col-span-2")}>
-      {whole > 0 && (
-        <div aria-hidden data-slot="allocation" className="mb-4 flex h-3 gap-0.5">
-          {parts.map((part, i) => (
-            <span
-              key={i}
-              className="min-w-0.5 rounded-xs"
-              style={{ ...INK[i], flexGrow: part / whole, flexBasis: 0 }}
-            />
-          ))}
-        </div>
-      )}
-      <ul className="-mx-3">
-        {shown.map((holding, i) => (
-          <li key={holding.asset.id}>
-            <AssetRow holding={holding} ink={INK[i]} whole={whole} />
-          </li>
-        ))}
-        {rest.length > 0 && (
-          <li>
-            <Link to={ROUTES.investments} className={cn(ROW, "text-muted-foreground", FOCUS)}>
-              {whole > 0 && <Swatch ink={INK[TOP]} />}
-              <span className="flex-1">{rest.length} más</span>
-              {whole > 0 && <span className="font-mono text-xs">{share(restWorth, whole)}</span>}
-            </Link>
-          </li>
-        )}
-      </ul>
-    </div>
-  )
-}
-
-type Ink = (typeof INK)[number]
-
-const Swatch = ({ ink }: { ink: Ink }) => (
-  <span aria-hidden className="size-2.5 shrink-0 rounded-xs" style={ink} />
-)
-
-function AssetRow({
-  holding: { asset, position: p },
-  ink,
-  whole,
-}: {
-  holding: Holding
-  ink: Ink
-  whole: number
-}) {
+// Las líneas suman la ganancia, en la moneda principal. Lo que hizo el dólar sólo existe en pesos.
+function Breakdown({ total }: Pick<Portfolio, "total">) {
+  const { unrealized, realized, dividends, total: gain } = total
   const [first] = useCurrency()
-  const own = p.incomplete ? null : p
+  if (!unrealized || !gain) return null
+  const all: [string, number][] =
+    first === "usd"
+      ? [
+          ["Sin vender", unrealized.usd],
+          ["Vendido", realized.usd],
+          ["Dividendos", dividends.usd],
+        ]
+      : [
+          ["Activo sin vender", unrealized.asset],
+          ["Dólar sin vender", unrealized.dollar],
+          ["Vendido", realized.cop],
+          ["Dividendos", dividends.cop],
+        ]
+  // Menos de un centavo no es una cifra.
+  const lines = all.filter(([, n]) => Math.abs(n) >= 0.005)
+  // En pesos las partes ya vienen enteras. En dólares, redondeadas una por una pueden no dar el total
+  // que se ve: la diferencia va a la primera línea.
+  if (first === "usd" && lines.length > 0) {
+    const rest = lines.slice(1).reduce((sum, [, n]) => sum + cents(n), 0)
+    lines[0] = [lines[0][0], cents(cents(gain.usd) - rest)]
+  }
+
   return (
-    <Link to={route.investments(asset.id)} className={cn(ROW, FOCUS)}>
-      {whole > 0 && <Swatch ink={ink} />}
-      <span className="min-w-0 flex-1 truncate font-medium">{asset.name}</span>
-      {!whole && own && <span className="mono-dim">{heldText(own)}</span>}
-      {!whole && !own && <span className="text-xs text-destructive">Historial incompleto</span>}
-      {own?.value && own.total && (
-        <>
-          <span className="font-mono text-xs text-muted-foreground max-md:hidden">
-            {money(own.value[first], first)}
-          </span>
-          <span
-            className={cn(
-              "min-w-28 text-right font-mono text-xs whitespace-nowrap",
-              tone(own.total[first]),
+    <div role="group" aria-label="Desglose">
+      <dl className="flex flex-wrap gap-x-10 gap-y-3 border-t pt-4">
+        {lines.map(([title, n]) => (
+          <div key={title}>
+            <dt className="text-xs text-muted-foreground">{title}</dt>
+            <dd className="font-mono text-sm tabular-nums">{signed(n, first)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+function Unpriced({ holdings }: { holdings: Holding[] }) {
+  // Dos filas de cuatro, como la lista con precios.
+  const rest = holdings.length - 8
+  return (
+    <ul className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+      {holdings.slice(0, 8).map(({ asset, position: p }) => (
+        <li key={asset.id} className="min-w-0">
+          <Link to={route.investments(asset.id)} className={cn(ROW, FOCUS)}>
+            <span className="truncate text-sm font-medium" title={asset.name}>
+              {asset.name}
+            </span>
+            {p.incomplete ? (
+              <span className="truncate text-xs text-destructive">Historial incompleto</span>
+            ) : (
+              <span className="mono-dim truncate text-xs">{heldText(p)}</span>
             )}
+          </Link>
+        </li>
+      ))}
+      {rest > 0 && (
+        <li className="col-span-full">
+          <Link
+            to={ROUTES.investments}
+            className={cn(ROW, "items-center text-xs text-muted-foreground", FOCUS)}
           >
-            {signed(own.total[first], first)}
-          </span>
-          <span className="w-12 text-right font-mono text-xs">{share(own.value.cop, whole)}</span>
-        </>
+            +{rest} más
+          </Link>
+        </li>
       )}
-    </Link>
+    </ul>
   )
 }

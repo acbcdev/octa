@@ -163,7 +163,7 @@ export function SidebarGroupSkeleton({
   )
 }
 
-// La sección de Inversiones: cabecera, la cuenta a la izquierda y la barra con su lista a la derecha.
+// La sección de Inversiones: cabecera, la cuenta, dos filas de Activos y el desglose.
 // Sólo si la última carga la tenía: quien no invirtió no ve un hueco que después desaparece.
 export function InvestmentsSkeleton() {
   const count = readSample().investments
@@ -178,35 +178,23 @@ export function InvestmentsSkeleton() {
           <Skeleton className="h-8 w-[66px] rounded-pill max-md:h-10" />
         </div>
       </div>
-      <Card className="grid gap-x-12 gap-y-6 p-6 max-md:p-4 @3xl:grid-cols-[17rem_minmax(0,1fr)]">
-        <div className="flex flex-col">
-          <Skeleton className="h-9 w-48" />
-          <Skeleton className="mt-3 h-3 w-32" />
-          <div className="mt-6 flex flex-col">
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex h-8 items-center justify-between">
-                <Skeleton className="h-3 w-28" />
-                <Skeleton className="h-3 w-16" />
-              </div>
-            ))}
-          </div>
-          <Skeleton className="mt-4 h-10 w-full" />
+      <Card className="gap-4 p-6 max-md:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Skeleton className="h-14 w-72 max-w-full" />
+          <Skeleton className="h-9 w-44 rounded-pill" />
         </div>
-        <div>
-          <Skeleton className="mb-4 h-3 w-full rounded-xs" />
-          <ul>
-            {/* Cinco Activos y "N más" como mucho. */}
-            {Array.from({ length: Math.min(count, 6) }, (_, i) => (
-              <li key={i} className="flex h-11 items-center gap-3">
-                <Skeleton className="size-2.5 rounded-xs" />
-                <Skeleton
-                  className="h-3.5"
-                  style={{ width: NAME_WIDTHS[i % NAME_WIDTHS.length] }}
-                />
+        <div className="flex h-56 flex-col gap-2 max-md:h-72">
+          <Skeleton className="h-6 w-56 rounded-pill" />
+          {/* Dos filas de Activos como mucho; lo que no entra en dos filas no se ve. */}
+          <ul className="grid min-h-0 flex-1 auto-rows-[0px] grid-cols-2 grid-rows-2 gap-2 overflow-hidden @lg:grid-cols-3 @2xl:grid-cols-4">
+            {Array.from({ length: Math.min(count, 8) }, (_, i) => (
+              <li key={i} className="overflow-hidden">
+                <Skeleton className="size-full rounded-lg" />
               </li>
             ))}
           </ul>
         </div>
+        <Skeleton className="h-9 w-full" />
       </Card>
     </div>
   )
