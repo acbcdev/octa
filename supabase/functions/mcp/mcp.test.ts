@@ -195,6 +195,22 @@ Deno.test("handler: missing, malformed or invalid Bearer token returns 401 with 
   assert.equal(sessionOpened, false)
 })
 
+Deno.test("handler: GET and DELETE return 405, because a stateless server has no stream or session", async () => {
+  const handle = makeHandler({ verifyToken: async () => ({ userId: "u1" }) })
+
+  for (const method of ["GET", "DELETE"]) {
+    const res = await handle(
+      new Request(RESOURCE_URL, {
+        method,
+        headers: { authorization: "Bearer ok", accept: "text/event-stream" },
+      }),
+    )
+    await res.body?.cancel()
+    assert.equal(res.status, 405, method)
+    assert.equal(res.headers.get("allow"), "POST, OPTIONS")
+  }
+})
+
 async function rpc(
   handle: (req: Request) => Promise<Response>,
   method: string,

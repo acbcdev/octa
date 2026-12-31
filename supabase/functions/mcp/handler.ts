@@ -202,6 +202,12 @@ export function createMcpHandler(deps: McpHandlerDeps): (req: Request) => Promis
       return unauthorizedResponse(metadataUrl, "invalid_token")
     }
 
+    // Stateless: no SSE stream to open and no session to delete. The SDK would answer
+    // GET with a stream that closes right away, and clients retry until they give up.
+    if (req.method !== "POST") {
+      return jsonResponse({ error: "method_not_allowed" }, 405, { allow: "POST, OPTIONS" })
+    }
+
     const server = createMcpServer(jwt, deps)
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
