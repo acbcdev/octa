@@ -87,7 +87,7 @@ describe("Conexiones MCP en Ajustes", () => {
       screen.getByText(/solo (aplican|están disponibles) con una cuenta Supabase/i),
     ).toBeVisible()
     expect(mockStore.oauth.listGrants).not.toHaveBeenCalled()
-    expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("radio", { name: "Claude Code" })).not.toBeInTheDocument()
   })
 
   it("en modo Supabase lista clientes con origen, fecha y scopes", async () => {
@@ -123,27 +123,55 @@ describe("Conexiones MCP en Ajustes", () => {
     expect(screen.getByText("offline_access")).toBeVisible()
     expect(screen.getByText(/15 oct 2026/i)).toBeVisible()
 
-    expect(screen.getByText("Cursor")).toBeVisible()
+    expect(screen.getByText("Cursor", { selector: "p" })).toBeVisible()
     expect(screen.getByText(/2 nov 2026/i)).toBeVisible()
     expect(screen.getAllByRole("button", { name: "Revocar" })).toHaveLength(2)
     expect(mockStore.oauth.listGrants).toHaveBeenCalledTimes(1)
   })
 
-  it("muestra el comando de instalación con la URL pública", () => {
+  it("cada cliente autorizado lleva su logo, o el enchufe si no lo conocemos", async () => {
+    const grant = (name: string): OAuthGrant => ({
+      client: { id: name, name, uri: "", logoUri: "" },
+      scopes: [],
+      grantedAt: "2026-12-31T12:00:00.000Z",
+    })
+    mockStore.oauth.listGrants.mockResolvedValue([
+      grant("Google Antigravity"),
+      grant("Cliente desconocido"),
+    ])
     renderSettings()
     openMcpTab()
 
-    expect(
-      screen.getByText("claude mcp add --transport http octa https://octa.acbc.dev/mcp"),
-    ).toBeVisible()
+    const [known, unknown] = (await screen.findAllByRole("button", { name: "Revocar" })).map(
+      (button) => button.closest("div"),
+    )
+    expect(known?.querySelector("svg")).toHaveAttribute("viewBox", "0 0 16 15")
+    expect(unknown?.querySelector("svg")).toHaveClass("lucide-plug")
   })
 
-  it("muestra estado vacío cuando listGrants() devuelve []", async () => {
-    mockStore.oauth.listGrants.mockResolvedValue([])
+  it("muestra el snippet del cliente elegido", () => {
+    renderSettings()
+    openMcpTab()
+    const snippet = () => document.querySelector("pre")?.textContent
+
+    expect(snippet()).toContain("claude mcp add --transport http octa https://octa.acbc.dev/mcp")
+
+    fireEvent.click(screen.getByRole("radio", { name: "Grok" }))
+    expect(snippet()).toBe("grok mcp add -s user octa https://octa.acbc.dev/mcp")
+
+    fireEvent.click(screen.getByRole("radio", { name: "Antigravity" }))
+    expect(snippet()).toBe("agy mcp add octa https://octa.acbc.dev/mcp")
+
+    fireEvent.click(screen.getByRole("radio", { name: "Otro" }))
+    expect(snippet()).toBe("https://octa.acbc.dev/mcp")
+  })
+
+  it("sin clientes autorizados muestra el estado vacío", async () => {
     renderSettings()
     openMcpTab()
 
-    expect(await screen.findByText(/no hay clientes conectados/i)).toBeVisible()
+    expect(await screen.findByText("Sin conexiones.")).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Revocar" })).not.toBeInTheDocument()
   })
 
   it("muestra estado de error si listGrants() falla y permite reintentar", async () => {
@@ -157,7 +185,7 @@ describe("Conexiones MCP en Ajustes", () => {
     expect(within(alert).getByText(/no pudimos cargar/i)).toBeVisible()
 
     fireEvent.click(within(alert).getByRole("button", { name: "Reintentar" }))
-    expect(await screen.findByText(/no hay clientes conectados/i)).toBeVisible()
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
     expect(mockStore.oauth.listGrants).toHaveBeenCalledTimes(2)
   })
 
@@ -212,7 +240,7 @@ describe("Conexiones MCP en Ajustes", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Revocar" })[0])
     fireEvent.click(screen.getByRole("button", { name: "Sí, revocar" }))
 
-    await screen.findByText("Cursor")
+    await screen.findByText("Cursor", { selector: "p" })
     expect(mockStore.oauth.revokeGrant).toHaveBeenCalledWith("claude-1")
     await screen.findByRole("button", { name: "Revocar" })
     expect(screen.queryByText("Claude Desktop")).not.toBeInTheDocument()

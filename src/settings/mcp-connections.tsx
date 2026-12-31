@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { useState, type ComponentType, type SVGProps } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CircleAlert, HardDrive, LoaderCircle } from "lucide-react"
+import { CircleAlert, HardDrive, Link, LoaderCircle, Plug } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/core/ui/button"
 import {
@@ -9,14 +9,108 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
 } from "@/core/ui/code-block"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
+import { Antigravity } from "@/core/ui/svgs/antigravity"
+import { ClaudeCode } from "@/core/ui/svgs/claudeCode"
+import { CodexDark } from "@/core/ui/svgs/codexDark"
+import { CodexLight } from "@/core/ui/svgs/codexLight"
+import { Gemini } from "@/core/ui/svgs/gemini"
+import { GrokDark } from "@/core/ui/svgs/grokDark"
+import { GrokLight } from "@/core/ui/svgs/grokLight"
+import { Opencode } from "@/core/ui/svgs/opencode"
+import { OpencodeDark } from "@/core/ui/svgs/opencodeDark"
+import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { useKey } from "@/core/hooks/use-key"
 import { store } from "@/core/store"
 import type { OAuthGrant } from "@/core/store/types"
+import { cn } from "@/core/lib/utils"
 import { formatOrigin } from "@/auth/format-origin"
 import { ScopePills } from "@/auth/oauth-shared"
 import { Block, Group, Page } from "@/settings/ui"
 
 const OAUTH_GRANTS_KEY = ["oauth-grants"]
+
+const SERVER_URL = "https://octa.acbc.dev/mcp"
+
+type Svg = ComponentType<SVGProps<SVGSVGElement>>
+
+// `icon` es [light, dark]; los logos a color traen uno solo.
+const SETUPS: { name: string; icon: [Svg, Svg?]; code: string }[] = [
+  {
+    name: "Claude Code",
+    icon: [ClaudeCode],
+    code: `claude mcp add --transport http octa ${SERVER_URL}\nclaude mcp login octa`,
+  },
+  {
+    name: "Codex",
+    icon: [CodexLight, CodexDark],
+    code: `codex mcp add octa --url ${SERVER_URL}\ncodex mcp login octa`,
+  },
+  { name: "Antigravity", icon: [Antigravity], code: `agy mcp add octa ${SERVER_URL}` },
+  { name: "Grok", icon: [GrokLight, GrokDark], code: `grok mcp add -s user octa ${SERVER_URL}` },
+  {
+    name: "opencode",
+    icon: [Opencode, OpencodeDark],
+    code: `opencode mcp add octa --url ${SERVER_URL} --global\nopencode mcp auth octa`,
+  },
+  {
+    name: "Gemini",
+    icon: [Gemini],
+    code: `gemini mcp add -s user --transport http octa ${SERVER_URL}`,
+  },
+  { name: "Otro", icon: [Link], code: SERVER_URL },
+]
+
+function ClientLogo({ icon: [Light, Dark], className }: { icon: [Svg, Svg?]; className?: string }) {
+  if (!Dark) return <Light className={className} aria-hidden />
+  return (
+    <>
+      <Light className={cn(className, "dark:hidden")} aria-hidden />
+      <Dark className={cn(className, "hidden dark:block")} aria-hidden />
+    </>
+  )
+}
+
+// El nombre lo declara cada cliente al registrarse: el logo es decorativo, no prueba identidad.
+function grantIcon(clientName: string): [Svg, Svg?] {
+  const name = clientName.toLowerCase()
+  return (
+    SETUPS.find((s) => s.name !== "Otro" && name.includes(s.name.split(" ")[0].toLowerCase()))
+      ?.icon ?? [Plug]
+  )
+}
+
+function ServerSetup() {
+  const [name, setName] = useState(SETUPS[0].name)
+  const { code } = SETUPS.find((s) => s.name === name) ?? SETUPS[0]
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <ToggleGroup
+        type="single"
+        value={name}
+        onValueChange={(v) => v && setName(v)}
+        className="max-w-full overflow-x-auto"
+        aria-label="Cliente"
+      >
+        {SETUPS.map(({ name: label, icon }) => (
+          <ToggleGroupItem key={label} value={label}>
+            <ClientLogo icon={icon} />
+            {label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <CodeBlock size="sm">
+        <CodeBlockContent wrap className="pe-12 break-all">
+          {code}
+        </CodeBlockContent>
+        <CodeBlockActions>
+          <CodeBlockCopyButton key={name} value={code} />
+        </CodeBlockActions>
+      </CodeBlock>
+    </div>
+  )
+}
 
 const GRANTED_AT = new Intl.DateTimeFormat("es", {
   day: "numeric",
@@ -65,11 +159,15 @@ function GrantsList({ grants }: { grants: OAuthGrant[] }) {
 
   if (grants.length === 0) {
     return (
-      <Group>
-        <Block>
-          <p className="text-sm text-muted-foreground">No hay clientes conectados.</p>
-        </Block>
-      </Group>
+      <Empty className="hatch flex-none rounded-xl py-10 ring-1 ring-foreground/10">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Plug />
+          </EmptyMedia>
+          <EmptyTitle>Sin conexiones.</EmptyTitle>
+          <EmptyDescription>Conectá un cliente desde arriba.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     )
   }
 
@@ -80,22 +178,22 @@ function GrantsList({ grants }: { grants: OAuthGrant[] }) {
         const confirming = confirmId === grant.client.id
         const revoking = revoke.isPending && revoke.variables?.clientId === grant.client.id
         return (
-          <div
-            key={grant.client.id}
-            className="flex items-start justify-between gap-4 py-3.5 max-sm:flex-col max-sm:items-stretch"
-          >
+          <div key={grant.client.id} className="flex items-start gap-3 py-3.5 max-sm:flex-wrap">
+            <ClientLogo icon={grantIcon(grant.client.name)} className="size-5 shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <p className="text-sm font-medium">{grant.client.name}</p>
                 {origin && <span className="mono-dim break-all">{origin}</span>}
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Autorizado el <span className="mono-dim">{formatDate(grant.grantedAt)}</span>
-              </p>
-              <ScopePills scopes={grant.scopes} label="Scopes otorgados" className="mt-2" />
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <p>
+                  Autorizado el <span className="mono-dim">{formatDate(grant.grantedAt)}</span>
+                </p>
+                <ScopePills scopes={grant.scopes} label="Scopes otorgados" />
+              </div>
             </div>
             {confirming ? (
-              <span className="flex shrink-0 gap-2">
+              <span className="ml-auto flex shrink-0 gap-2">
                 <Button
                   size="sm"
                   variant="destructive"
@@ -121,7 +219,7 @@ function GrantsList({ grants }: { grants: OAuthGrant[] }) {
                 size="sm"
                 variant="outline"
                 disabled={revoke.isPending}
-                className="shrink-0"
+                className="ml-auto shrink-0"
                 onClick={() => setConfirmId(grant.client.id)}
               >
                 Revocar
@@ -142,27 +240,9 @@ export function McpConnectionsPage() {
     enabled: !isLocal,
   })
 
-  const installCommand = "claude mcp add --transport http octa https://octa.acbc.dev/mcp"
-
   return (
-    <Page
-      title="Conexiones MCP"
-      desc="Clientes externos autorizados para acceder a tu cuenta mediante OAuth 2.1."
-    >
-      {!isLocal && (
-        <Group title="Claude Code">
-          <Block>
-            <CodeBlock size="sm">
-              <CodeBlockContent wrap className="pe-12 break-all">
-                {installCommand}
-              </CodeBlockContent>
-              <CodeBlockActions>
-                <CodeBlockCopyButton value={installCommand} />
-              </CodeBlockActions>
-            </CodeBlock>
-          </Block>
-        </Group>
-      )}
+    <Page title="Conexiones MCP">
+      {!isLocal && <ServerSetup />}
       {isLocal ? (
         <Group>
           <Block>
