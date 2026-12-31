@@ -9,7 +9,7 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
 } from "@/core/ui/code-block"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
 import { Antigravity } from "@/core/ui/svgs/antigravity"
 import { ClaudeCode } from "@/core/ui/svgs/claudeCode"
 import { CodexDark } from "@/core/ui/svgs/codexDark"
@@ -164,8 +164,7 @@ function GrantsList({ grants }: { grants: OAuthGrant[] }) {
           <EmptyMedia variant="icon">
             <Plug />
           </EmptyMedia>
-          <EmptyTitle>Sin conexiones.</EmptyTitle>
-          <EmptyDescription>Conectá un cliente desde arriba.</EmptyDescription>
+          <EmptyTitle>Sin conexiones.</EmptyTitle>{" "}
         </EmptyHeader>
       </Empty>
     )
