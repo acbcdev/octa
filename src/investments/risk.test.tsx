@@ -132,7 +132,8 @@ test("el detalle muestra peso, caída, deuda y acciones; el peso es el mismo que
   const apple = await riskOf("Apple")
   expect(await within(apple).findByText("Mayor caída desde 2016")).toBeInTheDocument()
   expect(row(apple, "Mayor caída desde 2016")).toHaveTextContent("−38,5%")
-  expect(apple).toHaveTextContent("3 oct 2018 – 3 ene 2019")
+  // Newer ICU versions abbreviate es-CO months with a period ("oct."), older ones without.
+  expect(apple).toHaveTextContent(/3 oct\.? 2018 – 3 ene\.? 2019/)
   expect(row(apple, "Peso en el portafolio")).toHaveTextContent("25%")
   expect(row(apple, "Deuda de largo plazo")).toHaveTextContent("2 años de caja libre")
   expect(row(apple, "Acciones en circulación, 5 años")).toHaveTextContent("+0%")
