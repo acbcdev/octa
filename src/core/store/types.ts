@@ -1,4 +1,5 @@
 import type {
+  Account,
   Asset,
   Database,
   DueItem,
@@ -9,6 +10,7 @@ import type {
   Habit,
   HabitLog,
   ImportedOperation,
+  Movement,
   Note,
   SkillRow,
   NoteKind,
@@ -70,6 +72,9 @@ export type Snapshot = {
   due: DueItem[]
   goals: Goal[]
   goalLog: GoalLog[]
+  // Gastos.
+  accounts: Account[]
+  movements: Movement[]
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -84,6 +89,8 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   due: [],
   goals: [],
   goalLog: [],
+  accounts: [],
+  movements: [],
 }
 
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
@@ -152,6 +159,8 @@ export type Writable =
   | "due_items"
   | "goals"
   | "goal_log"
+  | "accounts"
+  | "movements"
 export type SoftDeletable =
   | "notebooks"
   | "notes"
@@ -161,6 +170,8 @@ export type SoftDeletable =
   | "due_items"
   | "goals"
   | "goal_log"
+  | "accounts"
+  | "movements"
 
 export type NotebookInput = {
   id?: string
@@ -227,6 +238,9 @@ export type GoalInput = {
   end_day?: string
 }
 export type GoalLogInput = { id?: string; goal_id: string; day: string; amount: number }
+export type AccountInput = Partial<Pick<Account, "id" | "name" | "currency" | "initial" | "cards">>
+// Con `capture_key` (viene de una notificación), guardar dos veces lo mismo no hace nada la segunda.
+export type MovementInput = Partial<Omit<Movement, "user_id" | "deleted_at" | "created_at">>
 
 export type WriteInput = {
   notebooks: NotebookInput
@@ -240,6 +254,8 @@ export type WriteInput = {
   due_items: DueItemInput
   goals: GoalInput
   goal_log: GoalLogInput
+  accounts: AccountInput
+  movements: MovementInput
 }
 
 // Sólo `notes` devuelve la fila: el editor navega a la nota recién creada sin volver a pedirla
@@ -256,6 +272,9 @@ export type WriteResult = {
   due_items: void
   goals: void
   goal_log: void
+  accounts: void
+  // false = su `capture_key` ya estaba guardada, aunque el Movimiento se haya borrado.
+  movements: boolean
 }
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }

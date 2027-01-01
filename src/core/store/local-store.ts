@@ -4,6 +4,8 @@ import type {
   DueItem,
   Goal,
   GoalLog,
+  Account,
+  Movement,
   Notebook,
   Habit,
   HabitLog,
@@ -56,6 +58,8 @@ type Tables = {
   due_items: DueItem
   goals: Goal
   goal_log: GoalLog
+  accounts: Account
+  movements: Movement
 }
 
 function read<K extends keyof Tables>(table: K): Tables[K][] {
@@ -129,6 +133,17 @@ const DEFAULTS = {
   due_items: { cycle: null, amount: null, currency: null, remind_days: null },
   goals: { habit_id: null },
   goal_log: {},
+  accounts: { initial: 0, cards: [] },
+  movements: {
+    account_id: null,
+    to_account_id: null,
+    to_amount: null,
+    to_currency: null,
+    category: null,
+    description: "",
+    card: null,
+    capture_key: null,
+  },
 } as const
 
 // Renombre Course → Notebook (migración 0012, ADR 0014): la clave de localStorage y el campo
@@ -323,6 +338,8 @@ export function localStore(): Store {
         due: live(read("due_items")),
         goals: live(read("goals")),
         goalLog: live(read("goal_log")),
+        accounts: live(read("accounts")),
+        movements: live(read("movements")),
       }
     },
 
@@ -377,6 +394,8 @@ export function localStore(): Store {
         | "due_items"
         | "goals"
         | "goal_log"
+        | "accounts"
+        | "movements"
       const rows = read(table)
 
       if (id && !opts?.create) {
@@ -389,6 +408,10 @@ export function localStore(): Store {
         )
         return undefined as WriteResult[E]
       }
+
+      // El unique de la migración 0024: también cuentan los borrados.
+      if (values.capture_key && read("movements").some((m) => m.capture_key === values.capture_key))
+        return false as WriteResult[E]
 
       const base = {
         id: id ?? crypto.randomUUID(),
@@ -403,6 +426,7 @@ export function localStore(): Store {
         table === "notes" ? { ...base, updated_at: now() } : base
       ) as Tables[typeof table]
       write(table, [...rows, row])
+      if (entity === "movements") return true as WriteResult[E]
       // Sólo `notes` devuelve la fila (ADR 0008); el resto no la necesita.
       return (entity === "notes" ? row : undefined) as WriteResult[E]
     },

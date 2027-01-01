@@ -170,6 +170,8 @@ export function supabaseStore(): Store {
         due,
         goals,
         goalLog,
+        accounts,
+        movements,
       ] = await Promise.all([
         supabase.from("notebooks").select("*").is("deleted_at", null),
         // Sin `content`: es el 99% del peso y sólo lo necesita la nota abierta.
@@ -225,6 +227,27 @@ export function supabaseStore(): Store {
               .range(from, to),
           ),
         ),
+        untilMigrated(
+          allRows((from, to) =>
+            supabase
+              .from("accounts")
+              .select("*")
+              .is("deleted_at", null)
+              .order("created_at")
+              .order("id")
+              .range(from, to),
+          ),
+        ),
+        untilMigrated(
+          allRows((from, to) =>
+            supabase
+              .from("movements")
+              .select("*")
+              .is("deleted_at", null)
+              .order("id")
+              .range(from, to),
+          ),
+        ),
       ])
       const failed = [notebooks, notes, reads, habits, habitLog, assets].find((r) => r.error)
       if (failed?.error) throw failed.error
@@ -240,6 +263,8 @@ export function supabaseStore(): Store {
         due,
         goals,
         goalLog,
+        accounts,
+        movements,
       }
     },
 
@@ -263,7 +288,8 @@ export function supabaseStore(): Store {
       const { id: givenId, ...values } = input as { id?: string } & Record<string, unknown>
       // Alta con id del cliente: el id viaja en la fila y deja de ser edición.
       const id = opts?.create ? undefined : givenId
-      const row = opts?.create && givenId ? { ...values, id: givenId } : values
+      const row: Record<string, unknown> =
+        opts?.create && givenId ? { ...values, id: givenId } : values
 
       if (entity === "habit_log") {
         // Upsert sobre la clave natural (habit_id, day) — el unique de la migración 0010.
@@ -295,8 +321,10 @@ export function supabaseStore(): Store {
       const { error } = id
         ? await table.update(row as never).eq("id", id)
         : await table.insert(row as never)
-      if (error) throw error
-      return undefined as WriteResult[E]
+      // Una notificación ya guardada (o borrada después) choca con su clave: no hay nada que hacer.
+      const repeated = error?.code === "23505" && entity === "movements" && !!values.capture_key
+      if (error && !repeated) throw error
+      return (entity === "movements" ? !repeated : undefined) as WriteResult[E]
     },
 
     // Borrado lógico: nunca DELETE (ADR 0002). Borrar un notebook no toca sus notas.

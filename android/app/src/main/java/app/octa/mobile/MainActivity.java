@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         registerPlugin(WidgetBridgePlugin.class);
         registerPlugin(TimerNotificationPlugin.class);
+        registerPlugin(WalletNotificationsPlugin.class);
         super.onCreate(savedInstanceState);
         saveDeepLinkIfPresent(getIntent());
     }

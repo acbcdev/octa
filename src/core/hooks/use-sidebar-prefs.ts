@@ -4,7 +4,7 @@ import { useLocalStorage, type Codec } from "@/core/hooks/use-stored"
 // Cómo se ve el sidebar y qué muestra. Preferencia de UI pura, por dispositivo (como el tema y los
 // pins). Abierto/colapsado no vive acá: es de `useSidebarCollapsed`.
 // Un módulo nuevo suma su id a SIDEBAR_ITEMS: a quien ya personalizó le aparece visible y al final.
-export const SIDEBAR_ITEMS = ["new", "search", "chat", "investments"] as const
+export const SIDEBAR_ITEMS = ["new", "search", "chat", "investments", "expenses"] as const
 export const SIDEBAR_GROUPS = ["pinned", "active", "recent", "chats"] as const
 export type SidebarItemId = (typeof SIDEBAR_ITEMS)[number]
 export type SidebarGroupId = (typeof SIDEBAR_GROUPS)[number]

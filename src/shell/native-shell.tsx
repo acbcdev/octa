@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { ReminderSync } from "@/core/native/notifications/reminder-sync"
 import { WidgetSync } from "@/core/native/widget/sync"
+import { WalletSync } from "@/expenses/wallet-sync"
 import { TimerEffectsContext } from "@/habits/habit-timer"
 import { nativeTimerEffects } from "@/habits/native-timer-effects"
 import { PermissionIntro } from "@/shell/permission-intro"
@@ -13,6 +14,7 @@ export function NativeShell({ children }: { children: ReactNode }) {
       {children}
       <ReminderSync />
       <WidgetSync />
+      <WalletSync />
       <PermissionIntro />
     </TimerEffectsContext.Provider>
   )

@@ -208,6 +208,17 @@ export function Sidebar({
         </NavLink>
       </SidebarMenuButton>
     ),
+    expenses: (
+      <SidebarMenuButton
+        asChild
+        tooltip={ITEM.expenses.label}
+        className={`${ROW} ${ACTIVE} transition-none`}
+      >
+        <NavLink to={ROUTES.expenses}>
+          <ItemLabel id="expenses" />
+        </NavLink>
+      </SidebarMenuButton>
+    ),
   }
 
   return (
