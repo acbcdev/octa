@@ -79,7 +79,8 @@ function parse(raw: string | null): Timer | null {
     if (typeof t?.habitId !== "string" || typeof t?.startedAt !== "number") return null
     // Fallback de timers viejos sin startedDay (pre habit-timer-attribution): se deriva de
     // startedAt en fecha local, igual que lo habría congelado el play.
-    if (typeof t.startedDay !== "string") t.startedDay = dayKey(new Date(t.startedAt))
+    // Un valor que no sea YYYY-MM-DD (vacío, numérico, basura) se recalcula igual.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.startedDay)) t.startedDay = dayKey(new Date(t.startedAt))
     return t
   } catch {
     return null

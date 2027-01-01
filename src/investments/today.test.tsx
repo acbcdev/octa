@@ -239,6 +239,14 @@ test("ganancia, valor, Vendido y Dividendos son los de la pantalla Inversiones",
   expect(cells("Dividendos")[0]).toBe(value(lines, "Dividendos").textContent)
 })
 
+test("un Activo que no costó nada muestra la ganancia sin porcentaje", async () => {
+  db.assets = [priced({ id: "a", symbol: "AAPL", name: "Apple", price: 110 })]
+  db.operations = [buy("a", 1, 0)]
+  open()
+
+  expect((await rows()).map((row) => row.textContent)).toEqual(["Apple100%$110,00+$110,00"])
+})
+
 // Una unidad de cada uno, comprada a $10 con la TRM de hoy (4.000). El valor total es $1.000.
 function sevenAssets() {
   const worth = { Gap: 20, Apple: 400, Ford: 30, Costco: 150, eBay: 50, Broadcom: 250, Disney: 100 }

@@ -166,6 +166,27 @@ describe("useReviewSession", () => {
     expect(result.current.item?.id).toBe("c")
   })
 
+  test("si fallan dos marcas en vuelo, las dos notas vuelven a por leer", async () => {
+    const fail: (() => void)[] = []
+    vi.spyOn(appStore, "save").mockImplementation(
+      () => new Promise((_, reject) => fail.push(() => reject(new Error("sin red")))),
+    )
+    const { result } = renderSession({
+      notes: [makeNote("a", 1), makeNote("b", 2)] as unknown as Snapshot["notes"],
+    })
+    await waitFor(() => expect(result.current.item?.id).toBe("a"))
+
+    act(() => result.current.mark())
+    act(() => result.current.next())
+    act(() => result.current.mark())
+    await waitFor(() => expect(fail).toHaveLength(2))
+    act(() => fail.forEach((reject) => reject()))
+
+    await waitFor(() => expect(result.current.marked).toBe(false))
+    act(() => result.current.prev())
+    expect(result.current.marked).toBe(false)
+  })
+
   test("mark sin item es no-op", async () => {
     const { result } = renderSession({ notes: [] as unknown as Snapshot["notes"] })
     await waitFor(() => expect(result.current.isLoading).toBe(false))

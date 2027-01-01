@@ -112,7 +112,7 @@ export function TodayMap({ rows }: { rows: Row[] }) {
                       </span>
                     )}
                     <span className={cn("block truncate text-xs font-medium", tone(row.gain))}>
-                      {percent(box.w < 64 ? Math.round(row.pct) : row.pct, 100)}
+                      {row.pct !== null && percent(box.w < 64 ? Math.round(row.pct) : row.pct, 100)}
                     </span>
                   </span>
                 </Link>

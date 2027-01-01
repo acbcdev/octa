@@ -13,7 +13,7 @@ const PAD = 4
 // Tres pasos redondos a cada lado del cero, así el eje termina en un número.
 const TICKS = [-3, -2, -1, 0, 1, 2, 3]
 const stepOf = (rows: Row[]) =>
-  Math.ceil(Math.max(10, ...rows.map((r) => Math.abs(r.pct))) / 15) * 5
+  Math.ceil(Math.max(10, ...rows.map((r) => Math.abs(r.pct ?? 0))) / 15) * 5
 // El eje termina 20px antes de cada lado: lugar para la última marca y su número.
 const tickAt = (tick: number) => `calc(50% + (50% - 20px) * ${tick / 3})`
 
@@ -35,7 +35,8 @@ function place(rows: Row[], width: number, height: number) {
     const d = 18 + Math.sqrt(Math.abs(row.gain) / most) * (max - 18)
     const w = Math.max(d, 30) + PAD
     const h = d + LABEL + PAD
-    const tx = width / 2 + (row.pct / edge) * (width / 2 - 20)
+    // Sin rendimiento va sobre el eje del cero: sigue a la vista y el tooltip no inventa un %.
+    const tx = width / 2 + ((row.pct ?? 0) / edge) * (width / 2 - 20)
     const ty = height - h / 2 - up(row.weight) * (height - h)
     return { row, d, w, h, x: tx, y: ty, tx, ty }
   })

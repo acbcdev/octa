@@ -39,8 +39,8 @@ export type Row = {
   asset: Holding["asset"]
   value: number
   gain: number
-  // Rendimiento sobre todo lo pagado por el Activo, en %.
-  pct: number
+  // Rendimiento sobre todo lo pagado por el Activo, en %. null = no se pagó nada (regalo, airdrop).
+  pct: number | null
   // Parte del valor total, en %.
   weight: number
   // Cuánto debe subir para recuperar el costo de lo que se tiene, en %. 0 = ya lo recuperó.
@@ -128,8 +128,7 @@ function rowsOf(holdings: Holding[], cur: Cur): Row[] {
       asset,
       value,
       gain,
-      // Sin costo pagado (regalo, airdrop) no hay rendimiento: Infinity rompía la escala de Dispersión.
-      pct: paid > 0 ? (gain / paid) * 100 : 0,
+      pct: paid > 0 ? (gain / paid) * 100 : null,
       weight: (value / whole) * 100,
       need: Math.max(0, (cost / value - 1) * 100),
     }))

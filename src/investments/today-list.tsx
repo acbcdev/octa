@@ -100,7 +100,7 @@ export function TodayList({ rows }: { rows: Row[] }) {
                   className={cn("block truncate text-xs", tone(gain))}
                   title={signed(gain, first)}
                 >
-                  <span className="mr-2">{percent(pct, 100)}</span>
+                  {pct !== null && <span className="mr-2">{percent(pct, 100)}</span>}
                   {signed(gain, first)}
                 </span>
                 {/* La línea se reserva aunque no falte nada: las cards quedan parejas. */}

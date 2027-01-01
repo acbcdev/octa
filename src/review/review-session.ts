@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react"
-import { toast } from "sonner"
 import { store } from "@/core/store"
 import type { NoteRef } from "@/core/store/types"
 import type { Note } from "@/core/types/database"
@@ -37,9 +36,12 @@ type QueueState = {
 }
 
 // Marcar leído: exactamente una fila en read_log. NUNCA se borra.
-function useMarkRead() {
-  return useSnapshotMutation(({ noteId }: { noteId: string }) =>
-    store.save("read_log", { note_id: noteId }),
+// `onError` va en las opciones del hook: los callbacks de `mutate()` sólo corren para la última
+// llamada, y al avanzar puede haber varias marcas en vuelo.
+function useMarkRead(onError: (noteId: string) => void) {
+  return useSnapshotMutation(
+    ({ noteId }: { noteId: string }) => store.save("read_log", { note_id: noteId }),
+    { onError: (_error, { noteId }) => onError(noteId) },
   )
 }
 
@@ -65,7 +67,6 @@ export function useReviewSession(): ReviewSession {
   // siguiente los pide esta sesión con `useNote`.
   const { data: derived = [], isLoading } = useSnapshot(reviewQueue)
   const { data: stats = EMPTY_READ_STATS } = useSnapshot((s) => readStats(s))
-  const markRead = useMarkRead()
 
   // vistas = max + 1: con la cola congelada, el índice más alto alcanzado basta (ADR 0025).
   // Juntos con `frozen` para que next() y removeCurrent() actualicen todo en un mismo commit.
@@ -75,6 +76,14 @@ export function useReviewSession(): ReviewSession {
     max: 0,
   })
   const [markedIds, setMarkedIds] = useState<ReadonlySet<string>>(() => new Set<string>())
+  // Si la fila no entra a read_log, la nota vuelve a quedar por leer. El aviso lo da main.tsx.
+  const markRead = useMarkRead((id) =>
+    setMarkedIds((ids) => {
+      const rest = new Set(ids)
+      rest.delete(id)
+      return rest
+    }),
+  )
 
   useEffect(() => {
     if (derived.length === 0) return
@@ -107,22 +116,8 @@ export function useReviewSession(): ReviewSession {
 
   const mark = useCallback(() => {
     if (!item || marked) return
-    const id = item.id
-    // Optimista, pero si la fila no entra a read_log la nota vuelve a quedar por leer.
-    markRead.mutate(
-      { noteId: id },
-      {
-        onError: () => {
-          setMarkedIds((ids) => {
-            const rest = new Set(ids)
-            rest.delete(id)
-            return rest
-          })
-          toast.error("No se pudo marcar como leído")
-        },
-      },
-    )
-    setMarkedIds((ids) => new Set(ids).add(id))
+    markRead.mutate({ noteId: item.id })
+    setMarkedIds((ids) => new Set(ids).add(item.id))
   }, [item, marked, markRead])
 
   const next = useCallback(() => {
