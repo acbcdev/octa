@@ -35,6 +35,13 @@ export function money(value: number, cur: Cur) {
   return `${n < 0 ? "−" : ""}${curPrefix(cur)}${text}`
 }
 
+// Para el eje de un gráfico: "$12 mil", "$1,5 M". Las cifras exactas van al lado.
+export function compact(value: number, cur: Cur) {
+  const abs = Math.abs(value)
+  const [divisor, unit] = abs >= 1e6 ? [1e6, " M"] : abs >= 1e3 ? [1e3, " mil"] : [1, ""]
+  return `${value < 0 ? "−" : ""}${curPrefix(cur)}${(abs < 0.1 ? TINY : RATE).format(abs / divisor)}${unit}`
+}
+
 export const signed = (n: number, cur: Cur) => (clean(n) > 0 ? "+" : "") + money(n, cur)
 
 export const tone = (n: number) =>

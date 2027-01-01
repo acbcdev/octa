@@ -4,12 +4,14 @@ import { cn } from "@/core/lib/utils"
 import type { Asset } from "@/core/types/database"
 import { money, percent, rate, share } from "@/investments/format"
 import {
+  annualSeries,
   appraise,
   CHECK_TITLES,
   type Appraisal,
   type Check,
   type Verdict,
 } from "@/investments/valuation"
+import { YearsChart } from "@/investments/years-chart"
 
 const ZONES: Verdict[] = ["Barata", "Justa", "Cara"]
 const NONE = "No calculable"
@@ -74,6 +76,12 @@ export function Valuation({ asset }: { asset: Asset }) {
         <FairValue appraisal={appraisal} />
         <Graham checks={appraisal.graham} />
       </div>
+      {asset.company && (
+        <YearsChart
+          years={annualSeries(asset.company, asset.splits)}
+          cash={appraisal.cashFlow !== undefined}
+        />
+      )}
     </div>
   )
 }
