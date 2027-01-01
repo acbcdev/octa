@@ -182,7 +182,9 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
    retención.
 3. **Nota** — editor Tiptap.
 4. **Inversiones** (`/investments`, ADR 0032) — los Activos con su cantidad, costo promedio y
-   ganancia, y al lado el detalle con sus Operaciones. `N` agrega un Activo. Requiere cuenta.
+   ganancia, y al lado el detalle con sus gráficos y sus Operaciones. El gráfico de "Todo" es el
+   **costo** en el tiempo con el valor de hoy: octa no guarda precios pasados, así que no dibuja el
+   valor de otros días. `N` agrega un Activo. Requiere cuenta.
 
 El límite sigue vigente para cualquier otra feature.
 

@@ -13,10 +13,12 @@ import {
   tone,
   type Cur,
 } from "@/investments/format"
+import { CostChart } from "@/investments/cost-chart"
 import { Excluded } from "@/investments/overview"
 import type { Portfolio } from "@/investments/portfolio"
 import type { Money, Statement } from "@/investments/position"
 import { colombiaDay, TRM_SOURCE, type Trm } from "@/investments/trm"
+import { TradesChart } from "@/investments/trades-chart"
 import { Valuation } from "@/investments/valuation-view"
 
 // Las cuentas de un Activo, o de todo el portafolio cuando no se pasa ninguno.
@@ -30,7 +32,8 @@ export function Detail({
   asset?: Asset
 }) {
   const headingId = useId()
-  const position = portfolio.holdings.find((h) => h.asset.id === asset?.id)?.position
+  const holding = portfolio.holdings.find((h) => h.asset.id === asset?.id)
+  const position = holding?.position
   const own = position && !position.incomplete ? position : null
   const hasTodo = portfolio.holdings.length > 0 || portfolio.cashFlows.length > 0
   const figures = asset ? own : hasTodo ? portfolio.total : null
@@ -62,6 +65,9 @@ export function Detail({
           <span className="text-destructive">Historial incompleto.</span> Falta una compra.
         </p>
       )}
+      {!asset && <CostChart portfolio={portfolio} />}
+      {/* Sin la historia completa se ven igual las Operaciones que hay. */}
+      {holding && <TradesChart holding={holding} />}
       {/* Con cifras muy largas en una columna angosta, la tabla se desplaza en vez de recortarse. */}
       {figures && (
         <div className="overflow-x-auto">
