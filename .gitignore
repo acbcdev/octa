@@ -18,6 +18,7 @@ dist-ssr
 .antigravitycli/
 .claude/
 skills-lock.json
+.unslop-anything/
 
 # editor / os
 .DS_Store
