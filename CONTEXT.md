@@ -111,6 +111,7 @@ Notas de licencia/tier:
 | **Desplegable** | Bloque con un título siempre visible y un cuerpo que se pliega. Plegado/abierto es estado de **vista**, no del documento: no se guarda, toda nota abre con sus desplegables cerrados. Se crea con `> ` + espacio o `/desplegable` (la cita queda solo por `/cita`). No decir "toggle" ni "acordeón". |
 | **Callout** | Bloque destacado para una nota al margen, en tres tipos — nota, aviso, tip — que se distinguen **solo por el ícono** lucide (`Info` / `TriangleAlert` / `Lightbulb`, nunca emoji): sin color propio, fondo gris suave (ADR 0023). No es una cita: cita = texto de otro; callout = comentario propio. |
 | **Ecuación** | LaTeX renderizado en la nota, inline (dentro de una línea) o en bloque (línea propia). Se escribe LaTeX, no hay editor visual. También cubre sub/superíndices (`H_2O`, `x^2`): no existen como formato aparte. |
+| **Widget de Hoy** | Una sección de Hoy (Repaso, Hábitos, Inversiones, Notebooks) que el usuario ordena, pone a medio ancho o quita con "Organizar" (`/?arrange=1`). El orden se guarda solo en este dispositivo (`src/review/home-layout.ts`). Una sección nueva de Hoy se agrega como widget. No confundir con los widgets nativos de Android (**Resumen de widget**). |
 | **Inversiones (en construcción)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Construido: la pantalla de portafolio, las Operaciones a mano, la Importación, los precios con la TRM vigente, el Valor razonable y el Chequeo Graham; falta la comparación. Ver ADR 0032 y `.scratch/inversiones/spec.md` (borrado, en git `2fa9b33`). |
 | **Activo** | Una acción de EE. UU. o una crypto spot que el usuario sigue, **la tenga o no**. Tenerla se deriva de sus Operaciones; no existe una watchlist aparte. |
 | **Operación** | Un hecho sobre un Activo: compra, venta o dividendo, con fecha, monto y moneda original (compra y venta llevan además cantidad y precio). No decir "transacción" ni "trade". |
@@ -173,7 +174,7 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
 
 1. **Hoy** — la que abre 2–3×/día (`G H`): header (racha, meta del día), tiles de hábito, la sección
    de Inversiones (sólo con Operaciones y con cuenta) y
-   **Repaso** (la card que recorre la Sesión de repaso). No decir "pantalla Repaso": Repaso es la
+   **Repaso** (la card que recorre la Sesión de repaso). Cada sección es un **Widget de Hoy**. No decir "pantalla Repaso": Repaso es la
    card/sesión dentro de Hoy. La cola trae **una** nota a la vez, sin tope (Cola one-by-one, ver Glosario). La meta del día no corta el flujo; el fin "Repasaste todo" sólo aparece si se agotan todas las notas.
    - **Nota:** `Enter` abre el dialog; marcar leído (insert en `read_log`) vive ahí, gateado a haber
      scrolleado hasta el final — desde la card se ven 3 líneas, marcar sin leer es basura en el log.

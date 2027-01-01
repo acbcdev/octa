@@ -15,7 +15,8 @@ export const ROUTES = {
 } as const
 
 export const route = {
-  home: (options?: { newNotebook?: boolean }) => (options?.newNotebook ? "/?new=1" : "/"),
+  home: (options?: { newNotebook?: boolean; arrange?: boolean }) =>
+    options?.newNotebook ? "/?new=1" : options?.arrange ? "/?arrange=1" : "/",
   login: (next?: string) => (next ? `/login?next=${encodeURIComponent(next)}` : "/login"),
   notebook: (id: string, noteId?: string) =>
     noteId ? `/notebook/${id}/${noteId}` : `/notebook/${id}`,

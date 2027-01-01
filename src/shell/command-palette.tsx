@@ -6,6 +6,7 @@ import {
   ChartNoAxesColumn,
   Command as CommandIcon,
   LogOut,
+  LayoutDashboard,
   Maximize2,
   Moon,
   PanelLeft,
@@ -132,6 +133,12 @@ function usePaletteActions({
         hint: store.mode === "local" ? "requiere cuenta" : undefined,
         icon: <ChartNoAxesColumn />,
         run: () => navigate(ROUTES.investments),
+      },
+      {
+        group: "Acciones",
+        label: "Organizar Hoy",
+        icon: <LayoutDashboard />,
+        run: () => navigate(route.home({ arrange: true })),
       },
       ...(notebookId
         ? [
