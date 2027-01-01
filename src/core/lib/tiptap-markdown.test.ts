@@ -144,7 +144,7 @@ test("docToPlainText saca el texto sin símbolos de formato", () => {
     ],
   }
 
-  expect(docToPlainText(doc)).toBe("Título hola mundo y code uno dos")
+  expect(docToPlainText(doc)).toBe("Título\nhola mundo y code\nuno\ndos")
 })
 
 test("docToPlainText de un doc vacío es un string vacío", () => {
