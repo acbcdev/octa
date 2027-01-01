@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { Bot, House, LayoutList, Menu, Plus, Search } from "lucide-react"
 import { cn } from "@/core/lib/utils"
 import { useSnapshot } from "@/core/lib/snapshot"
@@ -76,6 +76,7 @@ export function MobileBar({
   const bar = useRef<HTMLElement>(null)
   const { section, stuck } = useSection(scroller, bar, home)
   const { data: days = [] } = useSnapshot((s) => dailyCompliance(s))
+  const arranging = useSearchParams()[0].has("arrange")
   return (
     <header
       ref={bar}
@@ -86,7 +87,10 @@ export function MobileBar({
     >
       {/* Slot para acciones de la pantalla (ej. la pastilla de notas del Notebook, por portal). */}
       {!home && <div id="mobile-bar-slot" className="ml-auto flex min-w-0 items-center" />}
-      {home && (
+      {home && arranging && (
+        <span className="pl-2 text-xl font-semibold tracking-tight">Organizar</span>
+      )}
+      {home && !arranging && (
         <>
           <span
             key={section}
