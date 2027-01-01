@@ -4,7 +4,7 @@ import * as fc from "fast-check"
 import type { ReactNode } from "react"
 import { SNAPSHOT_KEY, useSnapshot } from "@/core/lib/snapshot"
 import { store } from "@/core/store"
-import type { HabitDayInput, Snapshot } from "@/core/store/types"
+import { EMPTY_SNAPSHOT, type HabitDayInput, type Snapshot } from "@/core/store/types"
 import { useSetDay } from "@/habits/habits.api"
 import { habit, habitLogRow } from "@/test/harness"
 import { slowNetwork } from "@/test/slow-network"
@@ -25,9 +25,8 @@ async function play(steps: { do: string; n: number }[]) {
   const net = slowNetwork()
   let amount = 0
   let failed = 0
-  const empty = { notebooks: [], notes: [], reads: [], assets: [], operations: [] }
   const read = (): Snapshot => ({
-    ...empty,
+    ...EMPTY_SNAPSHOT,
     habits: [h],
     habitLog: [habitLogRow({ habit_id: "h1", day: DAY, amount, target: 9 })],
   })

@@ -51,10 +51,15 @@ describe("exportBackup", () => {
     })
 
     expect(Object.keys(backup).toSorted()).toEqual([
+      "accounts",
       "assets",
+      "due",
       "exportedAt",
+      "goalLog",
+      "goals",
       "habitLog",
       "habits",
+      "movements",
       "notebooks",
       "notes",
       "operations",

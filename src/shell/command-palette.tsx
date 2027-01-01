@@ -4,13 +4,17 @@ import { route, ROUTES } from "@/routes"
 import {
   Bookmark,
   Bot,
+  CalendarClock,
   ChartNoAxesColumn,
   Command as CommandIcon,
+  Flag,
   LogOut,
+  LayoutDashboard,
   Maximize2,
   Moon,
   PanelLeft,
   Plus,
+  Receipt,
   Settings as SettingsIcon,
   StickyNote,
   Sun,
@@ -49,7 +53,7 @@ type Action = {
 }
 
 const MAX = 50 // tope de resultados al buscar
-const PREVIEW = 5 // items por grupo cuando no hay query
+const PREVIEW = 5 // items por grupo de datos cuando no hay query
 
 // Filtro propio: cmdk monta y puntúa TODOS los items, y en cada tecla reordena el DOM item por
 // item — con ~1.500 notas la palette tarda en abrir y va a tirones. Acá matcheamos por substring
@@ -60,11 +64,13 @@ function filterActions(actions: Action[], q: string): Action[] {
 
   // Sin query: solo los últimos de cada grupo. Notas y notebooks vienen ordenados por `position`
   // ascendente y `position` se appendea al crear, así que el final = lo más nuevo.
-  // Los grupos fijos (Navegar, Vista…) tienen ≤ PREVIEW items, así que salen enteros.
+  // Los grupos fijos (Acciones, Vista…) salen enteros.
   if (!words.length) {
     const byGroup = new Map<string, Action[]>()
     for (const a of actions) byGroup.set(a.group, [...(byGroup.get(a.group) ?? []), a])
-    return [...byGroup.values()].flatMap((items) => items.slice(-PREVIEW))
+    return [...byGroup.values()].flatMap((items) =>
+      ["Notebooks", "Notas"].includes(items[0].group) ? items.slice(-PREVIEW) : items,
+    )
   }
 
   const hits: Action[] = []
@@ -126,6 +132,19 @@ function usePaletteActions({
       },
       {
         group: "Acciones",
+        label: "Nueva meta",
+        icon: <Flag />,
+        run: () => navigate(route.home({ newGoal: true })),
+      },
+      {
+        group: "Acciones",
+        label: "Agregar suscripción o fecha",
+        kbd: "S",
+        icon: <CalendarClock />,
+        run: () => navigate(route.home({ newDue: true })),
+      },
+      {
+        group: "Acciones",
         label: "Guardar para ver luego",
         kbd: "V",
         icon: <Bookmark />,
@@ -138,6 +157,19 @@ function usePaletteActions({
         hint: store.mode === "local" ? "requiere cuenta" : undefined,
         icon: <ChartNoAxesColumn />,
         run: () => navigate(ROUTES.investments),
+      },
+      {
+        group: "Acciones",
+        label: "Gastos",
+        kbd: "G E",
+        icon: <Receipt />,
+        run: () => navigate(ROUTES.expenses),
+      },
+      {
+        group: "Acciones",
+        label: "Organizar Hoy",
+        icon: <LayoutDashboard />,
+        run: () => navigate(route.home({ arrange: true })),
       },
       ...(notebookId
         ? [

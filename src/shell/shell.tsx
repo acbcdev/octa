@@ -248,10 +248,16 @@ function useShellHotkeys(toggleOverlay: (overlay: NonNullable<Overlay>) => void)
     sequenceTimeoutMs: 900,
     preventDefault: true,
   })
+  // Con E y no con otra G: dos letras iguales seguidas se confunden con un doble toque.
+  useSafeHotkeys("g>e", () => navigate(ROUTES.expenses), {
+    sequenceTimeoutMs: 900,
+    preventDefault: true,
+  })
   // En el home la N la maneja la lista embebida (abre el form sin navegar); en Inversiones, agrega
-  // un Activo.
+  // un Activo, y en Gastos, un Movimiento.
   useSafeHotkeys("n", () => navigate(route.home({ newNotebook: true })), {
-    enabled: pathname !== ROUTES.home && !isInvestmentsPath(pathname),
+    enabled:
+      pathname !== ROUTES.home && pathname !== ROUTES.expenses && !isInvestmentsPath(pathname),
     preventDefault: true,
   })
   // ⌘, es la tecla de "preferencias" en macOS y la que todo el mundo prueba primero.

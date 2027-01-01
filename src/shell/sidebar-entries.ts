@@ -1,4 +1,11 @@
-import { ChartNoAxesColumn, MessageSquare, Plus, Search, type LucideIcon } from "lucide-react"
+import {
+  ChartNoAxesColumn,
+  MessageSquare,
+  Plus,
+  Receipt,
+  Search,
+  type LucideIcon,
+} from "lucide-react"
 import type { SidebarGroupId, SidebarItemId } from "@/core/hooks/use-sidebar-prefs"
 
 // Nombre e ícono de cada entrada: los comparten el sidebar, el drawer de mobile y Ajustes.
@@ -7,6 +14,7 @@ export const ITEM: Record<SidebarItemId, { label: string; icon: LucideIcon }> = 
   search: { label: "Buscar", icon: Search },
   chat: { label: "Chat", icon: MessageSquare },
   investments: { label: "Inversiones", icon: ChartNoAxesColumn },
+  expenses: { label: "Gastos", icon: Receipt },
 }
 
 export const GROUP: Record<SidebarGroupId, { label: string }> = {

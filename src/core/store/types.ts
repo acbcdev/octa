@@ -1,11 +1,16 @@
 import type {
+  Account,
   Asset,
   Database,
+  DueItem,
+  Goal,
+  GoalLog,
   Notebook,
   Grade,
   Habit,
   HabitLog,
   ImportedOperation,
+  Movement,
   Note,
   SkillRow,
   NoteKind,
@@ -64,6 +69,12 @@ export type Snapshot = {
   assets: Asset[]
   operations: Operation[]
   saved: SavedItem[]
+  due: DueItem[]
+  goals: Goal[]
+  goalLog: GoalLog[]
+  // Gastos.
+  accounts: Account[]
+  movements: Movement[]
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -75,6 +86,11 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   assets: [],
   operations: [],
   saved: [],
+  due: [],
+  goals: [],
+  goalLog: [],
+  accounts: [],
+  movements: [],
 }
 
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
@@ -140,7 +156,22 @@ export type Writable =
   | "assets"
   | "operations"
   | "saved_items"
-export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations" | "saved_items"
+  | "due_items"
+  | "goals"
+  | "goal_log"
+  | "accounts"
+  | "movements"
+export type SoftDeletable =
+  | "notebooks"
+  | "notes"
+  | "habits"
+  | "operations"
+  | "saved_items"
+  | "due_items"
+  | "goals"
+  | "goal_log"
+  | "accounts"
+  | "movements"
 
 export type NotebookInput = {
   id?: string
@@ -193,6 +224,24 @@ export type SavedItemInput = {
   seen_at?: string | null
 }
 
+export type DueItemInput = Partial<
+  Pick<DueItem, "id" | "name" | "day" | "cycle" | "amount" | "currency" | "remind_days">
+>
+
+export type GoalInput = {
+  id?: string
+  name?: string
+  target?: number
+  unit?: string
+  habit_id?: string | null
+  start_day?: string
+  end_day?: string
+}
+export type GoalLogInput = { id?: string; goal_id: string; day: string; amount: number }
+export type AccountInput = Partial<Pick<Account, "id" | "name" | "currency" | "initial" | "cards">>
+// Con `capture_key` (viene de una notificación), guardar dos veces lo mismo no hace nada la segunda.
+export type MovementInput = Partial<Omit<Movement, "user_id" | "deleted_at" | "created_at">>
+
 export type WriteInput = {
   notebooks: NotebookInput
   notes: NoteInput
@@ -202,6 +251,11 @@ export type WriteInput = {
   assets: AssetInput
   operations: OperationInput
   saved_items: SavedItemInput
+  due_items: DueItemInput
+  goals: GoalInput
+  goal_log: GoalLogInput
+  accounts: AccountInput
+  movements: MovementInput
 }
 
 // Sólo `notes` devuelve la fila: el editor navega a la nota recién creada sin volver a pedirla
@@ -215,6 +269,12 @@ export type WriteResult = {
   assets: void
   operations: void
   saved_items: void
+  due_items: void
+  goals: void
+  goal_log: void
+  accounts: void
+  // false = su `capture_key` ya estaba guardada, aunque el Movimiento se haya borrado.
+  movements: boolean
 }
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }

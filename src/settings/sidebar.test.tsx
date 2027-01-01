@@ -24,7 +24,7 @@ beforeAll(() => {
 test("sin nada guardado, o con JSON roto, todo se ve en el orden de siempre", () => {
   renderApp(<SidebarPage />)
   save("{roto")
-  expect(names("Accesos")).toEqual(["Nuevo notebook", "Buscar", "Chat", "Inversiones"])
+  expect(names("Accesos")).toEqual(["Nuevo notebook", "Buscar", "Chat", "Inversiones", "Gastos"])
   expect(names("Listas")).toEqual(["Fijado", "Activos", "Recientes", "Chats"])
   for (const s of screen.getAllByRole("switch")) expect(s).toBeChecked()
 })
@@ -40,7 +40,7 @@ test("un acceso que no estaba cuando se guardó aparece visible y al final", () 
       ],
     }),
   )
-  expect(names("Accesos")).toEqual(["Inversiones", "Nuevo notebook", "Buscar", "Chat"])
+  expect(names("Accesos")).toEqual(["Inversiones", "Nuevo notebook", "Buscar", "Chat", "Gastos"])
   expect(screen.getByRole("switch", { name: "Inversiones" })).not.toBeChecked()
   expect(screen.getByRole("switch", { name: "Chat" })).toBeChecked()
 })
@@ -51,7 +51,7 @@ test("↑/↓ en el asa ordena y conserva el foco", () => {
   handle.focus()
   fireEvent.keyDown(handle, { key: "ArrowUp" })
   fireEvent.keyDown(handle, { key: "ArrowUp" })
-  expect(names("Accesos")).toEqual(["Nuevo notebook", "Inversiones", "Buscar", "Chat"])
+  expect(names("Accesos")).toEqual(["Nuevo notebook", "Inversiones", "Buscar", "Chat", "Gastos"])
   expect(handle).toHaveFocus()
 })
 
@@ -59,11 +59,17 @@ test("en mobile se ordena sólo lo del drawer, sin perder lo demás", () => {
   const width = window.innerWidth
   window.innerWidth = 390
   renderApp(<SidebarPage />)
-  expect(names("Accesos")).toEqual(["Nuevo notebook", "Inversiones"])
+  expect(names("Accesos")).toEqual(["Nuevo notebook", "Inversiones", "Gastos"])
   expect(screen.queryByRole("button", { name: "Flotante" })).not.toBeInTheDocument()
   fireEvent.keyDown(screen.getByRole("button", { name: "Mover Inversiones" }), { key: "ArrowUp" })
   const { items } = JSON.parse(localStorage.getItem(KEY)!)
-  expect(items.map((i: { id: string }) => i.id)).toEqual(["investments", "search", "chat", "new"])
+  expect(items.map((i: { id: string }) => i.id)).toEqual([
+    "investments",
+    "search",
+    "chat",
+    "new",
+    "expenses",
+  ])
   window.innerWidth = width
 })
 

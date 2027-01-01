@@ -16,6 +16,7 @@ Cualquier ruta de la app ([routes.md](./routes.md)) más `?test=<escenario>`:
 | `/note/nota-suelta?test=demo` | Una nota sin notebook |
 | `/investments/a-aapl?test=demo` | Un Activo (`a-aapl`, `a-ko`, `a-btc`, `a-msft`) |
 | `/investments/mercado?test=demo` | El Mercado general |
+| `/expenses?test=demo` | Gastos |
 | `/chat/chat-1?test=demo` | Un chat guardado del Agente |
 | `/habits?test=demo` | Los hábitos |
 | `/?test=demo&open=settings` | Ajustes. También `palette`, `cheat`, `habits-list`, `habits-new` |

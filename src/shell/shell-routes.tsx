@@ -14,6 +14,7 @@ const Note = lazy(() => import("@/notes/note").then((m) => ({ default: m.Note })
 const Investments = lazy(() =>
   import("@/investments/investments").then((m) => ({ default: m.Investments })),
 )
+const Expenses = lazy(() => import("@/expenses/expenses").then((m) => ({ default: m.Expenses })))
 
 export function ShellRoutes({
   pathname,
@@ -48,6 +49,14 @@ export function ShellRoutes({
             element={
               <Suspense fallback={null}>
                 <Investments />
+              </Suspense>
+            }
+          />
+          <Route
+            path={ROUTES.expenses}
+            element={
+              <Suspense fallback={null}>
+                <Expenses />
               </Suspense>
             }
           />

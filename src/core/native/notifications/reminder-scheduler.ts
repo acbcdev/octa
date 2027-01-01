@@ -1,6 +1,7 @@
 import { isNative } from "@/core/native/platform"
 import { useLocalStorage } from "@/core/hooks/use-stored"
 import type { Snapshot } from "@/core/store/types"
+import { allDueIds, planDue } from "./due-plan"
 import {
   allReminderIds,
   planNotifications,
@@ -9,6 +10,7 @@ import {
   REMINDER_LEGACY_CHANNEL_ID,
   REMINDER_SETTINGS_KEY,
   REMINDER_SOUND,
+  type PlannedNotification,
   reminderSettingsCodec,
   type ReminderSettings,
 } from "./reminder-plan"
@@ -79,11 +81,8 @@ async function ensureChannel(plugin: LocalNotificationsPlugin) {
   channelReady = true
 }
 
-export function syncDailyReminders(
-  snapshot: Snapshot | undefined,
-  settings = loadReminderSettings(),
-  now = new Date(),
-): Promise<void> {
+// Replaces every pending notification of one ID range with a fresh plan.
+function reschedule(ids: number[], planNext: () => PlannedNotification[]): Promise<void> {
   if (!isNative()) return Promise.resolve()
 
   const run = async () => {
@@ -92,16 +91,14 @@ export function syncDailyReminders(
     if (!plugin) return
     try {
       await plugin.cancel({
-        notifications: allReminderIds().map((id) => ({ id })),
+        notifications: ids.map((id) => ({ id })),
       })
 
-      if (!settings.enabled || !snapshot) return
+      const plan = planNext()
+      if (plan.length === 0) return
 
       const perms = await plugin.checkPermissions()
       if (perms.display !== "granted") return
-
-      const plan = planNotifications(snapshot, settings, now)
-      if (plan.length === 0) return
 
       await ensureChannel(plugin)
       await plugin.schedule({
@@ -122,3 +119,14 @@ export function syncDailyReminders(
   queue = queue.then(run, run)
   return queue
 }
+
+export const syncDailyReminders = (
+  snapshot: Snapshot | undefined,
+  settings = loadReminderSettings(),
+  now = new Date(),
+) =>
+  reschedule(allReminderIds(), () => (snapshot ? planNotifications(snapshot, settings, now) : []))
+
+// Without a snapshot yet there is nothing to compare: what was scheduled stays.
+export const syncDueReminders = (snapshot: Snapshot | undefined, now = new Date()) =>
+  snapshot ? reschedule(allDueIds(), () => planDue(snapshot.due, now)) : Promise.resolve()

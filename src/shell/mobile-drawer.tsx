@@ -40,6 +40,7 @@ import type { Notebook } from "@/core/types/database"
 const LINK: Partial<Record<SidebarItemId, string>> = {
   new: route.home({ newNotebook: true }),
   investments: ROUTES.investments,
+  expenses: ROUTES.expenses,
 }
 
 // Drawer del sidebar en mobile (prototipo mobile-drawer, variante "Detalle" + footer "Perfil").
