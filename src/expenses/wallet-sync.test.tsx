@@ -1,4 +1,5 @@
-import { act, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, screen, waitFor } from "@testing-library/react"
+import * as fc from "fast-check"
 import { toast } from "sonner"
 import type { WalletNotice } from "@/core/native/wallet"
 import { useSnapshot } from "@/core/lib/snapshot"
@@ -16,9 +17,14 @@ vi.mock("@/core/store", async () => {
 
 let waiting: WalletNotice[] = []
 let posted = () => {}
+let removeFails = false
 vi.mock("@/core/native/wallet", () => ({
   walletNotices: async () => waiting,
   removeWalletNotices: async (keys: string[]) => {
+    if (removeFails) {
+      removeFails = false
+      throw new Error("disco")
+    }
     waiting = waiting.filter((n) => !keys.includes(n.key))
   },
   onWalletNotice: (listener: () => void) => {
@@ -29,6 +35,7 @@ vi.mock("@/core/native/wallet", () => ({
 
 beforeEach(() => {
   waiting = []
+  removeFails = false
   localStorage.clear()
 })
 afterEach(() => vi.restoreAllMocks())
@@ -43,16 +50,16 @@ const NOTHING = { accounts: [], movements: [] }
 
 test("un pago entra una sola vez, aunque la notificación vuelva después de borrarlo", async () => {
   waiting = [pay("a"), pay("b", "Juan Valdez")]
-  expect(await captureWallet(NOTHING)).toHaveLength(2)
+  expect((await captureWallet(NOTHING)).added).toHaveLength(2)
   expect(waiting).toEqual([])
   const { movements } = await appStore.snapshot()
   expect(movements.map((m) => m.description)).toEqual(["Éxito", "Juan Valdez"])
 
   waiting = [pay("a")]
-  expect(await captureWallet({ accounts: [], movements })).toEqual([])
+  expect((await captureWallet({ accounts: [], movements })).added).toEqual([])
   await appStore.softDelete("movements", movements[0].id)
   waiting = [pay("a")]
-  expect(await captureWallet(NOTHING)).toEqual([])
+  expect((await captureWallet(NOTHING)).added).toEqual([])
   expect(waiting).toEqual([])
   expect((await appStore.snapshot()).movements).toHaveLength(1)
 })
@@ -65,9 +72,9 @@ test("lo que no se pudo guardar y lo que no es un pago siguen en el teléfono", 
   vi.spyOn(appStore, "save").mockImplementation((...args) =>
     ++calls === 2 ? Promise.reject(new Error("sin red")) : save(...args),
   )
-  expect(await captureWallet(NOTHING)).toHaveLength(1)
+  expect((await captureWallet(NOTHING)).added).toHaveLength(1)
   expect(waiting.map((n) => n.key)).toEqual(["promo", "b"])
-  expect(await captureWallet(NOTHING)).toHaveLength(1)
+  expect((await captureWallet(NOTHING)).added).toHaveLength(1)
   expect(waiting.map((n) => n.key)).toEqual(["promo"])
 })
 
@@ -91,6 +98,57 @@ test("con la app abierta, el pago aparece solo", async () => {
   expect(notify).toHaveBeenCalledTimes(1)
   expect(notify.mock.calls[0][0]).toContain("Éxito")
 })
+
+// Todo pago termina guardado una vez, fuera del teléfono y a la vista, falle lo que falle en el medio.
+const step = fc.constantFrom("pay", "open", "lost", "unanswered", "removeFails")
+test("ningún pago se pierde, se repite ni queda oculto", async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.array(step, { maxLength: 10 }), async (steps) => {
+      cleanup()
+      vi.restoreAllMocks()
+      waiting = []
+      removeFails = false
+      localStorage.clear()
+      let next: string | null = null
+      const save = appStore.save
+      vi.spyOn(appStore, "save").mockImplementation((async (...args: Parameters<typeof save>) => {
+        const fault = next
+        next = null
+        if (fault === "lost") throw new Error("no llegó")
+        const result = await save(...args)
+        if (fault === "unanswered") throw new Error("llegó, sin respuesta")
+        return result
+      }) as typeof save)
+      renderApp(
+        <>
+          <Count />
+          <WalletSync />
+        </>,
+      )
+      const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 2)))
+      await settle()
+      let paid = 0
+      for (const what of steps) {
+        if (what === "pay") waiting = [...waiting, pay(`k${paid++}`)]
+        if (what === "pay" || what === "open") act(() => posted())
+        else if (what === "removeFails") removeFails = true
+        else next = what
+        await settle()
+      }
+      next = null
+      removeFails = false
+      act(() => posted())
+      await settle()
+      const { movements } = await appStore.snapshot()
+      expect(movements.map((m) => m.capture_key).toSorted()).toEqual(
+        Array.from({ length: paid }, (_, i) => `k${i}`).toSorted(),
+      )
+      expect(waiting).toEqual([])
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(String(paid)))
+    }),
+    { numRuns: 60 },
+  )
+}, 20_000)
 
 test("una tarjeta es de una sola cuenta: la última elegida", () => {
   const accounts = [account({ id: "a", cards: ["1234", "9"] }), account({ id: "b" })]

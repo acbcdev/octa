@@ -19,7 +19,8 @@ Android, los pagos hechos con Google Wallet se agregan solos.
 - **Cuándo.** El servicio guarda los pagos con octa cerrada. Se vuelven Movimientos al abrirla,
   porque la sesión del usuario vive en el WebView.
 - **Sin duplicados.** `capture_key` es único por usuario, también en los borrados: una notificación
-  repetida no revive un Movimiento borrado.
+  repetida no revive un Movimiento borrado. Un pago guardado cuya respuesta se perdió vuelve como
+  repetido y ahí se recarga el snapshot (fast-check en `src/expenses/wallet-sync.test.tsx`).
 - **Tarjetas.** Al elegirle Cuenta a un pago, octa aprende de quién es esa tarjeta
   (`accounts.cards`, últimos 4 dígitos).
 - **MCP y Agente.** No ven Cuentas ni Movimientos.

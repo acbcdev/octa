@@ -11,29 +11,35 @@ import { money } from "@/expenses/format"
 import { toMovement, type Captured } from "@/expenses/wallet"
 import { ROUTES } from "@/routes"
 
-// Guarda como Movimientos los pagos que esperan en el teléfono y devuelve los nuevos. Lo que no se pudo
-// guardar (sin red) y lo que no se entendió se queda ahí: se vuelve a intentar, también con una versión
-// de octa que lo lea mejor.
+// Guarda como Movimientos los pagos que esperan en el teléfono. Lo que no se pudo guardar (sin red) y lo que
+// no se entendió se queda ahí: se vuelve a intentar, también con una versión de octa que lo lea mejor.
+// `settled` recuerda entre intentos las que la base ya tiene. `stale`: hay algo que el snapshot no sabe,
+// aunque no haya nada nuevo; un guardado que llegó sin respuesta aparece recién como repetido.
 export async function captureWallet(
   snap: Pick<Snapshot, "accounts" | "movements">,
-): Promise<Captured[]> {
+  settled = new Set<string>(),
+): Promise<{ added: Captured[]; stale: boolean }> {
   const known = new Set(snap.movements.map((m) => m.capture_key))
   const added: Captured[] = []
   const done: string[] = []
+  let stale = false
   try {
     for (const notice of await walletNotices()) {
-      if (!known.has(notice.key)) {
+      if (!known.has(notice.key) && !settled.has(notice.key)) {
         const movement = toMovement(notice, snap)
         if (!movement) continue
         if (await store.save("movements", movement, { create: true })) added.push(movement)
+        settled.add(notice.key)
+        stale = true
       }
       done.push(notice.key)
     }
   } catch {
     // Se reintenta al volver a la app o al recargar los datos.
   }
-  if (done.length > 0) await removeWalletNotices(done)
-  return added
+  // Si no se pudieron quitar, ya están guardadas: la próxima vez sólo se quitan.
+  if (done.length > 0) await removeWalletNotices(done).catch(() => {})
+  return { added, stale }
 }
 
 // Sólo en el APK (native-shell.tsx).
@@ -44,6 +50,7 @@ export function WalletSync() {
   useEffect(() => {
     let running = false
     let again = false
+    const settled = new Set<string>()
     const sync = async () => {
       const snap = qc.getQueryData<Snapshot>(SNAPSHOT_KEY)
       if (!snap || document.visibilityState !== "visible") return
@@ -52,10 +59,10 @@ export function WalletSync() {
         return
       }
       running = true
-      const added = await captureWallet(snap).catch((): Captured[] => [])
+      const { added, stale } = await captureWallet(snap, settled)
       running = false
+      if (stale) void qc.invalidateQueries({ queryKey: SNAPSHOT_KEY })
       if (added.length > 0) {
-        void qc.invalidateQueries({ queryKey: SNAPSHOT_KEY })
         const [first] = added
         toast.success(
           added.length === 1
