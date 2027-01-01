@@ -47,6 +47,7 @@ const submit = () => fireEvent.click(screen.getByRole("button", { name: "Guardar
 test("agrega una Suscripción y la muestra con su monto y cuánto falta", async () => {
   const { store } = renderApp(<DueSection />)
   fireEvent.click(await screen.findByRole("button", { name: "Agregar" }))
+  await screen.findByLabelText("Nombre")
   change("Nombre", " Spotify ")
   change("Monto", "12.5")
   change("Próximo cobro", inDays(5))

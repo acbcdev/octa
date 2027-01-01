@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from "react"
+import { lazy, Suspense, useId, useState, type KeyboardEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
@@ -7,11 +7,15 @@ import { Button } from "@/core/ui/button"
 import { Drialog, DrialogContent, DrialogTitle } from "@/core/ui/drialog"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { GoalCard } from "@/goals/goal-card"
-import { GoalDetail } from "@/goals/goal-detail"
-import { GoalForm } from "@/goals/goal-form"
 import { useAddOne, useDeleteGoal, useGoals } from "@/goals/goals.api"
 import type { GoalEntry } from "@/goals/goals"
 import { GoalsSkeleton } from "@/shell/skeletons"
+
+// Se bajan recién al abrir una meta: Hoy es la carga inicial.
+const GoalDetail = lazy(() =>
+  import("@/goals/goal-detail").then((m) => ({ default: m.GoalDetail })),
+)
+const GoalForm = lazy(() => import("@/goals/goal-form").then((m) => ({ default: m.GoalForm })))
 
 // Enter y las flechas son de la card de Repaso: con el foco en esta sección, no.
 function keepKeys(e: KeyboardEvent) {
@@ -92,13 +96,15 @@ export function Goals() {
         </ul>
       )}
 
-      {isNew && (
-        <Panel onClose={closeNew}>
-          <DrialogTitle className="sr-only">Nueva meta</DrialogTitle>
-          <GoalForm goal={null} onClose={closeNew} />
-        </Panel>
-      )}
-      {open && <OpenGoal key={open.goal.id} entry={open} onClose={() => setOpenId(null)} />}
+      <Suspense fallback={null}>
+        {isNew && (
+          <Panel onClose={closeNew}>
+            <DrialogTitle className="sr-only">Nueva meta</DrialogTitle>
+            <GoalForm goal={null} onClose={closeNew} />
+          </Panel>
+        )}
+        {open && <OpenGoal key={open.goal.id} entry={open} onClose={() => setOpenId(null)} />}
+      </Suspense>
     </section>
   )
 }

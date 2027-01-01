@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react"
+import { lazy, Suspense, useEffect, useId, useState } from "react"
 import { Plus } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
@@ -10,9 +10,11 @@ import { Button } from "@/core/ui/button"
 import { Card } from "@/core/ui/card"
 import { amountText, CYCLES, whenText, type Due } from "@/due/due"
 import { DUE_SHOWN, useDue } from "@/due/due.api"
-import { DueForm } from "@/due/due-form"
 import { keepKeys } from "@/investments/today-list"
 import { DueSkeleton } from "@/shell/skeletons"
+
+// El formulario se baja recién al abrirlo: Hoy es la carga inicial.
+const DueForm = lazy(() => import("@/due/due-form").then((m) => ({ default: m.DueForm })))
 
 // A partir de acá ya se acerca: el texto deja de ser gris.
 const SOON = 7
@@ -92,11 +94,13 @@ export function DueSection() {
       )}
 
       {editing && (
-        <DueForm
-          item={editing === "new" ? undefined : editing}
-          lastCurrency={monthly[0]?.currency}
-          onClose={() => setEditing(null)}
-        />
+        <Suspense fallback={null}>
+          <DueForm
+            item={editing === "new" ? undefined : editing}
+            lastCurrency={monthly[0]?.currency}
+            onClose={() => setEditing(null)}
+          />
+        </Suspense>
       )}
     </section>
   )

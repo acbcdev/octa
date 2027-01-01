@@ -13,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { dayText, money, price, rate, units, curPrefix } from "@/investments/format"
 import { CURRENCIES } from "@/investments/import"
 import { useDeleteOperation, useSaveOperation, useTrm } from "@/investments/investments.api"
-import { FOCUS } from "@/investments/overview"
+import { FOCUS } from "@/investments/shared"
 import type { CashOperation, Holding } from "@/investments/portfolio"
 import { netUsd } from "@/investments/position"
 

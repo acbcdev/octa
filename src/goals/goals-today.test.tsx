@@ -21,6 +21,7 @@ const type = (label: string, value: string) =>
 test("sin hábitos, el alta arranca en Ahorro y guarda la meta hasta fin de año", async () => {
   const { store } = renderApp(<Goals />)
   fireEvent.click(await button("Nueva meta"))
+  await screen.findByLabelText("Nombre")
   expect(screen.queryByRole("radio", { name: "Hábito" })).toBeNull()
   type("Nombre", "  Fondo de emergencia ")
   type("Monto", "5000")

@@ -5,7 +5,7 @@ import { cn } from "@/core/lib/utils"
 import { AssetLogo } from "@/investments/asset-logo"
 import { useCurrency } from "@/investments/currency"
 import { money, percent, share, signed, tone } from "@/investments/format"
-import { FOCUS } from "@/investments/overview"
+import { FOCUS } from "@/investments/shared"
 import type { Row } from "@/investments/today"
 import { route, ROUTES } from "@/routes"
 
