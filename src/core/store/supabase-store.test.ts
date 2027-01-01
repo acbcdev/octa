@@ -223,6 +223,11 @@ test.each([1000, 2500])("snapshot trae %i Operaciones sin perder ni repetir", as
   expect(snap.operations).toHaveLength(count)
 })
 
+test("snapshot trae todos los Guardados, más allá de una página", async () => {
+  tables.saved_items = Array.from({ length: 2500 }, (_, i) => ({ id: String(i) }))
+  expect(new Set((await store.snapshot()).saved.map((i) => i.id)).size).toBe(2500)
+})
+
 test("snapshot falla si no puede leer las Operaciones, en vez de devolverlas vacías", async () => {
   failing.operations = new Error("sin red")
   await expect(store.snapshot()).rejects.toThrow("sin red")

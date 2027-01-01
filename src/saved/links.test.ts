@@ -34,6 +34,7 @@ test("el signo que cierra la frase no es del link, y no se pierde texto", () => 
     "https://es.wikipedia.org/wiki/Foo_(bar)",
   ])
   expect(parts.map((p) => p.text).join("")).toBe(text)
+  expect(textParts("(https://a.com/Foo_(bar)).")[1].href).toBe("https://a.com/Foo_(bar)")
   // Sólo http(s) es un link.
   expect(textParts("javascript:alert(1) https://")).toEqual([
     { text: "javascript:alert(1) https://" },

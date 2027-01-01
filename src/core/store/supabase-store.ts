@@ -159,7 +159,19 @@ export function supabaseStore(): Store {
           supabase.from("habits").select("*").is("deleted_at", null),
           supabase.from("habit_log").select("habit_id, day, amount, target"),
           supabase.from("assets").select("*").is("deleted_at", null),
-          supabase.from("saved_items").select("*").is("deleted_at", null),
+          allRows((from, to) =>
+            supabase
+              .from("saved_items")
+              .select("*")
+              .is("deleted_at", null)
+              .order("id")
+              .range(from, to),
+          ).catch((error) => {
+            // PGRST205 = la tabla no existe: la app se publicó antes de correr la migración 0023. Sin Ver
+            // luego el resto funciona igual.
+            if (error.code === "PGRST205") return []
+            throw error
+          }),
           allRows((from, to) =>
             supabase
               .from("operations")
@@ -171,9 +183,6 @@ export function supabaseStore(): Store {
           ),
         ])
       const failed = [notebooks, notes, reads, habits, habitLog, assets].find((r) => r.error)
-      // PGRST205 = la tabla no existe: la app se publicó antes de correr la migración 0023. Sin Ver luego
-      // el resto funciona igual.
-      if (saved.error && saved.error.code !== "PGRST205") throw saved.error
       if (failed?.error) throw failed.error
       return {
         notebooks: notebooks.data ?? [],
@@ -183,7 +192,7 @@ export function supabaseStore(): Store {
         habitLog: habitLog.data ?? [],
         assets: assets.data ?? [],
         operations,
-        saved: saved.data ?? [],
+        saved,
       }
     },
 

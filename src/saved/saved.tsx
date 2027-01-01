@@ -44,7 +44,7 @@ export function Saved() {
   }
 
   return (
-    <section aria-labelledby={headingId} className="mb-8">
+    <section aria-labelledby={headingId} onKeyDown={keepKeys} className="mb-8">
       <div data-section="ver-luego" className="mb-4 flex min-h-8 items-center gap-3">
         <h2 id={headingId} className="text-xl font-semibold tracking-tight">
           Ver luego
@@ -59,7 +59,6 @@ export function Saved() {
               setTab(next as typeof tab)
               setAll(false)
             }}
-            onKeyDown={keepKeys}
             aria-label="Mostrar"
             className="ml-auto max-md:h-10"
           >
@@ -76,10 +75,7 @@ export function Saved() {
       <SavedComposer onSaved={() => setTab("pending")} />
 
       {items.length > 0 && (
-        <ul
-          onKeyDown={keepKeys}
-          className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-        >
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((item) => (
             <li key={item.id} className="min-w-0">
               <SavedCard
@@ -93,7 +89,7 @@ export function Saved() {
         </ul>
       )}
       {items.length > shown.length && (
-        <div className="mt-3 flex justify-center" onKeyDown={keepKeys}>
+        <div className="mt-3 flex justify-center">
           <Button variant="ghost" onClick={() => setAll(true)} className="max-md:h-10">
             Ver {items.length - shown.length} más
           </Button>

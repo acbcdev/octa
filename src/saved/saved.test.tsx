@@ -136,6 +136,18 @@ test("muestra los 6 más nuevos y el resto al pedirlo", async () => {
   expect(screen.getAllByRole("listitem")).toHaveLength(8)
 })
 
+test("Enter y las flechas en los botones del campo no llegan a los atajos de Repaso", async () => {
+  renderApp(<Saved />)
+  fireEvent.change(await field(), { target: { value: "Una idea" } })
+  const reached = vi.fn()
+  document.addEventListener("keydown", reached)
+  for (const name of ["Guardar", "Guardar una imagen"])
+    for (const key of ["Enter", "ArrowLeft", "ArrowRight"])
+      fireEvent.keyDown(screen.getByRole("button", { name }), { key })
+  document.removeEventListener("keydown", reached)
+  expect(reached).not.toHaveBeenCalled()
+})
+
 test("V y ?save=1 llevan al campo", async () => {
   const { unmount } = renderApp(<Saved />)
   const input = await field()

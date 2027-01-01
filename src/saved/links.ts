@@ -11,9 +11,7 @@ export function textParts(text: string): TextPart[] {
   const parts: TextPart[] = []
   let from = 0
   for (const { 0: raw, index } of text.matchAll(URL_RE)) {
-    let href = raw.replace(/[.,;:!?'"]+$/, "")
-    // Un ")" es del link sólo si también se abrió adentro, como en los de Wikipedia.
-    if (href.endsWith(")") && !href.includes("(")) href = href.slice(0, -1)
+    const href = trimEnd(raw)
     if (!URL.canParse(href)) continue
     if (index > from) parts.push({ text: text.slice(from, index) })
     parts.push({ text: href, href })
@@ -21,6 +19,13 @@ export function textParts(text: string): TextPart[] {
   }
   if (from < text.length) parts.push({ text: text.slice(from) })
   return parts
+}
+
+// Un ")" es del link sólo si también se abrió adentro, como en los de Wikipedia.
+function trimEnd(raw: string): string {
+  const href = raw.replace(/[.,;:!?'"]+$/, "")
+  const extra = href.endsWith(")") && href.split(")").length > href.split("(").length
+  return extra ? trimEnd(href.slice(0, -1)) : href
 }
 
 export type SavedLink = { href: string; host: string; label: string }
