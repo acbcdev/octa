@@ -419,4 +419,7 @@ test("markdownFileName conserva tildes y ñ y limpia los bordes", () => {
   expect(markdownFileName("¿Qué es React?")).toBe("Qué-es-React")
   expect(markdownFileName("  ")).toBe("nota")
   expect(markdownFileName("???")).toBe("nota")
+  // NFD: la tilde es una marca aparte (\p{M}), igual que las vocales del hindi.
+  expect(markdownFileName("Canción".normalize("NFD"))).toBe("Canción".normalize("NFD"))
+  expect(markdownFileName("हिन्दी")).toBe("हिन्दी")
 })

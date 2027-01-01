@@ -24,14 +24,14 @@
   **Por qué:** `create_note` usaba `notebookNotes(...).length`; después de borrar una nota quedan huecos (p. ej. `[1, 2]`) y `length` (2) repetía el `position` de la última, así que la nota nueva no quedaba al final. La app ya usaba max+1.
   **Para qué:** que una nota creada desde el chat o desde el MCP caiga siempre al final del notebook. Resuelto: las dos rutas usan `nextNotePosition` (prueba en `notes.tools.test.ts`).
 
-- [x] **"guardado HH:MM" aparece en la nota que acabas de abrir** — `src/notes/notes.api.ts:L215-L224`
+- [x] **"guardado HH:MM" aparece en la nota que acabas de abrir** — `src/notes/notes.api.ts:L281-L290`
   **Por qué:** al cambiar de nota con tipeo pendiente se guarda la saliente; cuando ese guardado terminaba, `setSavedAt` escribía la hora en el borrador de la nota nueva, que no se había tocado.
   **Para qué:** que el pie de la nota diga la verdad sobre ESA nota. Resuelto: solo marca si el id guardado sigue siendo el abierto (prueba en `notes.api.test.tsx`).
 
-- [ ] **Un autosave que falla no se reintenta y se pierde al salir** — `src/notes/notes.api.ts:L209-L224`
+- [x] **Un autosave que falla no se reintenta y se pierde al salir** — `src/notes/notes.api.ts:L101`
   **Por qué:** `flushFor` usa el `timer` como bandera de "hay cambios" y lo borra antes del `mutate`; si el guardado falla (sin red) queda el toast, pero nada vuelve a marcar la nota como pendiente: si no escribes otra letra, cerrar o cambiar de nota no reintenta y el cambio se pierde.
-  **Para qué:** no perder texto por un corte de red. Propuesta: un ref `dirty` separado del timer que solo se apaga en `onSuccess` del mismo id (y que el cleanup de cambio de nota guarde con el doc de esa nota, no con `doc.current`).
+  **Para qué:** no perder texto por un corte de red. Resuelto en `main` (40d46e7): el guardado se reintenta hasta que entra (pruebas en `notes.api.test.tsx`).
 
-- [x] **Export .md rompe tildes y ñ en el nombre del archivo** — `src/core/lib/tiptap-markdown.ts:L515-L524`
+- [x] **Export .md rompe tildes y ñ en el nombre del archivo** — `src/core/lib/tiptap-markdown.ts:L515-L525`
   **Por qué:** `replace(/[^\w-]+/g, "-")` trata `\w` como ASCII: "Canción del año" bajaba como `Canci-n-del-a-o.md` y "¿Qué?" como `-Qu-.md`.
-  **Para qué:** que el archivo exportado se llame como la nota. Resuelto: `markdownFileName` usa `\p{L}\p{N}`, quita guiones de los bordes y cae a "nota" si no queda nada (prueba en `tiptap-markdown.test.ts`).
+  **Para qué:** que el archivo exportado se llame como la nota. Resuelto: `markdownFileName` usa `\p{L}\p{M}\p{N}` (también con tildes en NFD), quita guiones de los bordes y cae a "nota" si no queda nada (prueba en `tiptap-markdown.test.ts`).

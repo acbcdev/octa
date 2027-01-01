@@ -513,12 +513,13 @@ export function markdownToDoc(text: string): TiptapDoc {
 }
 
 // Nombre de archivo para Export .md. `\p{L}` y no `\w`: `\w` es sólo ASCII y "Canción" salía
-// "Canci-n". Sin guiones en los bordes ("¿Qué?" → "Qué"); si no queda nada, "nota".
+// "Canci-n". `\p{M}`: tildes descompuestas (NFD) y vocales del hindi. Sin guiones en los bordes
+// ("¿Qué?" → "Qué"); si no queda nada, "nota".
 export function markdownFileName(title: string): string {
   return (
     title
       .trim()
-      .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+      .replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "-")
       .replace(/^-+|-+$/g, "") || "nota"
   )
 }
