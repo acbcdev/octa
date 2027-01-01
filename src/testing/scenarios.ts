@@ -3,7 +3,15 @@ import { PROVIDER_KEY, type AgentSettings } from "@/core/agent/provider"
 import { dayKey } from "@/core/lib/day-key"
 import { markdownToDoc } from "@/core/lib/tiptap-markdown"
 import { LOCAL_STORE_PREFIX } from "@/core/store/local-store"
-import type { Habit, HabitLog, Movement, Note, Notebook, ReadLog } from "@/core/types/database"
+import type {
+  Habit,
+  HabitLog,
+  Movement,
+  Note,
+  Notebook,
+  ReadLog,
+  SavedItem,
+} from "@/core/types/database"
 import { account, movement } from "@/test/expenses"
 import { asset, buy, company, deposit, dividend, sell } from "@/test/investments"
 import type { Rng } from "@/testing/random"
@@ -252,6 +260,32 @@ function expenses({ now }: Seed) {
   )
 }
 
+// Un Guardado de cada forma: link, texto largo, imagen y uno ya visto.
+const PICTURE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#888"/><circle cx="320" cy="200" r="120" fill="#ddd"/></svg>',
+)}`
+
+function savedItems({ now }: Seed) {
+  const saved = (id: string, ago: number, over: Partial<SavedItem>): SavedItem => ({
+    id,
+    user_id: USER_ID,
+    text: "",
+    image: null,
+    seen_at: null,
+    deleted_at: null,
+    created_at: iso(now, ago),
+    ...over,
+  })
+  put("saved_items", [
+    saved("g-link", 1, { text: "Charla sobre interfaces https://ejemplo.com/charla" }),
+    saved("g-imagen", 3, { text: "Captura para releer", image: PICTURE }),
+    saved("g-texto", 9, {
+      text: "Ideas para el viaje:\n- reservar el hotel\n- comparar vuelos\n- cambiar plata\n- seguro\n- valija",
+    }),
+    saved("g-visto", 20, { text: "https://ejemplo.com/articulo", seen_at: iso(now, 2) }),
+  ])
+}
+
 // El Agente con un chat guardado. Su Proveedor apunta al puerto de Ollama: sólo contesta si hay uno.
 function agent({ now }: Seed) {
   const at = now.getTime() - 3_600_000
@@ -313,10 +347,12 @@ export const SCENARIOS = {
     build() {},
   },
   demo: {
-    description: "Notebooks, notas, 60 días de hábitos y repasos, Inversiones, Gastos y un chat.",
+    description:
+      "Notebooks, notas, 60 días de hábitos y repasos, Ver luego, Inversiones, Gastos y un chat.",
     path: "/",
     build(seed) {
       library(seed)
+      savedItems(seed)
       investments(seed)
       expenses(seed)
       agent(seed)
