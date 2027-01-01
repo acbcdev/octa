@@ -115,11 +115,17 @@ export function AxisX({
 }
 
 // El nombre de cada línea donde termina. Si dos quedan muy juntos, se separan.
-export function EndLabels({ x, labels }: { x: number; labels: { text: string; y: number }[] }) {
+export function EndLabels({
+  x,
+  labels,
+}: {
+  x: number
+  labels: { text: string; y: number; strong?: boolean }[]
+}) {
   let last = -Infinity
   return labels
     .toSorted((a, b) => a.y - b.y)
-    .map(({ text, y }) => {
+    .map(({ text, y, strong }) => {
       last = Math.max(y, last + 14)
       return (
         <text
@@ -127,7 +133,7 @@ export function EndLabels({ x, labels }: { x: number; labels: { text: string; y:
           x={x + 8}
           y={last}
           dominantBaseline="central"
-          className="fill-muted-foreground text-2xs"
+          className={cn("text-2xs", strong ? "fill-foreground" : "fill-muted-foreground")}
         >
           {text}
         </text>

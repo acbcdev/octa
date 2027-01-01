@@ -36,7 +36,7 @@ test("compara con el cierre anterior, con hace un año y con el promedio de 200 
   expect(r.change).toBeCloseTo(10)
   expect(r.yearChange).toBeCloseTo(120)
   expect(r.year).toHaveLength(366)
-  expect(r.year.at(-1)).toEqual({ day: "2026-03-10", value: 110, average: 100.05 })
+  expect(r.year.at(-1)).toEqual({ day: "2026-03-10", value: 110, average: 100.05, drop: 0 })
 })
 
 test("sin un año de historia no inventa el cambio ni el promedio", () => {
@@ -136,11 +136,13 @@ test("el color es sólo de lo que se gana o se pierde", async () => {
 test("elegir un indicador dibuja su último año", async () => {
   open("/investments/mercado")
   const detail = await panel()
-  expect(await detail.findByRole("img")).toHaveAccessibleName(
+  expect(await detail.findByRole("img", { name: /último año/ })).toHaveAccessibleName(
     /^S&P 500, último año: 6\.060,00 el .*, promedio de 200 días 6\.000,30$/,
   )
   fireEvent.click(detail.getByRole("button", { name: /^Oro/ }))
-  expect(detail.getByRole("img")).toHaveAccessibleName(/^Oro, último año: \$4\.000,00/)
+  expect(detail.getByRole("img", { name: /último año/ })).toHaveAccessibleName(
+    /^Oro, último año: \$4\.000,00/,
+  )
 })
 
 test("lo que no llega se nombra y el resto se ve", async () => {
@@ -198,4 +200,23 @@ test("la codicia de cripto cambia en puntos y nombra su fuente", async () => {
   expect(
     await (await panel()).findByRole("button", { name: /^Miedo y codicia/ }),
   ).toHaveTextContent("Miedo y codicia19Último día −11 pts1 año Miedo extremo · Alternative.me")
+})
+
+test("la caída del gráfico es la que da la etiqueta, y cada día mira sus doce meses", () => {
+  const r = reading("sp500", [200, ...flat(366, 100), 85])
+  expect(r.year[0].drop).toBe(-50)
+  expect(r.year.at(-1)!.drop).toBe(-15)
+  expect(r.note).toBe("Corrección")
+})
+
+test("la comparación parte de hace un año, da lo mismo que la tabla y deja afuera lo que no es precio", async () => {
+  open("/investments/mercado")
+  const detail = await panel()
+  const chart = await detail.findByRole("img", { name: /^Comparación/ })
+  expect(chart).toHaveAccessibleName(/S&P 500 \+1%/)
+  expect(chart).not.toHaveAccessibleName(/VIX|Bono/)
+  expect(detail.getByRole("img", { name: /^S&P 500, caída/ })).toBeInTheDocument()
+  // El VIX no tiene un máximo del que caerse.
+  fireEvent.click(detail.getByRole("button", { name: /^VIX/ }))
+  expect(detail.queryByRole("img", { name: /caída/ })).not.toBeInTheDocument()
 })

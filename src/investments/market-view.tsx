@@ -1,26 +1,19 @@
 import { useId, useMemo, useRef, useState } from "react"
 import { ChevronRight, CircleAlert } from "lucide-react"
-import { useSize } from "@/core/hooks/use-size"
 import { cn } from "@/core/lib/utils"
 import type { MarketGroup } from "@/core/store/types"
 import { Skeleton } from "@/core/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
-import {
-  at,
-  AXIS,
-  AxisX,
-  axisWidth,
-  EndLabels,
-  GridY,
-  GUTTER,
-  scaleX,
-  scaleY,
-  ticksOf,
-  Tip,
-  usePointer,
-} from "@/investments/chart"
 import { change, dayText, tone } from "@/investments/format"
 import { readAll, type Reading } from "@/investments/indicators"
+import {
+  ChangeBar,
+  CompareChart,
+  DropChart,
+  GreedScale,
+  Sparkline,
+  YearChart,
+} from "@/investments/market-charts"
 import { useMarketSeries } from "@/investments/market.api"
 
 const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -153,7 +146,14 @@ function Group({ group }: { group: MarketGroup }) {
               {/* Los cierres llegan con atraso: la hora de la cabecera no es la suya. */}
               <span className="mono-dim shrink-0 text-sm">{dayText(shown.day)}</span>
             </p>
+            {shown.id === "greed" && <GreedScale value={shown.value} />}
             <YearChart key={shown.id} reading={shown} />
+            {shown.risk && (
+              <>
+                <h3 className="mt-5 text-sm text-muted-foreground">Caída desde el máximo</h3>
+                <DropChart key={shown.id} reading={shown} />
+              </>
+            )}
           </div>
           <div className={cn(COLUMNS, "mt-6 pb-1 text-right text-sm text-muted-foreground")}>
             {PERIODS.map(([key, title], i) =>
@@ -208,103 +208,24 @@ function Group({ group }: { group: MarketGroup }) {
                       <Change reading={r} of={key} />
                     </span>
                   ))}
-                  {r.note && (
-                    <span className="col-span-full text-left font-sans text-xs text-muted-foreground">
-                      {[r.note, r.source].filter(Boolean).join(" · ")}
-                    </span>
-                  )}
+                  <span className="col-span-2 text-left font-sans text-xs text-muted-foreground">
+                    {[r.note, r.source].filter(Boolean).join(" · ")}
+                  </span>
+                  <span aria-hidden className="col-span-2 mt-1 h-4">
+                    {ranked ? (
+                      <ChangeBar value={r[sort]} all={rows.map((row) => row[sort])} />
+                    ) : (
+                      <Sparkline reading={r} />
+                    )}
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
+          <h3 className="mt-6 font-medium">Comparación</h3>
+          <CompareChart readings={rows} picked={shown.id} />
         </>
       )}
     </>
-  )
-}
-
-function YearChart({ reading: { name, year, day, value, text } }: { reading: Reading }) {
-  const [ref, size] = useSize<HTMLDivElement>()
-  const [pointer, handlers] = usePointer()
-  const averages = year.filter((p) => p.average !== null)
-  const values = [...year.map((p) => p.value), ...averages.map((p) => p.average!)]
-  const lo = Math.min(...values)
-  const hi = Math.max(...values)
-  const from = at(year[0].day)
-  const to = at(day)
-  const ticks = ticksOf(lo, hi)
-  // En el eje alcanza con el número redondo.
-  const tick = (n: number) => text(n).replace(/,00(?=%?$)/, "")
-  const start = axisWidth(ticks, tick)
-  const end = Math.max(start, (size?.w ?? 0) - GUTTER)
-  const height = size?.h ?? 0
-  const x = scaleX(from, to, start, end)
-  const y = scaleY(lo, hi, height)
-  const line = (points: [string, number][]) =>
-    points.map(([d, n], i) => `${i ? "L" : "M"}${x(at(d))} ${y(n)}`).join("")
-
-  const left = pointer && Math.min(end, Math.max(start, pointer.x))
-  const hovered =
-    left === null ? undefined : (year.findLast((p) => x(at(p.day)) <= left + 0.5) ?? year[0])
-  const average = year.at(-1)!.average
-
-  return (
-    <div
-      ref={ref}
-      role="img"
-      aria-label={`${name}, último año: ${text(value)} el ${dayText(day)}${
-        average === null ? "" : `, promedio de 200 días ${text(average)}`
-      }`}
-      className="relative mt-3 h-44"
-      {...handlers}
-    >
-      {size && (
-        <svg width={size.w} height={height} className="absolute inset-0 overflow-visible">
-          <GridY ticks={ticks} y={y} left={start} right={end} cur={tick} />
-          <path
-            d={line(averages.map((p) => [p.day, p.average!]))}
-            className="fill-none stroke-muted-foreground"
-          />
-          <path
-            d={line(year.map((p) => [p.day, p.value]))}
-            strokeLinejoin="round"
-            className="fill-none stroke-foreground stroke-2"
-          />
-          <circle cx={end} cy={y(value)} r={5} className="fill-foreground stroke-card stroke-2" />
-          {average !== null && (
-            <EndLabels
-              x={end}
-              labels={[
-                { text: "Cierre", y: y(value) },
-                { text: "200 días", y: y(average) },
-              ]}
-            />
-          )}
-          <AxisX from={from} to={to} left={start} right={end} height={height} />
-          {hovered && (
-            <line
-              x1={x(at(hovered.day))}
-              x2={x(at(hovered.day))}
-              y1={0}
-              y2={height - AXIS}
-              className="stroke-muted-foreground"
-            />
-          )}
-        </svg>
-      )}
-      {size && hovered && (
-        <Tip
-          x={x(at(hovered.day))}
-          width={size.w}
-          title={dayText(hovered.day)}
-          rows={[
-            [name, text(hovered.value)],
-            ...(hovered.average === null
-              ? []
-              : [["Promedio 200 días", text(hovered.average)] as [string, string]]),
-          ]}
-        />
-      )}
-    </div>
   )
 }
