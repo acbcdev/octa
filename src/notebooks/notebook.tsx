@@ -25,7 +25,7 @@ import { useNotebooks, useDeleteNotebook } from "@/notebooks/notebooks.api"
 import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { NoteEditor } from "@/notes/note"
 import { useCreateNote, useGhostNote, useNotes, useRenameNote } from "@/notes/notes.api"
-import { useIsMobile } from "@/core/hooks/use-mobile"
+import { useIsBelow, useIsMobile } from "@/core/hooks/use-mobile"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { EMPTY_READ_STATS, lastEditedNote, readStats } from "@/core/store/derive"
@@ -79,7 +79,13 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
   })
   // Índice = segundo Sidebar (derecha), ⌘⌥B lo colapsa (el provider con `alt`). Solo desktop —
   // en mobile va apilado arriba de la nota (collapsible="none") y no estorba.
-  const [indexOpen, setIndexOpen] = useLocalStorage("bita-nb-index", indexCodec)
+  const [savedOpen, setSavedOpen] = useLocalStorage("bita-nb-index", indexCodec)
+  // Below lg two sidebars leave the note too narrow: the index starts closed there, and opening it
+  // does not change the desktop preference.
+  const narrow = useIsBelow(1024)
+  const [narrowOpen, setNarrowOpen] = useState(false)
+  const indexOpen = narrow ? narrowOpen : savedOpen
+  const setIndexOpen = narrow ? setNarrowOpen : setSavedOpen
 
   // ⌘. con el índice colapsado: abrir el Agente también despliega el sidebar.
   const agent = useAgentUi()
@@ -143,6 +149,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
       onSuccess: (note) => {
         setCreated(note.id)
         setIndexSheet(false)
+        setNarrowOpen(false)
         navigate(`/notebook/${id}/${note.id}`)
       },
     })
@@ -185,7 +192,11 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
         onQueryChange={setQuery}
         stats={stats}
         selectedId={selected?.id}
-        onSelect={select}
+        onSelect={(target) => {
+          // Picking another note hands the space back to it.
+          if (target.id !== selected?.id) setNarrowOpen(false)
+          select(target)
+        }}
         onRename={rename}
       />
 
@@ -211,6 +222,8 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
       {!focus && !isMobile && (
         <PanelControls
           open={indexOpen}
+          // The Agent stays one click away while the panel is closed below lg.
+          showAgent={indexOpen || (narrow && !agent.open)}
           onToggleOpen={() => setIndexOpen((o) => !o)}
           agent={agent.open}
           onToggleAgent={agent.toggle}
@@ -228,7 +241,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
           />
         ) : (
           // Sin pantalla de vacío: es la primera nota sin escribir. Tipear la crea.
-          <div className="mx-auto max-w-read px-4 pt-9 sm:px-8 md:max-w-note md:px-20">
+          <div className="mx-auto max-w-read px-4 pt-9 sm:px-8 md:max-w-note lg:px-20">
             <div className="mb-8 flex h-8 items-center">
               <span className="mono-dim">nota nueva · todavía no existe</span>
             </div>
@@ -286,11 +299,13 @@ function readPercent(read: number, total: number) {
 // toggle Notas ⇄ Agente + trigger del sidebar.
 function PanelControls({
   open,
+  showAgent,
   onToggleOpen,
   agent,
   onToggleAgent,
 }: {
   open: boolean
+  showAgent: boolean
   onToggleOpen: () => void
   agent: boolean
   onToggleAgent: () => void
@@ -300,7 +315,7 @@ function PanelControls({
     "grid size-7 shrink-0 cursor-pointer place-items-center rounded-pill text-muted-foreground transition-[color,background-color,scale] duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-95"
   return (
     <div className="fixed top-0 right-3 z-20 flex h-12 items-center">
-      {open && (
+      {showAgent && (
         <Tooltip>
           <TooltipTrigger asChild>
             <button
@@ -336,7 +351,7 @@ function PanelControls({
 
 function MissingNotebook() {
   return (
-    <div className="mx-auto max-w-read px-4 pt-9 sm:px-8 md:max-w-note md:px-20">
+    <div className="mx-auto max-w-read px-4 pt-9 sm:px-8 md:max-w-note lg:px-20">
       <div className="mb-8 flex h-8 items-center">
         <Link to="/" className="mono-dim hover:text-foreground">
           ← notebooks

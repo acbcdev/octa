@@ -329,7 +329,7 @@ export function NotebookSkeleton() {
           </div>
         </div>
       </div>
-      <div className="flex shrink-0 flex-col border-b opacity-50 max-md:order-first md:w-68 md:border-b-0 md:border-l">
+      <div className="flex shrink-0 flex-col border-b opacity-50 max-md:order-first md:w-68 md:border-b-0 md:border-l md:max-lg:hidden">
         {/* Header: ícono · eyebrow + nombre · chips estado/cantidad · % repasado */}
         <div className="px-4 pt-4 pb-2">
           <div className="flex items-center gap-2.5">

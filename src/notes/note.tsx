@@ -61,7 +61,7 @@ export function NoteEditor({
 
   return (
     <div
-      className={`fade-in mx-auto flex min-h-full max-w-read flex-col px-4 sm:px-8 md:max-w-note md:px-20 ${focus ? "py-16" : "pt-6 pb-16"}`}
+      className={`fade-in mx-auto flex min-h-full max-w-read flex-col px-4 sm:px-8 md:max-w-note lg:px-20 ${focus ? "py-16" : "pt-6 pb-16"} ${embedded && !focus ? "md:max-lg:pt-14" : ""}`}
     >
       {!focus && (
         <NoteHeader
