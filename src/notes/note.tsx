@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
 import { ArrowLeft } from "lucide-react"
 import { NoteSkeleton } from "@/shell/skeletons"
+import { LoadError } from "@/core/components/load-error"
 import { NoteActions } from "@/notes/note-actions"
 import { Button } from "@/core/ui/button"
 import { Kbd } from "@/core/ui/kbd"
@@ -34,7 +35,7 @@ export function NoteEditor({
   autoFocusTitle?: boolean
 }) {
   const draft = useNoteDraft(id)
-  const { note, isLoading, title, savedAt, getDoc } = draft
+  const { note, isLoading, loadFailed, retry, unsaved, title, savedAt, getDoc } = draft
   const { data: notebooks = [] } = useNotebooks()
   const { data: stats = EMPTY_READ_STATS } = useSnapshot((s) => readStats(s))
   const [confirming, setConfirming] = useState(false)
@@ -51,6 +52,7 @@ export function NoteEditor({
   ])
 
   if (isLoading) return <NoteSkeleton />
+  if (loadFailed) return <LoadError onRetry={retry} />
   if (!note) return <p className="p-8 text-muted-foreground">Nota no encontrada.</p>
 
   const notebook = notebooks.find((c) => c.id === note.notebook_id)
@@ -83,7 +85,7 @@ export function NoteEditor({
               {count === 0
                 ? "Sin repasos"
                 : `${count} ${count === 1 ? "repaso" : "repasos"} · último ${shortDay(reads?.last)}`}
-              {savedAt && ` · guardado ${savedAt}`}
+              {savedAt && !unsaved && ` · guardado ${savedAt}`}
             </>
           )
         }

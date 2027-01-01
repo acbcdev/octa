@@ -1,4 +1,5 @@
 import { useRef, type ReactElement, type ReactNode } from "react"
+import { CircleAlert } from "lucide-react"
 import { useEventListener } from "@/core/hooks/use-event-listener"
 import { Editor } from "@/core/editor"
 import type { EditorHandle } from "@/core/editor"
@@ -30,7 +31,7 @@ export function NoteBody({
   // Meta bajo el título (NoteEditor). Con caption no hay divider: la línea mono ya separa título/cuerpo.
   caption?: ReactNode
 }) {
-  const { note, rev, title, onTitleChange, onDocChange, flush } = draft
+  const { note, rev, unsaved, title, onTitleChange, onDocChange, flush } = draft
   const editorRef = useRef<EditorHandle>(null)
 
   // Regla v2 (ADR 0017): las letras escriben. Con el editor desenfocado, un keydown de letra a-z
@@ -115,6 +116,12 @@ export function NoteBody({
           />,
         )}
         {caption && <p className="mono-dim mt-2">{caption}</p>}
+        {unsaved && (
+          <p role="status" className="mt-2 flex items-center gap-2 text-sm">
+            <CircleAlert className="shrink-0 text-destructive" />
+            Sin guardar
+          </p>
+        )}
       </div>
       {/* flex-1 llena el resto del viewport: el footer de shortcuts queda pegado abajo en vez
           de pegado al final del contenido. onClick: clickear la zona vacía debajo del texto

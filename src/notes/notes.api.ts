@@ -1,10 +1,23 @@
 import { useEffect, useRef, useState } from "react"
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  onlineManager,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query"
 import { toast } from "sonner"
 import { store } from "@/core/store"
 import { notebookNotes, noteRefs } from "@/core/store/derive"
+import { useEventListener } from "@/core/hooks/use-event-listener"
 import { useLatest } from "@/core/hooks/use-latest"
-import { onExternalWrite, useSnapshot, useSnapshotMutation } from "@/core/lib/snapshot"
+import {
+  onExternalWrite,
+  reconcileSnapshot,
+  useSnapshot,
+  useSnapshotMutation,
+} from "@/core/lib/snapshot"
 import type { Note, TiptapDoc } from "@/core/types/database"
 
 const EMPTY_DOC: TiptapDoc = { type: "doc", content: [] }
@@ -47,7 +60,12 @@ export function useNote(id: string | undefined, { keepPrevious = false } = {}) {
   return useQuery({
     queryKey: ["note", id],
     enabled: !!id,
-    queryFn: () => store.note(id!),
+    queryFn: async () => {
+      const full = await store.note(id!)
+      // Text the server has not confirmed yet wins over what it returns.
+      const draft = pending.get(id!)
+      return draft ? { ...full, title: draft.title, content: draft.content } : full
+    },
     placeholderData: keepPrevious ? keepPreviousData : undefined,
   })
 }
@@ -74,14 +92,59 @@ export function useCreateNote() {
   )
 }
 
-export function useUpdateNote() {
-  const qc = useQueryClient()
-  return useSnapshotMutation(
-    (input: { id: string; title: string; content: TiptapDoc }) => store.save("notes", input),
-    {
-      onSuccess: (_r, { id }) => qc.invalidateQueries({ queryKey: ["note", id] }),
-    },
-  )
+type NoteSave = { id: string; title: string; content: TiptapDoc }
+
+// Latest text of each note that the server has not confirmed. It outlives the editor, so switching
+// notes while a save is failing does not drop the edit.
+const pending = new Map<string, NoteSave>()
+const NOTE_SAVE = "note-save"
+
+// Autosave that keeps retrying until the server confirms. Saves of one note run in order (scope)
+// and a save replaced by newer text does nothing. Resolves to whether this text was written.
+function saveNote(qc: QueryClient, input: NoteSave) {
+  pending.set(input.id, input)
+  const isLatest = () => pending.get(input.id) === input
+  return qc
+    .getMutationCache()
+    .build<boolean, Error, NoteSave, unknown>(qc, {
+      mutationKey: [NOTE_SAVE, input.id],
+      scope: { id: `${NOTE_SAVE}:${input.id}` },
+      mutationFn: async () => {
+        if (!isLatest()) return false
+        await store.save("notes", input)
+        return true
+      },
+      retry: (failures) => {
+        if (failures === 0)
+          toast.error("No se guardó la nota. Se reintenta sola; no cierres Octa.", {
+            id: NOTE_SAVE,
+          })
+        return true
+      },
+      retryDelay: (failures) => Math.min(1000 * 2 ** failures, 15_000),
+      // Reopening the note before the server answers must show this text.
+      onMutate: () => {
+        qc.setQueryData<Note>(["note", input.id], (prev) =>
+          prev ? { ...prev, title: input.title, content: input.content } : prev,
+        )
+      },
+      onSuccess: (written) => {
+        if (!written || !isLatest()) return
+        pending.delete(input.id)
+        toast.dismiss(NOTE_SAVE)
+        qc.invalidateQueries({ queryKey: ["note", input.id] })
+        reconcileSnapshot(qc)
+      },
+    })
+    .execute(input)
+}
+
+// True while a save of this note is failing or waiting for the network.
+function useUnsavedNote(id: string | undefined) {
+  return useMutationState({
+    filters: { mutationKey: [NOTE_SAVE, id], status: "pending" },
+    select: (m) => m.state.failureCount > 0 || (m.state.isPaused && !onlineManager.isOnline()),
+  }).some(Boolean)
 }
 
 // Renombra una nota sin releer su contenido (escritura parcial) y sincroniza el título en el
@@ -92,6 +155,9 @@ export function useRenameNote() {
     ({ id, title }: { id: string; title: string }) => store.save("notes", { id, title }),
     {
       sow: (snap, { id, title }) => {
+        // A save still queued must not put the old title back.
+        const draft = pending.get(id)
+        if (draft) draft.title = title
         if (!snap) return snap
         return {
           ...snap,
@@ -149,9 +215,14 @@ export function useGhostNote(notebookId: string, onCreated: (noteId: string) => 
 // el panel de Notebook y el diálogo de Repaso (ADR 0021) — sin botón guardar (keyboard-first).
 // `open`: el hook guarda lo pendiente en el flanco true→false (cierre programático incluido).
 export function useNoteDraft(id: string | undefined, open = true) {
-  const { data: note, isLoading } = useNote(id)
-  const update = useUpdateNote()
+  const { data: note, isLoading, error, fetchStatus, refetch } = useNote(id)
+  const unsaved = useUnsavedNote(id)
   const qc = useQueryClient()
+  // A missing row is an answer, not a failed load (PostgREST `.single()` and the local store).
+  const notFound =
+    !!error &&
+    ((error as { code?: string }).code === "PGRST116" || error.message === "Nota no encontrada")
+  const loadFailed = !note && !notFound && (!!error || fetchStatus === "paused")
   // Sube con cada escritura externa: NoteBody lo usa en la key para remontar el Editor.
   const [rev, setRev] = useState(0)
   const [title, setTitle] = useState("")
@@ -191,6 +262,7 @@ export function useNoteDraft(id: string | undefined, open = true) {
     return onExternalWrite(async () => {
       clearTimeout(timer.current)
       timer.current = undefined
+      pending.delete(id)
       const fresh = await qc.fetchQuery({
         queryKey: ["note", id],
         queryFn: () => store.note(id),
@@ -215,11 +287,21 @@ export function useNoteDraft(id: string | undefined, open = true) {
     timer.current = undefined
     const t = latest.current.title
     if (!noteId) return
-    update.mutate(
-      { id: noteId, title: t, content: doc.current },
-      { onSuccess: () => setSavedAt(new Date().toLocaleTimeString()) },
-    )
+    saveNote(qc, { id: noteId, title: t, content: doc.current }).then((written) => {
+      if (written && latest.current.id === noteId) setSavedAt(new Date().toLocaleTimeString())
+    })
   }
+
+  // The tab can be discarded while hidden, and a reload can cut the request short.
+  useEventListener(document, "visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush()
+  })
+  useEventListener(window, "pagehide", flush)
+  useEventListener(window, "beforeunload", (e) => {
+    if (timer.current === undefined) return
+    e.preventDefault()
+    flush()
+  })
 
   // Cambiar de nota o desmontar con tipeo pendiente: el cleanup corre ANTES de que `doc` pase a
   // la nota nueva, así guarda el draft saliente. `latest` (layout effect) ya apunta al id nuevo
@@ -242,6 +324,9 @@ export function useNoteDraft(id: string | undefined, open = true) {
   return {
     note,
     isLoading,
+    loadFailed,
+    retry: () => void refetch(),
+    unsaved,
     title,
     savedAt,
     rev,
