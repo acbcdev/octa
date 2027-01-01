@@ -25,7 +25,10 @@ export function planDue(items: DueItem[], now = new Date()): PlannedNotification
     .flatMap((item) => {
       const days = item.remind_days
       if (days === null) return []
-      return nextDays(item, dayKey(now), PER_ITEM).map((due) => {
+      // Charges whose reminder day is already behind do not use up the count: a weekly one with a
+      // 30-day reminder starts at the charge 30 days from now.
+      const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days)
+      return nextDays(item, dayKey(from), PER_ITEM).map((due) => {
         const [year, month, date] = due.split("-").map(Number)
         return { item, days, at: new Date(year, month - 1, date - days, HOUR) }
       })

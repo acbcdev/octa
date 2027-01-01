@@ -10,6 +10,19 @@ vi.mock("@/core/store", async () => {
   return { store: localStore() }
 })
 
+const plugin = {
+  granted: false,
+  checkPermissions: async () => ({ display: plugin.granted ? "granted" : "denied" }),
+  requestPermissions: async () => {
+    plugin.granted = true
+    return { display: "granted" }
+  },
+  cancel: vi.fn().mockResolvedValue(undefined),
+  createChannel: vi.fn().mockResolvedValue(undefined),
+  schedule: vi.fn().mockResolvedValue({ notifications: [] }),
+}
+vi.mock("@capacitor/local-notifications", () => ({ LocalNotifications: plugin }))
+
 const inDays = (n: number) => {
   const d = new Date()
   return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n))
@@ -122,4 +135,41 @@ test("muestra las 5 más próximas y el resto al pedirlo; S abre el alta", async
   expect(screen.getAllByRole("listitem")).toHaveLength(7)
   fireEvent.keyDown(document, { key: "s", code: "KeyS" })
   expect(await screen.findByRole("dialog", { name: "Agregar" })).toBeInTheDocument()
+})
+
+test("cambiar sólo el tipo guarda la fecha que se ve", async () => {
+  const { store } = renderApp(<DueSection />, { due: [due({ day: "2020-01-15" })] })
+  fireEvent.click(await screen.findByRole("button", { name: /^Netflix/ }))
+  const shown = (screen.getByLabelText("Próximo cobro") as HTMLInputElement).value
+  fireEvent.click(screen.getByRole("radio", { name: "Fecha" }))
+  submit()
+  await waitFor(async () =>
+    expect((await store.snapshot()).due[0]).toMatchObject({ cycle: null, day: shown }),
+  )
+})
+
+test("cambiar sólo la frecuencia guarda la fecha que se ve", async () => {
+  const { store } = renderApp(<DueSection />, { due: [due({ day: "2020-01-15" })] })
+  fireEvent.click(await screen.findByRole("button", { name: /^Netflix/ }))
+  const shown = (screen.getByLabelText("Próximo cobro") as HTMLInputElement).value
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Frecuencia" }), { key: "Enter" })
+  fireEvent.keyDown(await screen.findByRole("option", { name: "Anual" }), { key: "Enter" })
+  submit()
+  await waitFor(async () =>
+    expect((await store.snapshot()).due[0]).toMatchObject({ cycle: "year", day: shown }),
+  )
+})
+
+test("con el permiso recién dado, el primer aviso queda programado sin reabrir la app", async () => {
+  const win = window as Window & { Capacitor?: unknown }
+  win.Capacitor = { isNativePlatform: () => true }
+  try {
+    renderApp(<DueSection />, { due: [due({ day: inDays(20) })] })
+    fireEvent.click(await screen.findByRole("button", { name: /^Netflix/ }))
+    submit()
+    await waitFor(() => expect(plugin.schedule).toHaveBeenCalled())
+    expect(plugin.schedule.mock.calls[0][0].notifications[0]).toMatchObject({ title: "Netflix" })
+  } finally {
+    delete win.Capacitor
+  }
 })

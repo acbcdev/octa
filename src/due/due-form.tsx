@@ -1,9 +1,15 @@
 import { useState, type FormEvent } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Trash2 } from "lucide-react"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
 import { todayKey } from "@/core/lib/day"
+import { SNAPSHOT_KEY } from "@/core/lib/snapshot"
 import { cn } from "@/core/lib/utils"
-import { requestReminderPermission } from "@/core/native/notifications/reminder-scheduler"
+import {
+  requestReminderPermission,
+  syncDueReminders,
+} from "@/core/native/notifications/reminder-scheduler"
+import type { Snapshot } from "@/core/store/types"
 import type { DueCycle, DueItem } from "@/core/types/database"
 import { Button } from "@/core/ui/button"
 import { Drialog, DrialogContent, DrialogHeader, DrialogTitle } from "@/core/ui/drialog"
@@ -56,6 +62,7 @@ export function DueForm({
   }))
   const [confirming, setConfirming] = useState(false)
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
+  const qc = useQueryClient()
   const save = useSaveDue()
   const remove = useDeleteDue()
   const subscription = form.kind === "subscription"
@@ -65,18 +72,24 @@ export function DueForm({
     e.preventDefault()
     const name = form.name.trim()
     if (!name) return
+    const cycle = subscription ? form.cycle : null
     save.mutate({
       id: item?.id ?? crypto.randomUUID(),
       create: !item,
       name,
-      // Sin tocar la fecha se conserva la original: un cobro del 31 que hoy cae el 28 sigue siendo del 31.
-      day: item && form.day === shownDay ? item.day : form.day,
-      cycle: subscription ? form.cycle : null,
+      // Sin tocar la fecha ni la frecuencia se conserva la original: un cobro del 31 que hoy cae el 28 sigue siendo del 31.
+      day: item && form.day === shownDay && cycle === item.cycle ? item.day : form.day,
+      cycle,
       amount: subscription ? Number(form.amount) : null,
       currency: subscription ? form.currency : null,
       remind_days: remind === NO_REMINDER ? null : Number(remind),
     })
-    if (remind !== NO_REMINDER) void requestReminderPermission()
+    if (remind !== NO_REMINDER) {
+      // Al guardar todavía podía faltar el permiso: con él recién dado, se programa ahora.
+      void requestReminderPermission().then((permission) => {
+        if (permission === "granted") void syncDueReminders(qc.getQueryData<Snapshot>(SNAPSHOT_KEY))
+      })
+    }
     onClose()
   }
 

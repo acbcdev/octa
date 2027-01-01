@@ -40,6 +40,15 @@ test("una Fecha avisa una vez; sin aviso, vencida o con la hora pasada, ninguna"
   expect(planDue([item({ ...date, day: "2027-01-01", remind_days: 0 })], now)).toEqual([])
 })
 
+test("una semanal con aviso de 30 días también avisa", () => {
+  const plan = planDue([item({ cycle: "week", day: "2027-01-04", remind_days: 30 })], now)
+  expect(plan.map((n) => n.at)).toEqual([
+    new Date(2027, 0, 2, 9),
+    new Date(2027, 0, 9, 9),
+    new Date(2027, 0, 16, 9),
+  ])
+})
+
 test("con muchas, entran las más cercanas y los ids no se repiten ni se salen del rango", () => {
   const many = Array.from({ length: 40 }, (_, i) =>
     item({ day: `2027-01-${String((i % 28) + 1).padStart(2, "0")}` }),
