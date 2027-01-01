@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useState } from "react"
-import { Plus } from "lucide-react"
+import { CalendarClock, Plus } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
+import { SectionEmpty } from "@/core/components/section-empty"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { shortDay } from "@/core/lib/day"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
@@ -72,7 +73,9 @@ export function DueSection() {
         </Button>
       </div>
 
-      {rows.length > 0 && (
+      {rows.length === 0 ? (
+        <SectionEmpty icon={<CalendarClock />} title="Sin suscripciones ni fechas." />
+      ) : (
         <Card className="gap-0 p-2" onKeyDown={keepKeys}>
           <ul>
             {shown.map((due) => (
