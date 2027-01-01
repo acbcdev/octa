@@ -24,7 +24,9 @@ const daily = (values: number[]) =>
 const flat = (n: number, value: number) => Array.from({ length: n }, () => value)
 const reading = (id: MarketSeries["id"], values: number[]) =>
   read(
-    INDICATORS.find((i) => i.id === id)!,
+    Object.values(INDICATORS)
+      .flat()
+      .find((i) => i.id === id)!,
     daily(values),
   )!
 
@@ -41,11 +43,11 @@ test("sin un año de historia no inventa el cambio ni el promedio", () => {
   const r = reading("btc", [100, 90])
   expect([r.yearChange, r.year.at(-1)!.average]).toEqual([null, null])
   expect(reading("btc", [100]).change).toBeNull()
-  expect(read(INDICATORS[0], [])).toBeNull()
+  expect(read(INDICATORS.general[0], [])).toBeNull()
 })
 
 test("un cambio que se redondea a cero no lleva signo", () => {
-  expect([change(-0.01), change(0.001, true), change(-1.26)]).toEqual(["0%", "0,00 pts", "−1,3%"])
+  expect([change(-0.01), change(0.001, true), change(-1.26)]).toEqual(["0%", "0 pts", "−1,3%"])
 })
 
 test("la tasa cambia en puntos, no en porcentaje", () => {
@@ -62,6 +64,11 @@ test.each([
   ["vix", [20], "Tensión"],
   ["vix", [30], "Miedo"],
   ["dollar", [120], null],
+  ["greed", [25], "Miedo extremo"],
+  ["greed", [46], "Miedo"],
+  ["greed", [54], "Neutral"],
+  ["greed", [75], "Codicia"],
+  ["greed", [76], "Codicia extrema"],
 ] as const)("%s %# se lee como %s", (id, values, note) => {
   expect(reading(id, [...values]).note).toBe(note)
 })
@@ -70,7 +77,7 @@ const SERIES: MarketSeries[] = [
   { id: "sp500", points: daily([...flat(400, 6000), 6060]) },
   { id: "nasdaq", points: daily([20_000, 19_800]) },
   { id: "nikkei", points: daily([50_000]) },
-  { id: "btc", points: daily([100_000, 75_000]) },
+  { id: "gold", points: daily([4000]) },
   { id: "oil", points: daily([60]) },
   { id: "vix", points: daily([20, 25]) },
   { id: "bond", points: daily([4, 4.1]) },
@@ -110,7 +117,7 @@ test("la lista resume el mercado igual que el detalle, y lo abre", async () => {
     "25,00Último día +25%1 año Tensión",
   )
   expect(detail.getByRole("button", { name: /^Bono/ })).toHaveTextContent(
-    "4,10%Último día +0,10 pts",
+    "4,10%Último día +0,1 pts",
   )
   // Un solo cierre: no hay cambio que mostrar.
   expect(detail.getByRole("button", { name: /^Dólar global/ })).not.toHaveTextContent("%")
@@ -132,8 +139,8 @@ test("elegir un indicador dibuja su último año", async () => {
   expect(await detail.findByRole("img")).toHaveAccessibleName(
     /^S&P 500, último año: 6\.060,00 el .*, promedio de 200 días 6\.000,30$/,
   )
-  fireEvent.click(detail.getByRole("button", { name: /^Bitcoin/ }))
-  expect(detail.getByRole("img")).toHaveAccessibleName(/^Bitcoin, último año: \$75\.000,00/)
+  fireEvent.click(detail.getByRole("button", { name: /^Oro/ }))
+  expect(detail.getByRole("img")).toHaveAccessibleName(/^Oro, último año: \$4\.000,00/)
 })
 
 test("lo que no llega se nombra y el resto se ve", async () => {
@@ -152,4 +159,43 @@ test("si la función market falla se dice y no se dibuja nada", async () => {
   const detail = await panel()
   expect(await detail.findByRole("alert")).toHaveTextContent("No se actualizó el mercado.")
   expect(detail.queryByRole("img")).not.toBeInTheDocument()
+})
+
+const choose = async (view: string) =>
+  fireEvent.click((await panel()).getByRole("radio", { name: view }))
+
+test("los sectores van del que más subió al que menos, en el plazo que se elija", async () => {
+  const asked: string[] = []
+  market.series = async (group) => {
+    asked.push(group)
+    if (group !== "sectors") return SERIES
+    return [
+      { id: "tech", points: daily([100, 100, ...flat(364, 150), 149]) },
+      { id: "autos", points: daily([100, 100, ...flat(364, 100), 110]) },
+      { id: "btc", points: daily([100, 100, ...flat(364, 60), 61]) },
+    ]
+  }
+  open("/investments/mercado")
+  const detail = await panel()
+  await detail.findByRole("button", { name: /^S&P 500/ })
+  // Lo que no se abrió no se pide.
+  expect(asked).toEqual(["general"])
+  await choose("Sectores")
+
+  await detail.findByRole("button", { name: /^Autos/ })
+  const order = () =>
+    detail.getAllByRole("listitem").map((li) => li.textContent!.split("Último día")[0])
+  expect(order()).toEqual(["Tecnología", "Autos", "Cripto (Bitcoin)"])
+  fireEvent.click(detail.getByRole("button", { name: "Ordenar por último día" }))
+  expect(order()).toEqual(["Autos", "Cripto (Bitcoin)", "Tecnología"])
+})
+
+test("la codicia de cripto cambia en puntos y nombra su fuente", async () => {
+  market.series = async (group) =>
+    group === "crypto" ? [{ id: "greed", points: daily([30, 19]) }] : SERIES
+  open("/investments/mercado")
+  await choose("Cripto")
+  expect(
+    await (await panel()).findByRole("button", { name: /^Miedo y codicia/ }),
+  ).toHaveTextContent("Miedo y codicia19Último día −11 pts1 año Miedo extremo · Alternative.me")
 })

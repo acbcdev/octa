@@ -60,7 +60,7 @@ export const decimals = (n: number) => CENTS.format(n)
 // Un cambio que ya viene en %, o en puntos cuando el valor mismo es un %.
 // Lo que se redondea a cero no lleva signo.
 export function change(n: number, points = false) {
-  const text = points ? `${CENTS.format(Math.abs(n))} pts` : `${PERCENT.format(Math.abs(n))}%`
+  const text = points ? `${RATE.format(Math.abs(n))} pts` : `${PERCENT.format(Math.abs(n))}%`
   return /[1-9]/.test(text) ? `${n < 0 ? "−" : "+"}${text}` : text
 }
 

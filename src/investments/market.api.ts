@@ -1,6 +1,7 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { SNAPSHOT_KEY, useSnapshot } from "@/core/lib/snapshot"
 import { store } from "@/core/store"
+import type { MarketGroup } from "@/core/store/types"
 import { INDICATORS } from "@/investments/indicators"
 import { STALE_MS } from "@/investments/market"
 import { colombiaDay, todayTrm, type Trm } from "@/investments/trm"
@@ -88,15 +89,15 @@ export function useMarket() {
 const SERIES_KEY = ["market-series"]
 
 // El mercado general: se lee de la función, no queda en el Snapshot.
-export function useMarketSeries() {
+export function useMarketSeries(group: MarketGroup) {
   const { data, isPending, isError } = useQuery({
-    queryKey: SERIES_KEY,
-    queryFn: () => store.marketSeries(),
+    queryKey: [...SERIES_KEY, group],
+    queryFn: () => store.marketSeries(group),
     staleTime: STALE_MS,
     retry: false,
   })
   const missing = data
-    ? INDICATORS.filter((i) => !data.some((s) => s.id === i.id)).map((i) => i.name)
+    ? INDICATORS[group].filter((i) => !data.some((s) => s.id === i.id)).map((i) => i.name)
     : []
   return {
     series: data ?? [],

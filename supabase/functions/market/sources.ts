@@ -1,6 +1,6 @@
 // Alpaca (acciones: último precio y splits, ticket 01) y Binance (crypto). Cada función devuelve el
 // dato completo o tira: nunca un precio sin sus splits.
-import type { AssetMatch, AssetQuote, MarketSeries } from "@/core/store/types"
+import type { AssetMatch, AssetQuote, MarketGroup, MarketSeries } from "@/core/store/types"
 import type { Asset, Split } from "@/core/types/database"
 import { assetSymbol } from "@/investments/import"
 
@@ -224,6 +224,20 @@ const FRED = {
   bond: "DGS10",
   // El dólar contra las monedas de los socios comerciales de EE. UU., no contra una sola.
   dollar: "DTWEXBGS",
+  // Sectores de la bolsa de EE. UU. (Nasdaq US Benchmark). El número es el código ICB del sector.
+  tech: "NASDAQNQUSB10",
+  chips: "NASDAQNQUSB10102010",
+  telecom: "NASDAQNQUSB15",
+  health: "NASDAQNQUSB20",
+  financials: "NASDAQNQUSB30",
+  realEstate: "NASDAQNQUSB35",
+  discretionary: "NASDAQNQUSB40",
+  autos: "NASDAQNQUSB4010",
+  staples: "NASDAQNQUSB45",
+  industrials: "NASDAQNQUSB50",
+  materials: "NASDAQNQUSB55",
+  energy: "NASDAQNQUSB60",
+  utilities: "NASDAQNQUSB65",
 } as const
 
 async function fredSeries(id: keyof typeof FRED, from: string, sources: Sources) {
@@ -242,32 +256,72 @@ async function fredSeries(id: keyof typeof FRED, from: string, sources: Sources)
   return { id, points }
 }
 
+// El oro es PAXG: un token canjeable por una onza.
+const PAIRS = { btc: "BTCUSDT", eth: "ETHUSDT", sol: "SOLUSDT", gold: "PAXGUSDT" } as const
+
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
 // La última vela es la de hoy (UTC), todavía abierta: su cierre es el precio de ahora.
-async function btcSeries(sources: Sources) {
+async function binanceSeries(id: keyof typeof PAIRS, sources: Sources) {
   const candles = await getJson<[openTime: number, ...prices: string[]][]>(
     sources,
-    `https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=${SERIES_DAYS}`,
+    `https://data-api.binance.vision/api/v3/klines?symbol=${PAIRS[id]}&interval=1d&limit=${SERIES_DAYS}`,
   )
-  const points = candles.map((c): [string, number] => [
-    new Date(c[0]).toISOString().slice(0, 10),
-    positive(c[4], "Binance"),
-  ])
-  return { id: "btc" as const, points }
+  const points = candles.map((c): [string, number] => [utcDay(c[0]), positive(c[4], "Binance")])
+  return { id, points }
 }
 
+// Índice de miedo y codicia de cripto, de 0 a 100. Público, sin key; exige nombrar la fuente.
+async function greedSeries(sources: Sources) {
+  const { data } = await getJson<{ data: { value: string; timestamp: string }[] }>(
+    sources,
+    `https://api.alternative.me/fng/?limit=${SERIES_DAYS}`,
+  )
+  const points = data
+    .map((d): [string, number] => [utcDay(Number(d.timestamp) * 1000), Number(d.value)])
+    .toReversed()
+  return { id: "greed" as const, points }
+}
+
+const GROUPS: Record<MarketGroup, MarketSeries["id"][]> = {
+  general: ["sp500", "nasdaq", "nikkei", "gold", "oil", "vix", "bond", "dollar"],
+  sectors: [
+    "tech",
+    "chips",
+    "btc",
+    "autos",
+    "health",
+    "financials",
+    "energy",
+    "industrials",
+    "discretionary",
+    "staples",
+    "telecom",
+    "realEstate",
+    "materials",
+    "utilities",
+  ],
+  crypto: ["greed", "btc", "eth", "sol"],
+}
+
+export const isMarketGroup = (group: unknown): group is MarketGroup =>
+  typeof group === "string" && Object.hasOwn(GROUPS, group)
+
 // El mercado general. La serie que no llega, o llega vacía, no vuelve.
-export async function marketSeries(now: Date, sources: Sources): Promise<MarketSeries[]> {
-  const from = new Date(now.getTime() - SERIES_DAYS * DAY).toISOString().slice(0, 10)
-  const results = await Promise.allSettled([
-    fredSeries("sp500", from, sources),
-    fredSeries("nasdaq", from, sources),
-    fredSeries("nikkei", from, sources),
-    btcSeries(sources),
-    fredSeries("oil", from, sources),
-    fredSeries("vix", from, sources),
-    fredSeries("bond", from, sources),
-    fredSeries("dollar", from, sources),
-  ])
+export async function marketSeries(
+  group: MarketGroup,
+  now: Date,
+  sources: Sources,
+): Promise<MarketSeries[]> {
+  const from = utcDay(now.getTime() - SERIES_DAYS * DAY)
+  const results = await Promise.allSettled(
+    GROUPS[group].map((id): Promise<MarketSeries> => {
+      if (id === "greed") return greedSeries(sources)
+      return id in PAIRS
+        ? binanceSeries(id as keyof typeof PAIRS, sources)
+        : fredSeries(id as keyof typeof FRED, from, sources)
+    }),
+  )
   return results.flatMap((r) =>
     r.status === "fulfilled" && r.value.points.length > 0 ? [r.value] : [],
   )

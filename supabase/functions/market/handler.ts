@@ -9,6 +9,7 @@ import { companyData, type CompanySources } from "./edgar.ts"
 import {
   cryptoQuote,
   dayQuotes,
+  isMarketGroup,
   marketSeries,
   searchAssets,
   stockQuote,
@@ -107,7 +108,8 @@ export function createMarketHandler(deps: MarketDeps): (req: Request) => Promise
     }
     if (Array.isArray(body?.quotes))
       return json(await dayQuotes(body.quotes.filter(quotable).slice(0, 12), deps))
-    if (body?.series === true) return json(await marketSeries(deps.now(), deps))
+    if (isMarketGroup(body?.series))
+      return json(await marketSeries(body.series, deps.now(), deps))
     const force = body?.force === true
     return json(await refresh(deps.openSession(jwt), force, deps))
   }

@@ -111,6 +111,14 @@ function world({
     }
     if (url.host === "fred.stlouisfed.org")
       return new Response("observation_date,X\n2026-03-06,10.5\n2026-03-09,\n2026-03-10,.\n")
+    // Lo más nuevo primero.
+    if (url.host === "api.alternative.me")
+      return Response.json({
+        data: [
+          { value: "19", value_classification: "Extreme Fear", timestamp: "1773187200" },
+          { value: "30", value_classification: "Fear", timestamp: "1773100800" },
+        ],
+      })
     if (url.pathname.endsWith("/klines"))
       return Response.json([[Date.parse("2026-03-11"), "1", "2", "3", "50000.5", "9"]])
     if (url.host === "data-api.binance.vision") {
@@ -539,14 +547,14 @@ Deno.test("market: cotiza con el cambio del día y omite lo que no llega o no es
 
 Deno.test("market: el mercado general trae un cierre por día y omite la serie que falla", async () => {
   const { call, requests, saved } = world({ down: ["id=VIXCLS"] })
-  const response = await call("good", { series: true })
+  const response = await call("good", { series: "general" })
 
   const points = [["2026-03-06", 10.5]]
   assert.deepEqual(await response.json(), [
     { id: "sp500", points },
     { id: "nasdaq", points },
     { id: "nikkei", points },
-    { id: "btc", points: [["2026-03-11", 50_000.5]] },
+    { id: "gold", points: [["2026-03-11", 50_000.5]] },
     { id: "oil", points },
     { id: "bond", points },
     { id: "dollar", points },
@@ -554,4 +562,22 @@ Deno.test("market: el mercado general trae un cierre por día y omite la serie q
   // Sin key y sin tocar la base.
   assert.deepEqual(saved, {})
   for (const request of requests) assert.equal(request.headers.get("APCA-API-KEY-ID"), null)
+})
+
+Deno.test("market: sectores y cripto son vistas aparte; la codicia va del día más viejo al más nuevo", async () => {
+  const sectors = world()
+  const found: { id: string }[] = await (await sectors.call("good", { series: "sectors" })).json()
+  assert.equal(found.length, 14)
+  assert.ok(sectors.requests.some((r) => r.url.includes("id=NASDAQNQUSB4010&")))
+
+  const crypto = world()
+  const [greed, ...coins] = await (await crypto.call("good", { series: "crypto" })).json()
+  assert.deepEqual(greed.points, [
+    ["2026-03-10", 30],
+    ["2026-03-11", 19],
+  ])
+  assert.deepEqual(
+    coins.map((c: { id: string }) => c.id),
+    ["btc", "eth", "sol"],
+  )
 })

@@ -1,8 +1,10 @@
-import { useId, useMemo, useState } from "react"
+import { useId, useMemo, useRef, useState } from "react"
 import { ChevronRight, CircleAlert } from "lucide-react"
 import { useSize } from "@/core/hooks/use-size"
 import { cn } from "@/core/lib/utils"
+import type { MarketGroup } from "@/core/store/types"
 import { Skeleton } from "@/core/ui/skeleton"
+import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import {
   at,
   AXIS,
@@ -25,13 +27,24 @@ const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 // Nombre, valor, último día y un año.
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] items-center gap-x-3"
 
-function useReadings() {
-  const { series, ...rest } = useMarketSeries()
-  return { readings: useMemo(() => readAll(series), [series]), ...rest }
+const GROUPS: [MarketGroup, string][] = [
+  ["general", "General"],
+  ["sectors", "Sectores"],
+  ["crypto", "Cripto"],
+]
+const PERIODS = [
+  ["change", "Último día"],
+  ["yearChange", "1 año"],
+] as const
+type Period = (typeof PERIODS)[number][0]
+
+function useReadings(group: MarketGroup) {
+  const { series, ...rest } = useMarketSeries(group)
+  return { readings: useMemo(() => readAll(group, series), [group, series]), ...rest }
 }
 
 // El cambio lleva color sólo donde subir es ganar.
-function Change({ reading, of }: { reading: Reading; of: "change" | "yearChange" }) {
+function Change({ reading, of }: { reading: Reading; of: Period }) {
   const n = reading[of]
   if (n === null) return null
   return <span className={cn(reading.risk && tone(n))}>{change(n, reading.points)}</span>
@@ -47,7 +60,7 @@ export function MarketButton({
   compact: boolean
   onSelect: () => void
 }) {
-  const { readings } = useReadings()
+  const { readings } = useReadings("general")
   const stocks = readings.find((r) => r.id === "sp500")
   const vix = readings.find((r) => r.id === "vix")
   return (
@@ -75,22 +88,56 @@ export function MarketButton({
   )
 }
 
-// Los indicadores, y el último año del que se elija.
+// Una vista por vez: los indicadores, y el último año del que se elija.
 export function Market() {
   const headingId = useId()
-  const { readings, isPending, error } = useReadings()
-  const [picked, setPicked] = useState<Reading["id"]>("sp500")
-  const shown = readings.find((r) => r.id === picked) ?? readings[0]
+  const [group, setGroup] = useState<MarketGroup>("general")
 
   return (
     <section aria-labelledby={headingId}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id={headingId} className="text-lg font-semibold tracking-tight">
           Mercado
         </h2>
-        {/* Los cierres llegan con un día de atraso: la hora de la cabecera no es la suya. */}
-        {shown && <p className="mono-dim text-sm">{dayText(shown.day)}</p>}
+        <ToggleGroup
+          type="single"
+          value={group}
+          onValueChange={(next) => next && setGroup(next as MarketGroup)}
+          aria-label="Vista"
+          className="-mr-2.5 bg-transparent px-0 shadow-none ring-0"
+        >
+          {GROUPS.map(([key, title]) => (
+            <ToggleGroupItem key={key} value={key}>
+              {title}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
+      <Group key={group} group={group} />
+    </section>
+  )
+}
+
+function Group({ group }: { group: MarketGroup }) {
+  const { readings, isPending, error } = useReadings(group)
+  const [picked, setPicked] = useState<Reading["id"] | null>(null)
+  const [sort, setSort] = useState<Period>("yearChange")
+  const chart = useRef<HTMLDivElement>(null)
+  // Los sectores se comparan entre sí: arriba el que más subió.
+  const ranked = group === "sectors"
+  const rows = ranked
+    ? readings.toSorted((a, b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity))
+    : readings
+  const shown = rows.find((r) => r.id === picked) ?? rows[0]
+
+  const pick = (id: Reading["id"]) => {
+    setPicked(id)
+    // Desde el final de una lista larga el gráfico queda afuera de la vista.
+    chart.current?.scrollIntoView?.({ block: "nearest" })
+  }
+
+  return (
+    <>
       {error && (
         <p role="alert" className="mt-4 flex items-start gap-2 text-sm">
           <CircleAlert className="mt-0.5 shrink-0 text-destructive" />
@@ -100,40 +147,70 @@ export function Market() {
       {isPending && <Skeleton className="mt-6 h-80 w-full" />}
       {shown && (
         <>
-          <YearChart key={shown.id} reading={shown} />
-          <div
-            className={cn(COLUMNS, "mt-6 pb-1 text-right text-sm text-muted-foreground")}
-            aria-hidden
-          >
-            <span className="col-start-3">Último día</span>
-            <span>1 año</span>
+          <div ref={chart} className="scroll-mt-6 pt-4">
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="truncate font-medium">{shown.name}</span>
+              {/* Los cierres llegan con atraso: la hora de la cabecera no es la suya. */}
+              <span className="mono-dim shrink-0 text-sm">{dayText(shown.day)}</span>
+            </p>
+            <YearChart key={shown.id} reading={shown} />
+          </div>
+          <div className={cn(COLUMNS, "mt-6 pb-1 text-right text-sm text-muted-foreground")}>
+            {PERIODS.map(([key, title], i) =>
+              ranked ? (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={sort === key}
+                  aria-label={`Ordenar por ${title.toLowerCase()}`}
+                  onClick={() => setSort(key)}
+                  className={cn(
+                    "cursor-pointer rounded-md text-right whitespace-nowrap hover:text-foreground aria-pressed:text-foreground max-md:min-h-11",
+                    i === 0 && "col-start-3",
+                    FOCUS,
+                  )}
+                >
+                  {title}
+                </button>
+              ) : (
+                <span key={key} aria-hidden className={cn(i === 0 && "col-start-3")}>
+                  {title}
+                </span>
+              ),
+            )}
           </div>
           <ul className="-mx-3">
-            {readings.map((r) => (
+            {rows.map((r) => (
               <li key={r.id}>
                 <button
                   type="button"
                   aria-pressed={r.id === shown.id}
-                  onClick={() => setPicked(r.id)}
+                  onClick={() => pick(r.id)}
                   className={cn(
                     COLUMNS,
                     "min-h-14 w-full cursor-pointer rounded-lg px-3 py-2 text-right font-mono text-sm tabular-nums hover:bg-muted/60 active:bg-muted aria-pressed:bg-muted",
                     FOCUS,
                   )}
                 >
-                  <span className="truncate text-left font-sans font-medium">{r.name}</span>
-                  <span>{r.text(r.value)}</span>
-                  <span>
-                    <span className="sr-only">Último día </span>
-                    <Change reading={r} of="change" />
+                  {/* El nivel de un sector no dice nada solo: queda en el gráfico. */}
+                  <span
+                    className={cn(
+                      "truncate text-left font-sans font-medium",
+                      ranked && "col-span-2",
+                    )}
+                  >
+                    {r.name}
                   </span>
-                  <span>
-                    <span className="sr-only">1 año </span>
-                    <Change reading={r} of="yearChange" />
-                  </span>
+                  {!ranked && <span>{r.text(r.value)}</span>}
+                  {PERIODS.map(([key, title]) => (
+                    <span key={key}>
+                      <span className="sr-only">{title} </span>
+                      <Change reading={r} of={key} />
+                    </span>
+                  ))}
                   {r.note && (
                     <span className="col-span-full text-left font-sans text-xs text-muted-foreground">
-                      {r.note}
+                      {[r.note, r.source].filter(Boolean).join(" · ")}
                     </span>
                   )}
                 </button>
@@ -142,7 +219,7 @@ export function Market() {
           </ul>
         </>
       )}
-    </section>
+    </>
   )
 }
 
@@ -178,7 +255,7 @@ function YearChart({ reading: { name, year, day, value, text } }: { reading: Rea
       aria-label={`${name}, último año: ${text(value)} el ${dayText(day)}${
         average === null ? "" : `, promedio de 200 días ${text(average)}`
       }`}
-      className="relative mt-6 h-44"
+      className="relative mt-3 h-44"
       {...handlers}
     >
       {size && (
