@@ -4,7 +4,7 @@ import { useEventListener } from "@/core/hooks/use-event-listener"
 import { preventFocus } from "@/core/editor/prevent-focus"
 
 // Popover de link: hover sobre un <a> del editor → pill debajo del link con el dominio + Abrir /
-// Copiar (prototipo .scratch/link-popover, variante "con dominio"). Click en el link NO abre
+// Copiar (variante "con dominio"). Click en el link NO abre
 // (openOnClick:false): deja el cursor para editar el texto. Absoluto sobre el host (no portal:
 // dentro de un Dialog de Radix el body queda con pointer-events:none). El pt-0.5 del wrapper es
 // el puente del hover entre el link y el pill.

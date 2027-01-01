@@ -24,4 +24,4 @@ Repaso servía un batch de 3 (`REVIEW_BATCH`) y al terminarlo mostraba "Batch te
 - **Intercalado forzado de notebooks**: el usuario prefiere el orden por `created_at` tal cual.
 - **Columna `excerpt` / `content` en el Snapshot**: la primera es un agregado denormalizado (ADR 0003) y la segunda es el 99% del peso. El prefetch de 1 resuelve la latencia sin cambiar la DB.
 - **`seen[]` como array (back-stack)**: con la cola congelada duplica `frozen` y el cache de react-query, y se puede desincronizar (borrar una flashcard, editar una nota). Sólo hace falta si la cola deja de estar congelada.
-- **Paginar notas por API + cache local** (`.scratch/notes-pagination/issues/01`): no había problema de peso; el issue se descartó.
+- **Paginar notas por API + cache local**: no había problema de peso; el issue se descartó.

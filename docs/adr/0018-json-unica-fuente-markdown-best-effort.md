@@ -5,7 +5,7 @@
 ## Contexto
 
 El editor suma marcas con attrs (color, highlight) y attrs nuevos de tabla (`colwidth`,
-`align`) con la UX Notion (`.scratch/editor-notion-ux/`). Las notas se persisten como JSON de
+`align`) con la UX Notion. Las notas se persisten como JSON de
 ProseMirror en `notes.content`; markdown es solo export/copy/download y paste de texto plano
 (`src/core/lib/tiptap-markdown.ts`, serializador propio, GFM subconjunto).
 

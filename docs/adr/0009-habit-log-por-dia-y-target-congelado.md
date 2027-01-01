@@ -8,7 +8,7 @@
 —progreso, racha, `read_count`— sale de agregarlo (ADR 0003). El spec original de hábitos copió esa
 forma: una fila por evento, `(habit_id, amount, done_at)`, más un `deleted_at` para poder corregir.
 
-El grill de 2026-08-20 (`.scratch/habits/`) rompió esa copia con dos casos concretos.
+El grill de 2026-08-20 rompió esa copia con dos casos concretos.
 
 **1. Con el log crudo solo, cambiar la meta reescribe la historia.**
 

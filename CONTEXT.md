@@ -30,7 +30,7 @@ Vite + React + **Tiptap** (editor WYSIWYG, licencia MIT) + **Supabase** (Postgre
 
 Terceros que reciben datos: **Sentry**, solo errores (sin Replay, sin PII), y **Cloudflare Web
 Analytics** (vitals, sin cookies, vía snippet JS). Analytics de uso (PostHog o similar) recién con un segundo
-usuario real. Ver `.scratch/web-metrics/spec.md`.
+usuario real.
 
 Al agregar un Activo, **Yahoo Finance** recibe lo que se escribe en el buscador (desde la función `market`, sin
 datos del usuario) y **Parqet** sirve los logos directo al navegador: ve la IP y los símbolos que se muestran.
@@ -76,7 +76,7 @@ Notas de licencia/tier:
 | **Soft delete** | Borrado lógico vía `deleted_at`. La app **nunca** hace `DELETE`. Toda query filtra `deleted_at is null`. |
 | **flag `imported`** | Marca notas/notebooks migrados de Notion cuyas fechas son estimadas (`created_time` como aprox. de `started_at`). |
 | **Habit** | Un hábito. `kind` good/bad, `metric` check/count/time, y `target` + `period` = la frecuencia ("3 por semana"). `days` es aparte. |
-| **Agente** | El chat AI que opera la app entera: razona y ejecuta operaciones sobre cualquier módulo (notebooks, notas, hábitos, y los que vengan). Lo que escribe queda como **Borrador del Agente** hasta que el usuario lo acepta, según el **nivel de aprobación** (Preguntar siempre, por defecto / Omitir aprobaciones); lo aplicado se puede **deshacer dentro de la sesión** (recargar lo pierde). No decir "sidebar AI": eso es una superficie, no la feature. En diseño: `.scratch/ai-agent/`. |
+| **Agente** | El chat AI que opera la app entera: razona y ejecuta operaciones sobre cualquier módulo (notebooks, notas, hábitos, y los que vengan). Lo que escribe queda como **Borrador del Agente** hasta que el usuario lo acepta, según el **nivel de aprobación** (Preguntar siempre, por defecto / Omitir aprobaciones); lo aplicado se puede **deshacer dentro de la sesión** (recargar lo pierde). No decir "sidebar AI": eso es una superficie, no la feature. |
 | **Resumen de widget** | JSON de solo lectura que la app deriva del `Snapshot` (`buildWidgetSummary`, compone `derive.ts`) y deja en storage compartido para los widgets nativos, uno por módulo (Hábitos, Stats, Repaso, Notebooks). Lleva su `day`: si no es hoy, los widgets con números del día muestran "abrí la app"; Notebooks no depende del día y sigue mostrando lo último. No es el `Snapshot` del Store ni fuente de verdad (ADR 0029). |
 | **Borrador del Agente** | Un cambio que el **Agente** propuso y todavía no se aplicó: vive solo en memoria sobre los datos y se ve marcado como borrador. Aceptarlo lo escribe; descartarlo lo borra. Recargar lo pierde. |
 | **Propuesta** | Todo lo que el **Agente** cambia en un turno, como una sola unidad: se aprueba o se descarta entera y, ya aplicada, se deshace entera (de a una, la última primero). Sus cambios son los **Borradores del Agente** hasta que se aprueba. Enviar otro mensaje, cambiar de Chat o recargar sin aprobar la descarta. |
@@ -111,7 +111,7 @@ Notas de licencia/tier:
 | **Desplegable** | Bloque con un título siempre visible y un cuerpo que se pliega. Plegado/abierto es estado de **vista**, no del documento: no se guarda, toda nota abre con sus desplegables cerrados. Se crea con `> ` + espacio o `/desplegable` (la cita queda solo por `/cita`). No decir "toggle" ni "acordeón". |
 | **Callout** | Bloque destacado para una nota al margen, en tres tipos — nota, aviso, tip — que se distinguen **solo por el ícono** lucide (`Info` / `TriangleAlert` / `Lightbulb`, nunca emoji): sin color propio, fondo gris suave (ADR 0023). No es una cita: cita = texto de otro; callout = comentario propio. |
 | **Ecuación** | LaTeX renderizado en la nota, inline (dentro de una línea) o en bloque (línea propia). Se escribe LaTeX, no hay editor visual. También cubre sub/superíndices (`H_2O`, `x^2`): no existen como formato aparte. |
-| **Inversiones (en construcción)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Construido: la pantalla de portafolio, las Operaciones a mano, la Importación, los precios con la TRM vigente, el Valor razonable y el Chequeo Graham; falta la comparación. Ver ADR 0032 y `.scratch/inversiones/spec.md`. |
+| **Inversiones (en construcción)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Construido: la pantalla de portafolio, las Operaciones a mano, la Importación, los precios con la TRM vigente, el Valor razonable y el Chequeo Graham; falta la comparación. Ver ADR 0032 y `.scratch/inversiones/spec.md` (borrado, en git `2fa9b33`). |
 | **Activo** | Una acción de EE. UU. o una crypto spot que el usuario sigue, **la tenga o no**. Tenerla se deriva de sus Operaciones; no existe una watchlist aparte. |
 | **Operación** | Un hecho sobre un Activo: compra, venta o dividendo, con fecha, monto y moneda original (compra y venta llevan además cantidad y precio). No decir "transacción" ni "trade". |
 | **Posición** | Cuánto tiene hoy el usuario de un Activo y a qué costo. Derivada de las Operaciones, no se guarda ni se edita. |
@@ -177,7 +177,7 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
      scrolleado hasta el final — desde la card se ven 3 líneas, marcar sin leer es basura en el log.
      `⌘/Ctrl+Enter` va directo a la vista expandida.
    - `J`/`K` = atrás / siguiente sin contar, moviéndose por la cola congelada
-     (sin pegarle al store). Ver `.scratch/retention-system/spec.md`.
+     (sin pegarle al store).
 2. **Notebooks** — lista con estado, progreso derivado, fechas. La pantalla del notebook tiene el % de
    retención.
 3. **Nota** — editor Tiptap.
@@ -240,7 +240,7 @@ no es feature nueva, es vocabulario. Renombre completo de una vez — schema, c�
 hábitos es una entidad con log propio, tocada a diario, que incluye hábitos **malos** — algo que
 ningún derivado de `read_log` puede expresar. El otro gate (loop diario sin uso real confirmado)
 sigue sin resolverse: se saltó por **decisión consciente del usuario**, mismo precedente que dejó
-escrito el spec de flashcards. Ver `.scratch/habits/spec.md`. `goals` sigue descartado.
+escrito el spec de flashcards. `goals` sigue descartado.
 
 **La AI ya entró, pero solo por una puerta (2026-07-30).** Flashcards generadas con Claude desde la
 Edge Function `generate-flashcards` — eso tumbó el blocker de arquitectura que gateaba _todo_ el

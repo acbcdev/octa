@@ -1,4 +1,4 @@
--- Hábitos buenos y malos con frecuencia custom (.scratch/habits/spec.md).
+-- Hábitos buenos y malos con frecuencia custom.
 -- Dos tablas nuevas: la definición (habits) y el log (habit_log). Migración nueva, no se editan
 -- las existentes: ya hay datos propios.
 

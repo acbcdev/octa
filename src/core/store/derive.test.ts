@@ -103,7 +103,7 @@ describe("notebookNotes / noteRefs", () => {
     expect(noteRefs(snap).map((n) => n.id)).toEqual(["a", "otra", "b"])
   })
 
-  // Selección inicial del notebook (spec .scratch/editor-flow, issue 02): máx updated_at, sin
+  // Selección inicial del notebook: máx updated_at, sin
   // tocar el orden de la lista. Filas viejas de localStorage pueden no traer updated_at.
   test("lastEditedNote: máx updated_at, con fallback a created_at", () => {
     const notes = [

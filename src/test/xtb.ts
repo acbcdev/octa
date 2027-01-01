@@ -1,7 +1,7 @@
 import { crc32, deflateRawSync } from "node:zlib"
 
 // Un export de XTB con la forma del real y datos inventados: las hojas, los metadatos, el encabezado
-// en la fila 5 y la fila Total (.scratch/inversiones/issues/09-importar-export-xtb.md).
+// en la fila 5 y la fila Total (el formato está en `src/investments/xtb.ts`).
 
 type Cell = string | number | null
 type CashRow = {

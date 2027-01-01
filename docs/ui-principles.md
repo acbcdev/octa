@@ -12,8 +12,7 @@ interacción, no decoración.
 2. **La nota manda.** Abierta —en el dialog de Repaso o en la pantalla Nota— es grande, legible, lo
    único importante en pantalla. Todo lo demás (chrome, nav, metadata) es secundario y discreto.
    Excepción a propósito: el card de la cola de Repaso no muestra la nota completa, solo un extracto
-   corto + call to action — la nota completa vive en un dialog on-demand, no inline en la cola (ver
-   `.scratch/review-note-dialog/spec.md`).
+   corto + call to action — la nota completa vive en un dialog on-demand, no inline en la cola.
 3. **Chrome mínimo.** Sin sidebars pesadas, sin toolbars llenas de botones que no se usan. Notion
    se siente lento por exceso de UI — no repetir eso.
 4. **Rápido de verdad.** Interacciones sin lag percibido. Optimismo en la UI donde ayude (avanzar
@@ -26,7 +25,7 @@ interacción, no decoración.
 
 ## Convención de teclas
 
-Resultado del grill en `.scratch/keyboard-shortcuts/`. Antes de agregar un shortcut nuevo, revisar
+Antes de agregar un shortcut nuevo, revisar
 si ya hay una tecla con este significado en otra vista — reusarla en vez de inventar una nueva.
 
 **Regla v2 (ADR 0017): "las letras escriben, mod+ manda" — por pantalla, no por tecla.** Donde
@@ -59,8 +58,7 @@ sin editor — desde Nota/Notebook, `Esc` primero.
 
 **Regla de fondo (v1, ADR 0017 la re-decide):** un atajo de una sola letra bare es inseguro en
 cualquier vista donde el foco puede estar sobre contenido editable — colisiona con escribir esa
-letra (bug real con `Space` en Repaso y `F` en Nota, ver
-`.scratch/keyboard-shortcuts/to-grill-keyboard-shortcuts.md`). La v2 lo resuelve por partición:
+letra (bug real con `Space` en Repaso y `F` en Nota). La v2 lo resuelve por partición:
 en pantalla con editor las letras escriben y todo es `mod+`; en pantalla sin editor bare es
 seguro y queda. Las acciones destructivas (borrar) siguen solo con `mod+` en ambos mundos.
 

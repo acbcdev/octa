@@ -5,7 +5,7 @@ import type { EditorView } from "@tiptap/pm/view"
 import { Editor } from "@/core/editor/editor"
 import type { TiptapDoc } from "@/core/types/database"
 
-// Promoción por cruce (.scratch/block-selection/issues/02): drag de texto que sale del
+// Promoción por cruce: drag de texto que sale del
 // bloque de origen → NodeRangeSelection de bloques enteros; volver al origen → texto.
 // El drag nativo se simula como lo ve PM: mousedown + TextSelections leídas del DOM.
 

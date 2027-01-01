@@ -4,7 +4,7 @@
 
 ## Contexto
 
-El Outline (rail de headings, ver `.scratch/heading-outline/spec.md`) tiene que aparecer en las
+El Outline (rail de headings) tiene que aparecer en las
 **3 superficies** donde se renderiza una nota completa, y cada una tiene su propio contenedor
 scrolleable:
 

@@ -1,4 +1,4 @@
--- Inversiones (.scratch/inversiones/spec.md, ADR 0032): Activos y Operaciones.
+-- Inversiones (ADR 0032): Activos y Operaciones.
 -- Posición, ganancia y valoración no se guardan: se derivan en src/investments/.
 
 create table assets (

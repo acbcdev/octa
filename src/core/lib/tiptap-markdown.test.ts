@@ -158,7 +158,7 @@ test("markdownToDoc con texto plano sin sintaxis produce un párrafo", () => {
   })
 })
 
-// Tablas GFM (spec .scratch/editor-tables): paste `| a | b |` se convierte en nodos table.
+// Tablas GFM: paste `| a | b |` se convierte en nodos table.
 test("markdownToDoc parsea tabla GFM con header", () => {
   expect(markdownToDoc("| a | b |\n|---|---|\n|1|2|\n|3|4|")).toEqual({
     type: "doc",

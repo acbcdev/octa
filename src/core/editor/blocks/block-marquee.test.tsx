@@ -4,7 +4,7 @@ import type { EditorView } from "@tiptap/pm/view"
 import { Editor } from "@/core/editor/editor"
 import type { TiptapDoc } from "@/core/types/database"
 
-// Marquee (.scratch/block-selection/issues/03): mousedown en zona sin texto + drag →
+// Marquee: mousedown en zona sin texto + drag →
 // NodeRangeSelection de los bloques top-level que toca el rectángulo.
 
 beforeAll(() => {

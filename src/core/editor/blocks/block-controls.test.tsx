@@ -8,7 +8,7 @@ import { blockLabel } from "@/core/editor/blocks/block-menu"
 import type { TiptapDoc } from "@/core/types/database"
 import { AgentUiContext, noopAgentUi } from "@/agent/agent-ui-context"
 
-// Contrato de bloques (.scratch/editor-notion-ux/spec.md, historia 6 / issue 05, v2):
+// Contrato de bloques (v2):
 // - Handle + ⋮⋮ en el margen izquierdo del bloque hovered, todos los niveles.
 // - + inserta párrafo vacío debajo y enfoca; sin menú propio.
 // - ⋮⋮ click = SOLO menú (no toca la selección); Shift+click selecciona/extiende el

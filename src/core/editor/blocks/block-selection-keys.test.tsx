@@ -5,7 +5,7 @@ import type { EditorView } from "@tiptap/pm/view"
 import { Editor } from "@/core/editor/editor"
 import type { TiptapDoc } from "@/core/types/database"
 
-// Teclado sobre Selección de bloque (.scratch/block-selection, ticket 05).
+// Teclado sobre Selección de bloque.
 
 const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] })
 

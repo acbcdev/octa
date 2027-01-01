@@ -19,7 +19,7 @@ useEffect(() => {
 ```
 
 Eso dispara un ciclo que la regla `no-adjust-state-on-prop-change` del react-doctor marcó y el
-grilling (`.scratch/react-doctor-triage/spec.md`, 2026-09-17) confirmó como bug, no como falso
+grilling (2026-09-17) confirmó como bug, no como falso
 positivo. El loop real:
 
 1. El usuario tipea → `schedule()` → a los 800 ms `save()` hace `update.mutate`.

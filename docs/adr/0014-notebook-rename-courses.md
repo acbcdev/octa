@@ -9,7 +9,7 @@ incluye tomar notas de **lecturas de libros** y **escritura propia**. La capacid
 (un libro puede ser una fila de `courses` con sus notas y ya repasan), pero el vocabulario
 mentía: "curso" excluye lo demás y hace que el modelo no tenga sentido.
 
-Grilling de 2026-08-xx (`.scratch/notebook-rename/`), vía `/grill-with-docs`. Decisiones de la
+Grilling de 2026-08-xx, vía `/grill-with-docs`. Decisiones de la
 sesión:
 
 - **Libro = contenedor.** Un libro es un contenedor con notas (resumen por sesión de lectura).

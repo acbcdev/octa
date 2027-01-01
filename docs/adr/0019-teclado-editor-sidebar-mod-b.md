@@ -4,7 +4,7 @@
 
 ## Contexto
 
-La UX Notion del editor (`.scratch/editor-notion-ux/`) trae shortcuts de formato. El default
+La UX Notion del editor trae shortcuts de formato. El default
 de Tiptap para bold es `Mod-b` — y `mod+B` ya tiene dueño global: el toggle del sidebar
 (shadcn, `src/core/ui/sidebar.tsx:22`). Tal como venía, `mod+B` en el editor togglea el
 sidebar Y aplica bold: doble efecto.

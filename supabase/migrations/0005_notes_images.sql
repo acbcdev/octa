@@ -1,4 +1,4 @@
--- Imágenes embebidas en notas importadas de Notion (spec .scratch/notion-import). Mismo patrón
+-- Imágenes embebidas en notas importadas de Notion. Mismo patrón
 -- que course-icons (0004_course_icon.sql): bucket público + policy de escritura por carpeta propia.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

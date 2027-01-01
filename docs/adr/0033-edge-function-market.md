@@ -59,6 +59,17 @@ La **TRM** es pública, sin key y con CORS, así que la app y el MCP la leen dir
 - La TRM guardada es de cada navegador. Con las dos fuentes caídas, la app puede mostrar cifras en COP
   con la última tasa mientras el MCP dice "sin dato"; con la misma tasa, las cifras son iguales.
 - La segunda fuente es un proyecto personal sin garantías: por eso va segunda y se valida su vigencia.
-- Los términos de Alpaca limitan los datos a uso personal y prohíben entregarlos por MCP
-  (`.scratch/inversiones/issues/01-probar-alpaca.md`). Ninguna tool del MCP los expone; la lectura por
-  MCP (ticket 08) tiene que resolverlo.
+- Los términos de Alpaca limitan los datos a uso personal y prohíben entregarlos por MCP. Ninguna tool
+  del MCP los expone. La lectura por MCP se cerró el 2026-12-31 con ese alcance reducido; siguen saliendo
+  la etiqueta y cada condición de Graham, que dependen del precio. El recorte no cubre PostgREST: con el
+  token OAuth de un cliente se pueden leer `assets.price` y `assets.company`. Fuente:
+  [Market Data Services User Agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf),
+  actualizado 2026-10-19, leído el 2026-12-28:
+  - §6(b): un individuo usa los datos sólo para fines personales y no comerciales, sin redistribuirlos.
+    Mostrarlos a otros usuarios de octa es redistribuir; el registro está cerrado en producción.
+  - §1: el uso por un "AI Tool" es *Non-Display Use* y el servidor MCP está nombrado ("Machine Context
+    Interface"). "Market Data" incluye los derivados que permitan recalcular el precio.
+  - §9(i): prohíbe poner Market Data en un servidor MCP, o en una AI Tool que la retenga o entrene,
+    salvo que los Product T&Cs o un Order Form lo permitan. Guardarla en la DB no la saca de "Market
+    Data".
+  - Sin revisar: los términos por producto (NYSE, Nasdaq).

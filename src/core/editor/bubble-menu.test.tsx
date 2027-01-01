@@ -7,8 +7,7 @@ import { Editor } from "@/core/editor/editor"
 import { PALETTE } from "@/core/editor/format-palette"
 import type { TiptapDoc } from "@/core/types/database"
 
-// Contrato de teclado y bubble de formato (.scratch/editor-notion-ux/spec.md, historias 3 y 4;
-// ADR 0019): mod+B es del sidebar (el editor lo suelta), bold = mod+Shift+B, mod+\ limpia todas
+// Contrato de teclado y bubble de formato (ADR 0019): mod+B es del sidebar (el editor lo suelta), bold = mod+Shift+B, mod+\ limpia todas
 // las marks (incluidas color y highlight). Bubble: fila de 7 con isActive por control y
 // paleta fija de 8 — ficha activa quita.
 

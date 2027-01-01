@@ -170,7 +170,7 @@ test("en mobile, el índice vive en un sheet que abre la pastilla y cierra al el
   }
 })
 
-// Selección inicial (spec .scratch/editor-flow, issue 02): al entrar sin noteId se abre la nota
+// Selección inicial: al entrar sin noteId se abre la nota
 // con `updated_at` máximo — pero el índice NO se reordena: la lista queda por `position`.
 test("entrar al notebook abre la última editada, sin reordenar el índice", async () => {
   state.notes = [

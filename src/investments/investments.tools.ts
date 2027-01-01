@@ -14,7 +14,7 @@ import {
   type Year,
 } from "@/investments/valuation"
 
-// Lectura de Inversiones (.scratch/inversiones/issues/08-lectura-mcp.md). Sólo la expone el servidor
+// Lectura de Inversiones. Sólo la expone el servidor
 // MCP: el Agente del browser no lee Inversiones.
 //
 // Los términos de Alpaca (ticket 01, §9(i)) prohíben poner en un servidor MCP sus datos o algo con

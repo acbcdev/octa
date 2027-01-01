@@ -5,7 +5,7 @@ import { Editor } from "@/core/editor/editor"
 import { docToMarkdown, markdownToDoc } from "@/core/lib/tiptap-markdown"
 import type { TiptapDoc } from "@/core/types/database"
 
-// Contrato del Menú slash (.scratch/editor-notion-ux/spec.md, historia 2):
+// Contrato del Menú slash:
 // - Trigger: `/` al inicio de bloque o precedido de espacio; nunca a mitad de palabra.
 // - Popup con los 10 ítems, filtrado excluyente case-insensitive.
 // - On-select: transformaciones convierten el bloque entero; inserciones parten el párrafo.

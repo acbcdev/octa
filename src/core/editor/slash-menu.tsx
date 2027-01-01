@@ -13,7 +13,7 @@ import { CALLOUT_KINDS } from "@/core/lib/tiptap-markdown"
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/core/ui/command"
 import { Image as ImageIcon, MinusIcon, SigmaIcon, TableIcon, type LucideIcon } from "lucide-react"
 
-// Menú slash (spec .scratch/editor-notion-ux, historia 2). Detección de trigger/query =
+// Menú slash. Detección de trigger/query =
 // @tiptap/suggestion; la UI es un popup cmdk montado en portal con props.mount, posicionado
 // con bottom-start / offset 4 / flip (defaults del plugin). Transformaciones convierten el
 // bloque entero del cursor; inserciones parten el párrafo en el cursor.

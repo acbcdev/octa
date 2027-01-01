@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/react"
 import { toast } from "sonner"
 
 // Sólo en el build de prod con DSN (Vercel): `pnpm dev`, e2e y tests no reportan.
-// Sin tracing ni Replay a propósito — ver .scratch/web-metrics/spec.md → Decisiones.
+// Sin tracing ni Replay a propósito.
 export function initSentry() {
   const dsn = import.meta.env.VITE_SENTRY_DSN
   if (!import.meta.env.PROD || !dsn) return

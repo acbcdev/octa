@@ -17,7 +17,7 @@ celdas **diarias**. De ahí salen las dos muestras visuales, y ambas mienten cua
 Además el 🔥 de racha muestra un número sin unidad: en un hábito mensual, "🔥3" no dice si son
 3 días o 3 meses.
 
-El grill de la sesión `/grill-with-docs` (`.scratch/habit-period-samples/spec.md`) lo confirmó:
+El grill de la sesión `/grill-with-docs` lo confirmó:
 para semana y mes, las muestras deben vivir en la escala del período.
 
 ## Decisión

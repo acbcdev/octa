@@ -52,7 +52,7 @@ export type FiscalYear = {
   assetsCurrent: number | null
   liabilitiesCurrent: number | null
   // Cierre sin ajustar del mes en que termina el año fiscal. Es dato de mercado de Alpaca: no puede
-  // salir por MCP (.scratch/inversiones/issues/01-probar-alpaca.md).
+  // salir por MCP (docs/adr/0033-edge-function-market.md).
   close: { month: string; price: number } | null
 }
 // Datos anuales de una empresa (la columna `assets.company`). Sin 10-K, `years` está vacío.

@@ -3,7 +3,7 @@
 **Fecha:** 2026-08-26
 **Estado:** aceptada
 **Reabre:** nada (complementa ADR 0011 y ADR 0003)
-**Relacionado:** CONTEXT.md “Cola de repaso” / “Sesión de repaso” / “Cola one-by-one (NO construido)”, `docs/adr/0011-store-adapter-supabase-o-localstorage.md`, `docs/adr/0003-derive-everything-from-read-log.md`, `.scratch/retention-system/to-grill-retention-system.md`
+**Relacionado:** CONTEXT.md “Cola de repaso” / “Sesión de repaso” / “Cola one-by-one (NO construido)”, `docs/adr/0011-store-adapter-supabase-o-localstorage.md`, `docs/adr/0003-derive-everything-from-read-log.md`
 
 ## Contexto
 
@@ -59,7 +59,7 @@ function useReviewSession(): ReviewSession
 
 **Ubicación y dependencias:** `src/review/review-session.ts` (feature, no `src/core/store/`). Importa de `derive.ts` (`reviewQueue`, `ReadStats`), no al revés. No importa `store` directo: recibe `markRead` inyectado. Así la pura sigue pura, igual que `deriveHabit` `src/core/store/derive.ts:323` recibe `rows` sin saber de adapter.
 
-**Intercalado futuro:** NO se implementa ahora. El seam interno (`seen[]` + `QueueStrategy`) ya existe vacío para que la Cola one-by-one entre sin tocar JSX ni `Review()`. Construirla es otro ADR/spec (`.scratch/retention-system/`).
+**Intercalado futuro:** NO se implementa ahora. El seam interno (`seen[]` + `QueueStrategy`) ya existe vacío para que la Cola one-by-one entre sin tocar JSX ni `Review()`. Construirla es otro ADR/spec.
 
 ## Consecuencias
 
@@ -79,11 +79,11 @@ function useReviewSession(): ReviewSession
 
 **4. Implementar intercalado + `seen[]` ya.** Rechazada: `CONTEXT.md:65` dice explícito *“la RPC no toma argumentos y review.tsx no tiene seen[]”* — no hay spec cerrado de `review_queue(exclude_*)`. A 59 cursos y `REVIEW_BATCH=3` `src/review/review.api.ts:7` el beneficio no paga la especulación. YAGNI con seam preparado es el tradeoff correcto.
 
-**5. Big bang 497→150 en un PR.** Rechazada: diff ilegible, no verificable en el medio. Se corta en 3 tracer-bullets `.scratch/review-session/issues/` cada uno shippable y con criterio de done propio.
+**5. Big bang 497→150 en un PR.** Rechazada: diff ilegible, no verificable en el medio. Se corta en 3 tracer-bullets cada uno shippable y con criterio de done propio.
 
 ## Qué deja gateado
 
-Intercalado forzado, `seen[]` como back-stack, `review_queue(exclude_*)` con fallback, y cualquier cambio a `reviewQueue` para servir 1-a-la-vez. Siguen en `.scratch/retention-system/to-grill-retention-system.md` hasta que haya spec y ADR propio. Si aparece en S1-S3, se rechaza por scope creep (`CONTEXT.md:145` “Fuera del MVP”).
+Intercalado forzado, `seen[]` como back-stack, `review_queue(exclude_*)` con fallback, y cualquier cambio a `reviewQueue` para servir 1-a-la-vez. Siguen pendientes hasta que haya spec y ADR propio. Si aparece en S1-S3, se rechaza por scope creep (`CONTEXT.md:145` “Fuera del MVP”).
 
 ## Verificación
 

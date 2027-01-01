@@ -25,7 +25,7 @@ import type { RunAiEdit } from "@/core/editor/ai-edit"
 import { aiActive } from "@/core/editor/ai-edit-state"
 import { EDIT_SKILLS } from "@/core/agent/edit-skill"
 
-// Bubble de formato (spec .scratch/editor-notion-ux, historia 4). Toolbar de UNA fila (variante A
+// Bubble de formato. Toolbar de UNA fila (variante A
 // del prototipo, elegida sobre panel por secciones y menú de comandos): select de bloque a la
 // izquierda (muestra el tipo actual y convierte — el usuario lo eligió sobre el contrato del
 // grill, que lo dejaba en el menú slash/bloque) + marks inline con estado activo neutro (fondo muted + hairline, sin color de marca) y dots de color bajo los

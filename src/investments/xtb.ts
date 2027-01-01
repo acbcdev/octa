@@ -2,7 +2,19 @@ import { problemOf, type ImportRow } from "@/investments/import"
 import { readSheet, type SheetRow } from "@/investments/xlsx"
 
 // El export de XTB → las filas que valida y guarda la Importación (`import.ts`). Alcanza con la hoja
-// "Cash Operations"; el formato está en .scratch/inversiones/issues/09-importar-export-xtb.md.
+// "Cash Operations".
+//
+// Formato del export (visto en uno real, 2026-12-28):
+// - `.xlsx` con las hojas `Closed Positions`, `Cash Operations` y `Open Positions`. Las compras menos
+//   las ventas de `Cash Operations` dieron exactamente las posiciones abiertas.
+// - `Cash Operations`: 4 filas de metadatos, encabezado en la fila 5 y una fila final `Total`. `Time`
+//   es una fecha serial de Excel en UTC.
+// - La moneda de la cuenta está en el resumen de `Open Positions` (`Product`, `Metric`, `Amount`,
+//   `Currency`).
+// - Cantidad y precio salen sólo de `Comment`. `Withholding tax` es una fila aparte de su `Dividend`,
+//   con el mismo `Ticker` y casi la misma hora (difiere en milisegundos).
+// - El `Comment` de los depósitos trae número de cuenta y datos de pago.
+// - Sin ver: comisiones, splits, ETFs, CFDs, cuentas en otra moneda y otros idiomas de XTB.
 
 // Una fila del archivo que no se importa. El comentario no sale: el de un depósito trae datos de pago.
 export type Skipped = { type: string; symbol: string; day: string; reason: string }

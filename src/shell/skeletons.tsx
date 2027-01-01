@@ -353,7 +353,7 @@ export function ReviewSkeleton() {
   )
 }
 
-// Pantalla Notebook cargando (variant Fantasma, .scratch/notebook-states): mismo layout que
+// Pantalla Notebook cargando (variant Fantasma): mismo layout que
 // notebook.tsx. La nota es el editor apagado ("Título" en su lugar real), sin shimmer; el aside,
 // barras quietas. Sin pulse: es una pantalla de lectura, el parpadeo es ruido.
 export function NotebookSkeleton() {

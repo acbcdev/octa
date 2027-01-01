@@ -5,7 +5,7 @@
 
 ## Contexto
 
-La convención v1 (grill de `.scratch/keyboard-shortcuts/`, hoy tabla en `docs/ui-principles.md`)
+La convención v1 (hoy tabla en `docs/ui-principles.md`)
 era dual: teclas bare cuando el foco no está en el editor + alias `mod+` para cuando sí lo está.
 El modelo era por tecla, y generaba tres dolores que un grill de 2026-06 volvió a levantar:
 

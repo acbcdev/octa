@@ -1,4 +1,4 @@
--- Versiones del cuerpo de una nota (.scratch/mcp/issues/01-historial-de-notas.md): un cliente OAuth
+-- Versiones del cuerpo de una nota (retiradas en 0022): un cliente OAuth
 -- reemplaza `content` al instante, así que la base guarda el anterior.
 
 create table note_versions (

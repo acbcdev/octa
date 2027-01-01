@@ -5,8 +5,7 @@ import { Editor } from "@/core/editor/editor"
 import { moveAt, swapCells } from "@/core/editor/table-ops"
 import type { TiptapDoc } from "@/core/types/database"
 
-// Contrato de tablas finas (.scratch/editor-notion-ux/spec.md, historia 5 / issue 04; UI
-// "Fantasma" del prototipo .scratch/editor-tables):
+// Contrato de tablas finas (UI "Fantasma"):
 // - Overlay de hover: ⋯ por celda (menú de fila + columna), grips de fila y columna.
 // - Comandos vía menú: insertar/duplicar/eliminar fila y columna, toggle header.
 // - Duplicar fila/columna es build propio (clone JSON); la columna duplicada pierde header.

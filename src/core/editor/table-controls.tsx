@@ -28,7 +28,7 @@ import {
 import { preventFocus } from "@/core/editor/prevent-focus"
 import { trackPointer } from "@/core/lib/track-pointer"
 
-// Controles de tabla "Fantasma" (prototipo .scratch/editor-tables, ganó sobre Gutter y Bordes).
+// Controles de tabla "Fantasma" (ganó sobre Gutter y Bordes).
 // Overlay absoluto sobre el host, por hover de celda:
 // - ⋯ en la esquina de la celda: clic → menú de fila + columna; arrastrar → swap con otra celda.
 // - Grip arriba de la columna / a la izquierda de la fila: arrastrar → reordenar.

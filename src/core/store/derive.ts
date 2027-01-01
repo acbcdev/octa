@@ -56,7 +56,7 @@ export function noteRefs(snap: Snapshot): NoteRef[] {
 }
 
 // La nota en la que se entra a un notebook: la última editada (máx updated_at). Es un HECHO
-// derivado, no ordena nada: el índice queda por position (spec .scratch/editor-flow, issue 02).
+// derivado, no ordena nada: el índice queda por position.
 // `?? created_at`: filas viejas de localStorage anteriores a 0013 no traen la columna.
 export function lastEditedNote(notes: NoteRef[]): NoteRef | undefined {
   return notes.reduce<NoteRef | undefined>(

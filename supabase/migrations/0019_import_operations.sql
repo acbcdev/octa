@@ -1,4 +1,4 @@
--- Importación por MCP (.scratch/inversiones/spec.md). PostgREST no escribe dos tablas en una
+-- Importación por MCP. PostgREST no escribe dos tablas en una
 -- transacción; la función sí: con una fila que la DB rechace no queda ni el Activo ni la Operación.
 -- Corre con los permisos del que llama, así que RLS y los triggers de 0018 siguen aplicando.
 --

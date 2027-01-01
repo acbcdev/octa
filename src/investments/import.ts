@@ -1,6 +1,6 @@
 import type { AssetKind, Currency, ImportedOperation, Operation } from "@/core/types/database"
 
-// Importación (.scratch/inversiones/spec.md): un lote leído de un archivo del broker → las filas que
+// Importación: un lote leído de un archivo del broker → las filas que
 // escribe la función SQL `import_operations` (migración 0019). El export de XTB (`xtb.ts`) y el MCP
 // pasan por acá, así arman la misma clave.
 

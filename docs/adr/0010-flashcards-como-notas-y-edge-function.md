@@ -4,7 +4,7 @@
 
 ## Contexto
 
-El grill de retención (`.scratch/retention-system/`) pidió flashcards con autoevaluación y % de
+El grill de retención pidió flashcards con autoevaluación y % de
 retención, y estimó el costo en **dos tablas nuevas** (`flashcards` + `flashcard_log` con Leitner
 boxes) — o sea romper el "schema frozen" de ADR 0003 y sumar una cuarta entidad con su propio log,
 su propio algoritmo y su propia cola.

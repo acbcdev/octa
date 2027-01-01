@@ -88,7 +88,7 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
   }, [agent.open, setIndexOpen])
 
   const notebook = notebooks.find((c) => c.id === id)
-  // Selección inicial = la última editada (spec .scratch/editor-flow, issue 02). El índice NO se
+  // Selección inicial = la última editada. El índice NO se
   // reordena — la lista queda por `position`; sólo cambia la nota en la que caés al entrar.
   // Con noteId válido, nada cambia.
   const selected = notes.find((n) => n.id === noteId) ?? lastEditedNote(notes)
@@ -163,8 +163,8 @@ export function Notebook({ focus, onToggleFocus }: { focus: boolean; onToggleFoc
   if (!notebook) return <MissingNotebook />
 
   // Índice del notebook: header + búsqueda + notas + Nueva nota. Desktop: segundo Sidebar (derecha).
-  // Mobile: adentro del bottom sheet. Mismo contenido, otro contenedor. Variant E ("UI Octa",
-  // .scratch/sidebar-redesign): header compacto + chips, búsqueda con /, filas con frescura y
+  // Mobile: adentro del bottom sheet. Mismo contenido, otro contenedor. Variant E ("UI Octa"):
+  // header compacto + chips, búsqueda con /, filas con frescura y
   // footer con Nueva nota. Solo la lista scrollea — cabecera y acciones quedan fijas.
   const index = (
     <>

@@ -11,7 +11,7 @@ import { daysSince } from "@/core/lib/day"
 import type { ReadStats } from "@/core/store/derive"
 import { cn } from "@/core/lib/utils"
 
-// Variant E ("UI Octa", .scratch/sidebar-redesign): el título usa todo el ancho de la fila;
+// Variant E ("UI Octa"): el título usa todo el ancho de la fila;
 // frescura y menú viven en una pastilla absoluta al pie derecho que los tapa (bg-inherit: siempre
 // matchea el bg de la fila, transparente/muted/activo) — el título gana ancho cuando no hay rótulo.
 // `shrink-0`: la lista es un flex-col que scrollea — sin esto, con muchas notas el browser achica

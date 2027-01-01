@@ -107,7 +107,7 @@ significan lo mismo de los dos lados.
 
 ## Qué lo justificó ahora, y no antes
 
-El grill de 2026-08 (batch "plataforma", hoy repartido en `.scratch/` por feature) lo mandó a Tier 3 con un argumento correcto para su
+El grill de 2026-08 (batch "plataforma") lo mandó a Tier 3 con un argumento correcto para su
 momento: _"generalizar para un usuario hipotético que no existe"_. Lo que se rechazó era una capa
 genérica de storage. Hoy hay tres beneficiarios reales:
 

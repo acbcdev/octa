@@ -43,7 +43,7 @@ test("en un Dialog, el primer Esc saca el foco y el segundo cierra", async () =>
   expect(onOpenChange).toHaveBeenCalledWith(false)
 })
 
-// ── Tablas (spec .scratch/editor-tables) ─────────────────────────────────────
+// ── Tablas ─────────────────────────────────────
 
 const tableDoc = {
   type: "doc",

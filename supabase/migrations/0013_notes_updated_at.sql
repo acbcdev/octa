@@ -1,4 +1,4 @@
--- updated_at de notes (spec .scratch/editor-flow, issues 01 + 02): el dato que necesita la
+-- updated_at de notes: el dato que necesita la
 -- selección "última editada" del notebook. La columna no existía — verificado en 0001.
 
 alter table notes add column updated_at timestamptz not null default now();

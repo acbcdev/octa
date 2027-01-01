@@ -780,7 +780,7 @@
 .tiptap-host .ProseMirror img {
   @apply mx-auto my-6 block max-w-full cursor-zoom-in rounded-lg transition-opacity hover:opacity-90;
 }
-/* Tablas (spec .scratch/editor-tables + historia 5): con resizable el NodeView de
+/* Tablas: con resizable el NodeView de
    prosemirror-tables envuelve la tabla en div.tableWrapper y suelta los HTMLAttributes —
    scroll horizontal, margen y font van por CSS acá; celdas abajo. */
 /* pb-10 = aire (8px) + "+ Nueva fila" (32px) de TableHoverControls: el fantasma vive en ese

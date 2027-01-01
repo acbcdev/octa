@@ -1,4 +1,4 @@
--- Renombre completo Course → Notebook (ADR 0014, spec .scratch/notebook-rename). Un ALTER TABLE
+-- Renombre completo Course → Notebook (ADR 0014). Un ALTER TABLE
 -- RENAME preserva las filas: los contenedores reales y sus notas sobreviven sin transformación.
 
 alter table courses rename to notebooks;
