@@ -6,7 +6,15 @@ import type { Asset, Company } from "@/core/types/database"
 import { COMPANY_STALE_MS, STALE_MS } from "@/investments/market"
 import { bearerToken, type VerifiedUser } from "../_shared/auth.ts"
 import { companyData, type CompanySources } from "./edgar.ts"
-import { cryptoQuote, dayQuotes, searchAssets, stockQuote, type Quote } from "./sources.ts"
+import {
+  cryptoQuote,
+  dayQuotes,
+  isMarketGroup,
+  marketSeries,
+  searchAssets,
+  stockQuote,
+  type Quote,
+} from "./sources.ts"
 
 // `company_at` = cuándo se trajeron los resultados de la empresa.
 export type MarketAsset = Pick<Asset, "id" | "symbol" | "name" | "kind" | "price_at"> & {
@@ -100,6 +108,8 @@ export function createMarketHandler(deps: MarketDeps): (req: Request) => Promise
     }
     if (Array.isArray(body?.quotes))
       return json(await dayQuotes(body.quotes.filter(quotable).slice(0, 12), deps))
+    if (isMarketGroup(body?.series))
+      return json(await marketSeries(body.series, deps.now(), deps))
     const force = body?.force === true
     return json(await refresh(deps.openSession(jwt), force, deps))
   }

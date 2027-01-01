@@ -81,6 +81,40 @@ export type MarketRefresh = { updated: number; failed: string[] }
 export type AssetMatch = Pick<Asset, "symbol" | "name" | "kind">
 export type AssetQuote = Pick<Asset, "symbol" | "kind"> & { price: number; change: number }
 
+// Indicadores del mercado general que trae la función `market`: un cierre por día, del más viejo al
+// más nuevo, unos seis años.
+export type MarketSeries = {
+  id:
+    | "sp500"
+    | "nasdaq"
+    | "nikkei"
+    | "gold"
+    | "oil"
+    | "vix"
+    | "bond"
+    | "dollar"
+    | "tech"
+    | "chips"
+    | "telecom"
+    | "health"
+    | "financials"
+    | "realEstate"
+    | "discretionary"
+    | "autos"
+    | "staples"
+    | "industrials"
+    | "materials"
+    | "energy"
+    | "utilities"
+    | "btc"
+    | "eth"
+    | "sol"
+    | "greed"
+  points: [day: string, value: number][]
+}
+// Cada vista de Mercado se pide por separado, al abrirla.
+export type MarketGroup = "general" | "sectors" | "crypto"
+
 // Las tablas a las que se escribe. `read_log` no está en `SoftDeletable` a propósito: es
 // append-only, un repaso es un hecho absoluto (CONTEXT.md). `habit_log` tampoco: desmarcar es
 // `amount = 0`, no borrar (ADR 0009).
@@ -242,6 +276,8 @@ export type Store = {
   // no tiene cotización no vuelve.
   searchAssets(query: string): Promise<AssetMatch[]>
   quoteAssets(assets: Pick<Asset, "symbol" | "kind">[]): Promise<AssetQuote[]>
+  // El mercado general. La serie que no se pudo traer no vuelve.
+  marketSeries(group: MarketGroup): Promise<MarketSeries[]>
 
   uploadNotebookIcon(file: Blob): Promise<string>
   // Imagen pegada en el editor de notas: URL pública (Supabase, bucket 'notes-images') o data
