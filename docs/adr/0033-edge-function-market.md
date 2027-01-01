@@ -34,6 +34,16 @@ Function** (`supabase/functions/market`) que la app llama detrás del `Store`.
 - **Mayor caída.** Con `{ drawdown: { symbol, kind } }` la función lee los cierres diarios del Activo desde 2016
   (Alpaca, ajustados por split; Binance, en páginas de 1.000) y devuelve sólo la caída. Se pide al abrir el
   Activo y no se guarda: así no hace falta otra columna.
+- **Mercado general.** Con `{ series: "general" | "sectors" | "crypto" }` la función trae seis años de cierres
+  de esa vista; cada una se pide al abrirla. No se guardan: son públicos y no son del usuario. Lo que falla no
+  vuelve y la pantalla lo nombra. El dólar no es la TRM: la sección no se ata al país del usuario.
+  - **FRED** (Reserva Federal de St. Louis: público, sin key, con un día o más de atraso): índices, petróleo
+    WTI, VIX, bono a 10 años, dólar y los sectores, que son los índices Nasdaq US Benchmark.
+  - **Binance:** Bitcoin, Ethereum, Solana y el oro, que es PAXG, un token canjeable por una onza. FRED no
+    tiene el oro.
+  - **Alternative.me:** el índice de miedo y codicia de cripto. Exige nombrar la fuente al lado del dato.
+  - Descartado: Yahoo, que tiene todo junto pero sin contrato; los ETFs de Alpaca, que dan el precio del fondo
+    y no el del índice; y el Fear & Greed de CNN, que no tiene API pública: para la bolsa está el VIX.
 
 La **TRM** es pública, sin key y con CORS, así que la app y el MCP la leen directo con `trmOn(día)`
 (`src/investments/trm.ts`):

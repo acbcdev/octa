@@ -23,7 +23,7 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 | `/note/:id` | `<Note />` | `src/notes/note.tsx` | Solo notas sin notebook (`notebook_id` null, lazy). Con notebook, usar `/notebook/:id/:noteId` |
 | `/chat/:id` | `<ChatRoute />` | `src/agent/agent-sidebar.tsx` | Hilo del Agente con URL propia |
 | `/investments` | `<Investments />` | `src/investments/investments.tsx` | **Inversiones** (lazy, ADR 0032): lista de Activos y, al lado, el detalle de "Todo". Si no caben juntos (mobile, ventana angosta, panel del Agente), van por separado. En modo local solo avisa que requiere cuenta |
-| `/investments/:assetId` | `<Investments />` | `src/investments/investments.tsx` | Misma pantalla con un Activo abierto (`todo` = el portafolio entero) |
+| `/investments/:assetId` | `<Investments />` | `src/investments/investments.tsx` | Misma pantalla con un Activo abierto (`todo` = el portafolio entero, `mercado` = el Mercado general) |
 | `/habits` | `<HabitsLink />` | `src/shell/shell-routes.tsx` | Destino de widgets Android: abre `HabitsDialog` sobre `/` y reemplaza a `/` |
 | `*` | `<Navigate to="/" replace />` | `src/shell/shell-routes.tsx` | Cualquier ruta desconocida dentro del Shell redirige a `/` |
 

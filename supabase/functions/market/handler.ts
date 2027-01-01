@@ -10,6 +10,8 @@ import {
   assetDrawdown,
   cryptoQuote,
   dayQuotes,
+  isMarketGroup,
+  marketSeries,
   searchAssets,
   stockQuote,
   type Quote,
@@ -115,6 +117,7 @@ export function createMarketHandler(deps: MarketDeps): (req: Request) => Promise
         return json({ error: "No se pudo traer la historia" }, 502)
       }
     }
+    if (isMarketGroup(body?.series)) return json(await marketSeries(body.series, deps.now(), deps))
     const force = body?.force === true
     return json(await refresh(deps.openSession(jwt), force, deps))
   }

@@ -5,6 +5,7 @@ import type {
   AssetMatch,
   AssetQuote,
   Drawdown,
+  MarketSeries,
   MarketRefresh,
   OAuthClient,
   Snapshot,
@@ -281,6 +282,8 @@ export function supabaseStore(): Store {
       const [found] = await marketList<Drawdown>({ drawdown: { symbol, kind } })
       return found ?? null
     },
+
+    marketSeries: (group) => marketList<MarketSeries>({ series: group }),
 
     // La carpeta tiene que ser el user_id: es lo que exige la policy de storage (migración 0004).
     async uploadNotebookIcon(file) {

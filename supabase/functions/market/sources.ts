@@ -1,6 +1,12 @@
 // Alpaca (acciones: último precio y splits, ticket 01) y Binance (crypto). Cada función devuelve el
 // dato completo o tira: nunca un precio sin sus splits.
-import type { AssetMatch, AssetQuote, Drawdown } from "@/core/store/types"
+import type {
+  AssetMatch,
+  AssetQuote,
+  Drawdown,
+  MarketGroup,
+  MarketSeries,
+} from "@/core/store/types"
 import type { Asset, Split } from "@/core/types/database"
 import { assetSymbol } from "@/investments/import"
 import { deepestDrop, type Close } from "@/investments/risk"
@@ -12,16 +18,21 @@ export type Sources = { fetch: typeof fetch; alpaca: { key: string; secret: stri
 const ALPACA = "https://data.alpaca.markets"
 const DAY = 86_400_000
 
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
 // YYYY-MM-DD del instante en esa zona horaria.
 const dayIn = (timeZone: string, date: Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(date)
 
-async function getJson<T>(sources: Sources, url: string, headers?: HeadersInit): Promise<T> {
+async function get(sources: Sources, url: string, headers?: HeadersInit): Promise<Response> {
   const response = await sources.fetch(url, { headers, signal: AbortSignal.timeout(10_000) })
   // Sólo el host: la URL y el cuerpo no hacen falta para saber qué falló.
   if (!response.ok) throw new Error(`${new URL(url).host} respondió ${response.status}`)
-  return await response.json()
+  return response
 }
+
+const getJson = async <T>(sources: Sources, url: string, headers?: HeadersInit): Promise<T> =>
+  await (await get(sources, url, headers)).json()
 
 function positive(value: unknown, source: string): number {
   const n = Number(value)
@@ -151,16 +162,16 @@ const STABLE = new Set(["USDT", "USDC"])
 // Binance da hasta 1.000 velas por pedido.
 const CANDLES = 1000
 
-async function cryptoCloses(symbol: string, sources: Sources): Promise<Close[]> {
+// Un cierre por día. La última vela es la de hoy (UTC), todavía abierta: su cierre es el precio de ahora.
+async function cryptoCloses(pair: string, from: string, sources: Sources): Promise<Close[]> {
   const closes: Close[] = []
-  let start = Date.parse(SINCE)
+  let start = Date.parse(from)
   for (;;) {
     const page = await getJson<[openTime: number, ...prices: string[]][]>(
       sources,
-      `${BINANCE_API}/klines?symbol=${encodeURIComponent(symbol)}USDT&interval=1d&startTime=${start}&limit=${CANDLES}`,
+      `${BINANCE_API}/klines?symbol=${encodeURIComponent(pair)}&interval=1d&limit=${CANDLES}&startTime=${start}`,
     )
-    for (const [openTime, , , , close] of page)
-      closes.push([new Date(openTime).toISOString().slice(0, 10), positive(close, "Binance")])
+    for (const candle of page) closes.push([utcDay(candle[0]), positive(candle[4], "Binance")])
     if (page.length < CANDLES) return closes
     start = page.at(-1)![0] + DAY
   }
@@ -177,7 +188,9 @@ export async function assetDrawdown(
       await stockCloses(symbol, { timeframe: "1Day", adjustment: "split" }, sources),
     )
   // Contadas 1:1 como USD: no hay par que mirar.
-  return STABLE.has(symbol) ? null : deepestDrop(await cryptoCloses(symbol, sources))
+  return STABLE.has(symbol)
+    ? null
+    : deepestDrop(await cryptoCloses(`${symbol}USDT`, SINCE, sources))
 }
 
 // Bolsas de EE. UU. como las nombra Yahoo; fuera queda lo OTC, que Alpaca no cotiza.
@@ -251,4 +264,109 @@ export async function dayQuotes(
     ...assets.filter((a) => a.kind === "crypto").map(fromCrypto),
   ])
   return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+}
+
+// Seis años: se dibujan hasta cinco, y el máximo de cada día mira los doce meses anteriores.
+const SERIES_DAYS = 2192
+
+// Series públicas de FRED (Reserva Federal de St. Louis), sin key: cierres, con un día o más de atraso.
+const FRED = {
+  sp500: "SP500",
+  nasdaq: "NASDAQCOM",
+  nikkei: "NIKKEI225",
+  oil: "DCOILWTICO",
+  vix: "VIXCLS",
+  bond: "DGS10",
+  // El dólar contra las monedas de los socios comerciales de EE. UU., no contra una sola.
+  dollar: "DTWEXBGS",
+  // Sectores de la bolsa de EE. UU. (Nasdaq US Benchmark). El número es el código ICB del sector.
+  tech: "NASDAQNQUSB10",
+  chips: "NASDAQNQUSB10102010",
+  telecom: "NASDAQNQUSB15",
+  health: "NASDAQNQUSB20",
+  financials: "NASDAQNQUSB30",
+  realEstate: "NASDAQNQUSB35",
+  discretionary: "NASDAQNQUSB40",
+  autos: "NASDAQNQUSB4010",
+  staples: "NASDAQNQUSB45",
+  industrials: "NASDAQNQUSB50",
+  materials: "NASDAQNQUSB55",
+  energy: "NASDAQNQUSB60",
+  utilities: "NASDAQNQUSB65",
+} as const
+
+async function fredSeries(id: keyof typeof FRED, from: string, sources: Sources) {
+  const params = new URLSearchParams({ id: FRED[id], cosd: from })
+  const response = await get(sources, `https://fred.stlouisfed.org/graph/fredgraph.csv?${params}`)
+  const points = (await response.text()).split("\n").flatMap((line): [string, number][] => {
+    const [day, text = ""] = line.trim().split(",")
+    const value = Number(text)
+    // Los festivos vienen vacíos o con un punto. Un rendimiento puede ser cero o negativo.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || text === "" || Number.isNaN(value)) return []
+    return [[day, value]]
+  })
+  return { id, points }
+}
+
+// El oro es PAXG: un token canjeable por una onza.
+const PAIRS = { btc: "BTCUSDT", eth: "ETHUSDT", sol: "SOLUSDT", gold: "PAXGUSDT" } as const
+
+async function binanceSeries(id: keyof typeof PAIRS, from: string, sources: Sources) {
+  return { id, points: await cryptoCloses(PAIRS[id], from, sources) }
+}
+
+// Índice de miedo y codicia de cripto, de 0 a 100. Público, sin key; exige nombrar la fuente.
+async function greedSeries(sources: Sources) {
+  const { data } = await getJson<{ data: { value: string; timestamp: string }[] }>(
+    sources,
+    `https://api.alternative.me/fng/?limit=${SERIES_DAYS}`,
+  )
+  const points = data
+    .map((d): [string, number] => [utcDay(Number(d.timestamp) * 1000), Number(d.value)])
+    .toReversed()
+  return { id: "greed" as const, points }
+}
+
+const GROUPS: Record<MarketGroup, MarketSeries["id"][]> = {
+  general: ["sp500", "nasdaq", "nikkei", "gold", "oil", "vix", "bond", "dollar"],
+  sectors: [
+    "tech",
+    "chips",
+    "btc",
+    "autos",
+    "health",
+    "financials",
+    "energy",
+    "industrials",
+    "discretionary",
+    "staples",
+    "telecom",
+    "realEstate",
+    "materials",
+    "utilities",
+  ],
+  crypto: ["greed", "btc", "eth", "sol"],
+}
+
+export const isMarketGroup = (group: unknown): group is MarketGroup =>
+  typeof group === "string" && Object.hasOwn(GROUPS, group)
+
+// El mercado general. La serie que no llega, o llega vacía, no vuelve.
+export async function marketSeries(
+  group: MarketGroup,
+  now: Date,
+  sources: Sources,
+): Promise<MarketSeries[]> {
+  const from = utcDay(now.getTime() - SERIES_DAYS * DAY)
+  const results = await Promise.allSettled(
+    GROUPS[group].map((id): Promise<MarketSeries> => {
+      if (id === "greed") return greedSeries(sources)
+      return id in PAIRS
+        ? binanceSeries(id as keyof typeof PAIRS, from, sources)
+        : fredSeries(id as keyof typeof FRED, from, sources)
+    }),
+  )
+  return results.flatMap((r) =>
+    r.status === "fulfilled" && r.value.points.length > 0 ? [r.value] : [],
+  )
 }

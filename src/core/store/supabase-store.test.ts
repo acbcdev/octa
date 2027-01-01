@@ -263,4 +263,5 @@ test("buscar y cotizar rechazan la respuesta de una función market sin desplega
   await expect(store.searchAssets("apple")).rejects.toThrow("desactualizada")
   await expect(store.quoteAssets([{ symbol: "AAPL", kind: "stock" }])).rejects.toThrow()
   await expect(store.assetDrawdown({ symbol: "AAPL", kind: "stock" })).rejects.toThrow()
+  await expect(store.marketSeries("general")).rejects.toThrow("desactualizada")
 })

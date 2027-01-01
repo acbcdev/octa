@@ -111,19 +111,18 @@ function world({
         next_page_token: second ? null : "p2",
       })
     }
-    if (url.pathname.endsWith("/klines")) {
-      // 1.000 velas por pedido: con 1.500 días hacen falta dos.
-      const start = Math.max(Number(url.searchParams.get("startTime")), Date.parse("2017-08-17"))
-      const first = (start - Date.parse("2017-08-17")) / DAY_MS
-      return Response.json(
-        Array.from({ length: Math.min(1000, 1500 - first) }, (_, i) => {
-          const day = first + i
-          // Sube hasta 200, cae a 50 pasada la primera página, y se recupera.
-          const close = day === 900 ? "200" : day === 1100 ? "50" : "100"
-          return [Date.parse("2017-08-17") + day * DAY_MS, "1", "1", "1", close, "9"]
-        }),
-      )
-    }
+    if (url.host === "fred.stlouisfed.org")
+      return new Response("observation_date,X\n2026-03-06,10.5\n2026-03-09,\n2026-03-10,.\n")
+    // Lo más nuevo primero.
+    if (url.host === "api.alternative.me")
+      return Response.json({
+        data: [
+          { value: "19", value_classification: "Extreme Fear", timestamp: "1773187200" },
+          { value: "30", value_classification: "Fear", timestamp: "1773100800" },
+        ],
+      })
+    if (url.pathname.endsWith("/klines"))
+      return Response.json([[Date.parse("2026-03-11"), "1", "2", "3", "50000.5", "9"]])
     if (url.host === "data-api.binance.vision") {
       const pair = url.searchParams.get("symbol")!
       return PRICES[pair]
@@ -173,9 +172,18 @@ function world({
     now: () => NOW,
   }
   // `reply` suplanta a las fuentes en una prueba que no usa las de arriba.
-  const call = (jwt?: string, body: unknown = { force: false }, reply?: () => Response) =>
+  const call = (
+    jwt?: string,
+    body: unknown = { force: false },
+    reply?: (request: Request) => Response,
+  ) =>
     createMarketHandler(
-      reply ? { ...deps, fetch: async (i, init) => (await deps.fetch(i, init), reply()) } : deps,
+      reply
+        ? {
+            ...deps,
+            fetch: async (i, init) => (await deps.fetch(i, init), reply(new Request(i, init))),
+          }
+        : deps,
     )(
       new Request("https://project.supabase.co/functions/v1/market", {
         method: "POST",
@@ -550,11 +558,23 @@ Deno.test("market: cotiza con el cambio del día y omite lo que no llega o no es
 
 Deno.test("market: la mayor caída junta todas las páginas y no toca la base", async () => {
   const { call, requests, saved } = world()
-  const ask = async (symbol: string, kind: string) =>
-    await (await call("good", { drawdown: { symbol, kind } })).json()
+  const first = Date.parse("2017-08-17")
+  // 1.500 días: hacen falta dos pedidos. Sube a 200, cae a 50 en el segundo y se recupera.
+  const candles = (request: Request) => {
+    const start = Number(new URL(request.url).searchParams.get("startTime"))
+    const from = Math.max(0, (start - first) / DAY_MS)
+    return Response.json(
+      Array.from({ length: Math.min(1000, 1500 - from) }, (_, i) => {
+        const close = from + i === 900 ? "200" : from + i === 1100 ? "50" : "100"
+        return [first + (from + i) * DAY_MS, "1", "1", "1", close]
+      }),
+    )
+  }
+  const ask = async (symbol: string, kind: string, reply?: typeof candles) =>
+    await (await call("good", { drawdown: { symbol, kind } }, reply)).json()
 
   // Las velas son diarias: 900 y 1.100 días después de la primera.
-  assert.deepEqual(await ask("BTC", "crypto"), [
+  assert.deepEqual(await ask("BTC", "crypto", candles), [
     { drop: 75, from: "2020-02-03", to: "2020-08-21", since: "2017-08-17" },
   ])
   assert.deepEqual(await ask("USDT", "crypto"), [])
@@ -607,4 +627,60 @@ Deno.test("market: la deuda es el total o la suma de sus partes, y las acciones 
   const last = (id: string) => companyOf(saved, id).years.at(-1)!
   assert.deepEqual([last("a").debt, last("a").shares!.val], [90, 800_000_000])
   assert.equal(last("b").debt, 75)
+})
+
+Deno.test("market: el mercado general trae un cierre por día y omite la serie que falla", async () => {
+  const { call, requests, saved } = world({ down: ["id=VIXCLS"] })
+  const response = await call("good", { series: "general" })
+
+  const points = [["2026-03-06", 10.5]]
+  assert.deepEqual(await response.json(), [
+    { id: "sp500", points },
+    { id: "nasdaq", points },
+    { id: "nikkei", points },
+    { id: "gold", points: [["2026-03-11", 50_000.5]] },
+    { id: "oil", points },
+    { id: "bond", points },
+    { id: "dollar", points },
+  ])
+  // Sin key y sin tocar la base.
+  assert.deepEqual(saved, {})
+  for (const request of requests) assert.equal(request.headers.get("APCA-API-KEY-ID"), null)
+})
+
+Deno.test("market: sectores y cripto son vistas aparte; la codicia va del día más viejo al más nuevo", async () => {
+  const sectors = world()
+  const found: { id: string }[] = await (await sectors.call("good", { series: "sectors" })).json()
+  assert.equal(found.length, 14)
+  assert.ok(sectors.requests.some((r) => r.url.includes("id=NASDAQNQUSB4010&")))
+
+  const crypto = world()
+  const [greed, ...coins] = await (await crypto.call("good", { series: "crypto" })).json()
+  assert.deepEqual(greed.points, [
+    ["2026-03-10", 30],
+    ["2026-03-11", 19],
+  ])
+  assert.deepEqual(
+    coins.map((c: { id: string }) => c.id),
+    ["btc", "eth", "sol"],
+  )
+})
+
+Deno.test("market: una serie larga de Binance se pide por partes, sin repetir ni saltar un día", async () => {
+  const today = Date.UTC(2026, 2, 11)
+  const { call } = world()
+  const candles = (request: Request) => {
+    const url = new URL(request.url)
+    if (!url.host.includes("binance")) return new Response("", { status: 503 })
+    const start = Number(url.searchParams.get("startTime"))
+    const days = Math.min(1000, Math.floor((today - start) / DAY_MS) + 1)
+    return Response.json(
+      Array.from({ length: days }, (_, i) => [start + i * DAY_MS, "1", "1", "1", "1"]),
+    )
+  }
+  const [btc] = await (await call("good", { series: "crypto" }, candles)).json()
+  const days = btc.points.map(([day]: [string, number]) => Date.parse(day))
+  assert.equal(days.at(-1), today)
+  assert.ok(days.length > 2000)
+  assert.ok(days.every((day: number, i: number) => i === 0 || day - days[i - 1] === DAY_MS))
 })

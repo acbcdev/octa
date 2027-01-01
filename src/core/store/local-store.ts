@@ -407,6 +407,9 @@ export function localStore(): Store {
     async assetDrawdown() {
       return null
     },
+    async marketSeries() {
+      return []
+    },
 
     async uploadNotebookIcon(file) {
       if (file.size > MAX_ICON_BYTES) {

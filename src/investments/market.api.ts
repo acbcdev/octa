@@ -1,7 +1,9 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { SNAPSHOT_KEY, useSnapshot } from "@/core/lib/snapshot"
 import { store } from "@/core/store"
+import type { MarketGroup } from "@/core/store/types"
 import type { Asset } from "@/core/types/database"
+import { INDICATORS } from "@/investments/indicators"
 import { STALE_MS } from "@/investments/market"
 import { colombiaDay, todayTrm, type Trm } from "@/investments/trm"
 
@@ -72,6 +74,7 @@ export function useMarket() {
     await Promise.allSettled([
       client.fetchQuery({ ...options(true), staleTime: 0 }),
       trm.needed && client.fetchQuery({ ...TRM_QUERY, staleTime: 0 }),
+      client.refetchQueries({ queryKey: SERIES_KEY, type: "active" }),
     ])
   }
 
@@ -93,6 +96,30 @@ export function useDrawdown({ symbol, kind }: Pick<Asset, "symbol" | "kind">) {
     staleTime: DRAWDOWN_STALE_MS,
     retry: false,
   })
+}
+
+const SERIES_KEY = ["market-series"]
+
+// El mercado general: se lee de la función, no queda en el Snapshot.
+export function useMarketSeries(group: MarketGroup) {
+  const { data, isPending, isError } = useQuery({
+    queryKey: [...SERIES_KEY, group],
+    queryFn: () => store.marketSeries(group),
+    staleTime: STALE_MS,
+    retry: false,
+  })
+  const missing = data
+    ? INDICATORS[group].filter((i) => !data.some((s) => s.id === i.id)).map((i) => i.name)
+    : []
+  return {
+    series: data ?? [],
+    isPending,
+    error: isError
+      ? "No se actualizó el mercado."
+      : missing.length > 0
+        ? `No se actualizó: ${missing.join(", ")}.`
+        : null,
+  }
 }
 
 // Va en el shell: abrir octa en cualquier pantalla actualiza lo viejo.
