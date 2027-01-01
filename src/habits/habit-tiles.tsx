@@ -227,7 +227,8 @@ export function HabitTile({
       data-habit={h.id}
       className={cn(
         "group hatch relative flex min-h-35 flex-col justify-between gap-3 overflow-hidden rounded-xl bg-card p-4 shadow-card",
-        leaving && "animate-out fill-mode-forwards fade-out zoom-out-95 duration-200 ease-out",
+        leaving &&
+          "animate-out fill-mode-forwards fade-out zoom-out-95 duration-200 ease-out motion-reduce:zoom-out-100",
       )}
     >
       <span
