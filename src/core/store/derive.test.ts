@@ -63,6 +63,7 @@ const snapshot = (over: Partial<Snapshot> = {}): Snapshot => ({
   habitLog: [],
   assets: [],
   operations: [],
+  due: [],
   ...over,
 })
 

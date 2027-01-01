@@ -559,14 +559,15 @@ test("mientras carga muestra un skeleton con la forma de la sección", async () 
   pending.mockRestore()
 })
 
-test("en Hoy va entre Hábitos y Notebooks", async () => {
+test("en Hoy va entre Suscripciones y fechas y Notebooks", async () => {
   fourLines()
   renderApp(<Review />)
 
   await section()
   const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
   const at = (name: string) => headings.findIndex((text) => text!.startsWith(name))
-  expect(at("Inversiones")).toBe(at("Hábitos") + 1)
+  expect(at("Suscripciones y fechas")).toBe(at("Hábitos") + 1)
+  expect(at("Inversiones")).toBe(at("Suscripciones y fechas") + 1)
   expect(at("Notebooks")).toBe(at("Inversiones") + 1)
 })
 

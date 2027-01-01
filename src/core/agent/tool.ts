@@ -17,7 +17,7 @@ export type ToolContext = { view: AgentView; now: Date }
 // con su valor previo (null = creación). Deshacer = re-aplicar `before` (ticket 09), sin que el
 // núcleo sepa de la tool que la produjo.
 // Lo que el Agente puede proponer. Inversiones todavía no.
-export type Proposable = Exclude<Writable, "assets" | "operations">
+export type Proposable = Exclude<Writable, "assets" | "operations" | "due_items">
 
 export type Op<E extends Proposable = Proposable> = {
   entity: E

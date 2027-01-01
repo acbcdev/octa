@@ -4,6 +4,7 @@ import { readSample } from "@/core/lib/sample"
 import { store } from "@/core/store"
 import { HISTORY_DAYS } from "@/core/store/derive"
 import { useIsMobile } from "@/core/hooks/use-mobile"
+import { DUE_SHOWN } from "@/due/due.api"
 import { PAGE_SIZE, PAGE_SIZE_MOBILE } from "@/notebooks/notebooks.api"
 
 // Placeholders con la forma del contenido real, no rectángulos genéricos. Se muestran solo en el
@@ -165,6 +166,33 @@ export function SidebarGroupSkeleton({
   )
 }
 
+// Suscripciones y fechas: cabecera y una fila por cada una, plegado como la sección.
+export function DueSkeleton() {
+  const count = readSample().due
+  return (
+    <div className="mb-8">
+      <div className="mb-4 flex min-h-8 items-center gap-3 max-md:min-h-10">
+        <Skeleton className="h-5 w-[210px]" />
+        <Skeleton className="ml-auto h-8 w-[100px] rounded-pill max-md:h-10" />
+      </div>
+      {count > 0 && (
+        <Card className="gap-0 p-2">
+          {Array.from({ length: Math.min(count, DUE_SHOWN) }, (_, i) => (
+            <div key={i} className="flex h-15 items-center gap-4 px-3 max-md:px-2">
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+              <Skeleton className="h-4 w-16" />
+            </div>
+          ))}
+          {count > DUE_SHOWN && <div className="mt-1 h-8 max-md:h-10" />}
+        </Card>
+      )}
+    </div>
+  )
+}
+
 // La sección de Inversiones: cabecera, la cuenta, dos filas de Activos y el desglose.
 // Sólo si la última carga la tenía: quien no invirtió no ve un hueco que después desaparece.
 export function InvestmentsSkeleton() {
@@ -296,6 +324,7 @@ export function ReviewSkeleton() {
       </Card>
 
       <HabitsSkeleton />
+      <DueSkeleton />
       <InvestmentsSkeleton />
 
       {/* Notebooks embebido: título + contador, toolbar de chips (buscar · estado · orden · ViewPill · nuevo) */}

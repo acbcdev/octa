@@ -1,6 +1,7 @@
 import type {
   Asset,
   Database,
+  DueItem,
   Notebook,
   Grade,
   Habit,
@@ -62,6 +63,7 @@ export type Snapshot = {
   // Inversiones: vacíos en modo local, que no las soporta.
   assets: Asset[]
   operations: Operation[]
+  due: DueItem[]
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -72,6 +74,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   habitLog: [],
   assets: [],
   operations: [],
+  due: [],
 }
 
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
@@ -136,7 +139,8 @@ export type Writable =
   | "habit_log"
   | "assets"
   | "operations"
-export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations"
+  | "due_items"
+export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations" | "due_items"
 
 export type NotebookInput = {
   id?: string
@@ -182,6 +186,10 @@ export type OperationInput = Omit<
   "user_id" | "import_key" | "deleted_at" | "created_at"
 >
 
+export type DueItemInput = Partial<
+  Pick<DueItem, "id" | "name" | "day" | "cycle" | "amount" | "currency" | "remind_days">
+>
+
 export type WriteInput = {
   notebooks: NotebookInput
   notes: NoteInput
@@ -190,6 +198,7 @@ export type WriteInput = {
   habit_log: HabitDayInput
   assets: AssetInput
   operations: OperationInput
+  due_items: DueItemInput
 }
 
 // Sólo `notes` devuelve la fila: el editor navega a la nota recién creada sin volver a pedirla
@@ -202,6 +211,7 @@ export type WriteResult = {
   habit_log: void
   assets: void
   operations: void
+  due_items: void
 }
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }

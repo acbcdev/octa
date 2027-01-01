@@ -3,6 +3,7 @@ import { useMatch, useNavigate } from "react-router-dom"
 import { route, ROUTES } from "@/routes"
 import {
   Bot,
+  CalendarClock,
   ChartNoAxesColumn,
   Command as CommandIcon,
   LogOut,
@@ -124,6 +125,13 @@ function usePaletteActions({
         hint: "gestionar",
         icon: <Target />,
         run: () => onOverlay("habits-list"),
+      },
+      {
+        group: "Acciones",
+        label: "Agregar suscripción o fecha",
+        kbd: "S",
+        icon: <CalendarClock />,
+        run: () => navigate(route.home({ newDue: true })),
       },
       {
         group: "Acciones",

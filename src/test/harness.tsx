@@ -140,6 +140,9 @@ export function seedSnapshot(seed: Partial<Snapshot> = {}) {
     }))
     localStorage.setItem(PREFIX + "read_log", JSON.stringify(rows))
   }
+  if (seed.due !== undefined) {
+    localStorage.setItem(PREFIX + "due_items", JSON.stringify(seed.due))
+  }
   if (seed.habits !== undefined) {
     localStorage.setItem(PREFIX + "habits", JSON.stringify(seed.habits))
   }

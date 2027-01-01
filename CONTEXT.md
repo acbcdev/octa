@@ -101,7 +101,7 @@ Notas de licencia/tier:
 | **Recordatorio diario** | El aviso local, uno por día y a una hora global **por device**, de que queda algún hábito `good` de `period:day` sin cumplir (incluida la Meta de lectura). Los `bad`, semanales y mensuales no cuentan. Apagado por default. No confundir con `days` ni con la Alarma del Cronómetro (ADR 0029). |
 | **Día de atribución (`startedDay`)** | El día LOCAL en que un Cronómetro **arrancó** (`dayKey(new Date(startedAt))`), congelado al `startTimer`. TODO el `elapsed` se acredita a ese día — pausar 00:19 tras arrancar 23:59 escribe en el día de ayer. Nunca se parte a medianoche, sin cap de 24h. La base del upsert es la fila de `startedDay` y el auto-finish se evalúa contra el período que lo contiene. |
 | **Store** | El seam de datos (`src/core/store/`). Seis métodos, no uno por query: el adapter trae filas y las escribe, nada más. Decir **Store** y **adapter**, no "repositorio", "servicio" ni "cliente". |
-| **Snapshot** | Lo que devuelve `store.snapshot()`: todas las filas VIVAS de las 7 tablas, con las notas **sin `content`**. Es la única query de lectura de la app — todo lo demás es un `select` sobre esto. |
+| **Snapshot** | Lo que devuelve `store.snapshot()`: todas las filas VIVAS de las 8 tablas, con las notas **sin `content`**. Es la única query de lectura de la app — todo lo demás es un `select` sobre esto. |
 | **Derivación** | Las funciones puras (`derive.ts`; las de Inversiones en `src/investments/`) que convierten un `Snapshot` en hechos del dominio (cola de repaso, página de notebooks, retención, racha, Posición). Las comparten los dos adapters: una regla, un lugar. |
 | **Modo local** | El adapter que corre entero en el navegador (`localStorage`), sin cuenta y sin red. **Excluyente**, no offline-first: o Supabase o local, nunca los dos, sin sync (ADR 0011). |
 | **Outline** | El rail de headings al margen derecho de una nota: ticks siempre visibles + panel de títulos al hover, marca la sección actual y salta al click. No decir "TOC", "índice" ni "minimapa". Vive en el `Editor`, así aparece en las 3 superficies que renderizan una nota (Nota standalone, Nota en curso, dialog de Repaso). Ver `docs/adr/0007-outline-desde-el-dom.md`. |
@@ -111,6 +111,8 @@ Notas de licencia/tier:
 | **Desplegable** | Bloque con un título siempre visible y un cuerpo que se pliega. Plegado/abierto es estado de **vista**, no del documento: no se guarda, toda nota abre con sus desplegables cerrados. Se crea con `> ` + espacio o `/desplegable` (la cita queda solo por `/cita`). No decir "toggle" ni "acordeón". |
 | **Callout** | Bloque destacado para una nota al margen, en tres tipos — nota, aviso, tip — que se distinguen **solo por el ícono** lucide (`Info` / `TriangleAlert` / `Lightbulb`, nunca emoji): sin color propio, fondo gris suave (ADR 0023). No es una cita: cita = texto de otro; callout = comentario propio. |
 | **Ecuación** | LaTeX renderizado en la nota, inline (dentro de una línea) o en bloque (línea propia). Se escribe LaTeX, no hay editor visual. También cubre sub/superíndices (`H_2O`, `x^2`): no existen como formato aparte. |
+| **Suscripciones y fechas** | La sección de Hoy con lo próximo que se cobra o vence. Una **Suscripción** es un cobro que se repite solo: su próximo cobro se deriva de un día de cobro y su frecuencia, y pasa solo al siguiente. Una **Fecha** (documento, seguro, garantía) no se repite: pasada, queda *vencida* hasta que el usuario le ponga el día nuevo. El total al mes va por moneda, sin convertir. No registra pagos: eso no es una Suscripción. |
+| **Aviso** | La notificación local de una Suscripción o Fecha, a las 9:00, los días antes que eligió el usuario. Sólo llega con la app de Android, que la programa al abrirse. No confundir con el Recordatorio diario (hábitos). |
 | **Inversiones (en construcción)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Construido: la pantalla de portafolio, las Operaciones a mano, la Importación, los precios con la TRM vigente, el Valor razonable y el Chequeo Graham; falta la comparación. Ver ADR 0032 y `.scratch/inversiones/spec.md` (borrado, en git `2fa9b33`). |
 | **Activo** | Una acción de EE. UU. o una crypto spot que el usuario sigue, **la tenga o no**. Tenerla se deriva de sus Operaciones; no existe una watchlist aparte. |
 | **Operación** | Un hecho sobre un Activo: compra, venta o dividendo, con fecha, monto y moneda original (compra y venta llevan además cantidad y precio). No decir "transacción" ni "trade". |
@@ -154,6 +156,10 @@ habit_log(id, user_id, habit_id, day, amount, target)
   -- target: la meta vigente ese día. Congela el pct. Sin deleted_at: desmarcar es amount = 0.
   -- habit_id uuid references habits(id) on delete set null
 
+due_items(id, user_id, name, day, cycle, amount, currency, remind_days, deleted_at, created_at)
+  -- cycle: 'week' | 'month' | 'quarter' | 'semester' | 'year' = Suscripción, con amount y currency; null = Fecha.
+  -- day: un día de cobro cualquiera, o el día en que vence. Los clientes OAuth no tienen acceso.
+
 assets(id, user_id, symbol, name, kind, price, price_currency, price_source, price_at, splits, company, deleted_at, created_at)
   -- Activo. kind: 'stock' | 'crypto'. De price a company: un cliente OAuth no los puede escribir, ni cambiar symbol o kind.
 operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, fee, rate, reason, import_key, deleted_at, created_at)
@@ -171,7 +177,7 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
 
 ## Las 4 pantallas
 
-1. **Hoy** — la que abre 2–3×/día (`G H`): header (racha, meta del día), tiles de hábito, la sección
+1. **Hoy** — la que abre 2–3×/día (`G H`): header (racha, meta del día), tiles de hábito, **Suscripciones y fechas**, la sección
    de Inversiones (sólo con Operaciones y con cuenta) y
    **Repaso** (la card que recorre la Sesión de repaso). No decir "pantalla Repaso": Repaso es la
    card/sesión dentro de Hoy. La cola trae **una** nota a la vez, sin tope (Cola one-by-one, ver Glosario). La meta del día no corta el flujo; el fin "Repasaste todo" sólo aparece si se agotan todas las notas.

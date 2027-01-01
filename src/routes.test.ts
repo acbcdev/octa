@@ -5,6 +5,7 @@ describe("routes", () => {
   it("builds canonical URLs", () => {
     expect(route.home()).toBe("/")
     expect(route.home({ newNotebook: true })).toBe("/?new=1")
+    expect(route.home({ newDue: true })).toBe("/?due=1")
     expect(route.login()).toBe("/login")
     expect(route.login("/notebook/nb1?focus=1")).toBe("/login?next=%2Fnotebook%2Fnb1%3Ffocus%3D1")
     expect(route.notebook("nb1")).toBe("/notebook/nb1")
