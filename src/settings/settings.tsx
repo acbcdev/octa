@@ -9,7 +9,7 @@ import {
   KeyRound,
   Palette,
   Plug,
-  Sparkles,
+  SlidersHorizontal,
   Timer,
 } from "lucide-react"
 import { Drialog, DrialogContent, DrialogHeader, DrialogTitle } from "@/core/ui/drialog"
@@ -101,7 +101,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
             <Item value="providers" icon={<KeyRound />}>
               Proveedores
             </Item>
-            <Item value="model" icon={<Sparkles />}>
+            <Item value="model" icon={<SlidersHorizontal />}>
               Modelo y aprobaciones
             </Item>
             <Item value="skills" icon={<Bot />}>

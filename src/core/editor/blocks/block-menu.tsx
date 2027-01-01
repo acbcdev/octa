@@ -8,7 +8,7 @@ import {
   ListTreeIcon,
   SigmaIcon,
   SettingsIcon,
-  SparklesIcon,
+  BotIcon,
   WandSparklesIcon,
   Trash2Icon,
   TypeIcon,
@@ -196,7 +196,7 @@ export function blockMenu(
           })
         }}
       >
-        <SparklesIcon className={itemIcon} /> Preguntar a la IA
+        <BotIcon className={itemIcon} /> Preguntar a la IA
       </DropdownMenuItem>
     </>
   )

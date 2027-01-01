@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react"
+import { Bot } from "lucide-react"
 import { LazyAgentPanel } from "@/agent/agent-sidebar"
 import { useAgentUi } from "@/agent/agent-ui-context"
 import { useOverlayBackHandler } from "@/core/lib/overlay-stack"
@@ -20,7 +20,7 @@ export function AgentDialogCard() {
           onClick={toggleMinimize}
           className="absolute right-0 flex h-12 w-9 animate-in items-center justify-center rounded-l-xl border border-r-0 bg-popover shadow-lg duration-150 ease-out fade-in-0 active:scale-95 md:right-4 md:bottom-4 md:size-11 md:rounded-full md:border md:opacity-0 md:shadow-xl md:transition-opacity md:group-hover:opacity-100 md:focus-visible:opacity-100"
         >
-          <Sparkles className="size-4 md:size-5" />
+          <Bot className="size-4 md:size-5" />
         </button>
       </div>
     )
