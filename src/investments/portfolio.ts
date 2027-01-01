@@ -72,7 +72,7 @@ const CASH_SIGN: Record<Operation["type"], number> = {
 // Los pesos sólo se convierten al depositar: una Operación en dólares hereda la tasa promedio de los
 // depósitos hechos hasta su día. Sin depósitos previos, o si fue en pesos, vale la suya.
 // ponytail: promedio acumulado; los retiros y lo ya gastado no mueven el promedio.
-function atDepositRate(op: Operation, cashFlows: CashOperation[]): Operation {
+export function atDepositRate(op: Operation, cashFlows: CashOperation[]): Operation {
   if (op.currency === "COP") return op
   let usd = 0
   let cop = 0
