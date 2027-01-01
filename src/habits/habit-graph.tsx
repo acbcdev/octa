@@ -46,7 +46,7 @@ export function HabitGraph({ habit, log }: { habit: Habit; log: HabitLogRow[] })
   // todavía no pasó va punteado y lo anterior al historial, hueco. Un bloque sin ningún dato
   // (anterior a crear el hábito) no se muestra. Sin scroll: celda de 20px que se achica lo justo.
   // ponytail: el historial son 53 semanas: el año en curso sale completo; del anterior, sólo lo que alcanza.
-  const [page, setPage] = useState(0) // 0 = año actual, 1 = el anterior, …
+  const [page, setPage] = useState<number | null>(null) // 0 = el año más nuevo; null = el de hoy
   const day0 = days[0].start
   const today = days[days.length - 1].start
   const jan1 = new Date(day0.getFullYear(), 0, 1)
@@ -84,7 +84,13 @@ export function HabitGraph({ habit, log }: { habit: Habit; log: HabitLogRow[] })
     else pages.push({ year, blocks: [b] })
   }
   const paged = pages.length > 1
-  const shown = pages[Math.min(page, pages.length - 1)]
+  // En los primeros días de enero la semana de hoy es del año anterior (manda su jueves).
+  const todayCell = pre + days.length - 1
+  const todayPage = pages.findIndex((p) =>
+    p.blocks.some((b) => todayCell >= b.f * 7 && todayCell < b.e * 7),
+  )
+  const current = Math.min(page ?? Math.max(todayPage, 0), pages.length - 1)
+  const shown = pages[current]
   const cols = Math.max(...shown.blocks.map((b) => b.e - b.f)) // mismo tamaño de celda en ambos bloques
   // Label en la primera columna de cada mes. La columna 0 sólo si su mes sigue 2 columnas más
   // (si no, pisa al label siguiente).
@@ -132,7 +138,7 @@ export function HabitGraph({ habit, log }: { habit: Habit; log: HabitLogRow[] })
     <div className="relative mt-6 flex flex-col gap-1.5">
       {paged ? (
         <Select
-          value={String(page)}
+          value={String(current)}
           onValueChange={(v) => {
             setPage(Number(v))
             setHover(null)
