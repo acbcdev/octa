@@ -40,6 +40,8 @@ const snapshot: Snapshot = {
   operations: [],
   saved: [],
   due: [],
+  goals: [],
+  goalLog: [],
 }
 
 function setNative(native: boolean) {

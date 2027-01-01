@@ -111,10 +111,12 @@ Notas de licencia/tier:
 | **Desplegable** | Bloque con un título siempre visible y un cuerpo que se pliega. Plegado/abierto es estado de **vista**, no del documento: no se guarda, toda nota abre con sus desplegables cerrados. Se crea con `> ` + espacio o `/desplegable` (la cita queda solo por `/cita`). No decir "toggle" ni "acordeón". |
 | **Callout** | Bloque destacado para una nota al margen, en tres tipos — nota, aviso, tip — que se distinguen **solo por el ícono** lucide (`Info` / `TriangleAlert` / `Lightbulb`, nunca emoji): sin color propio, fondo gris suave (ADR 0023). No es una cita: cita = texto de otro; callout = comentario propio. |
 | **Ecuación** | LaTeX renderizado en la nota, inline (dentro de una línea) o en bloque (línea propia). Se escribe LaTeX, no hay editor visual. También cubre sub/superíndices (`H_2O`, `x^2`): no existen como formato aparte. |
-| **Widget de Hoy** | Una sección de Hoy (Repaso, Hábitos, Ver luego, Suscripciones y fechas, Inversiones, Notebooks) que el usuario ordena, pone a medio ancho o quita con "Organizar" (`/?arrange=1`). El orden se guarda solo en este dispositivo (`src/review/home-layout.ts`). Una sección nueva de Hoy se agrega como widget. No confundir con los widgets nativos de Android (**Resumen de widget**). |
+| **Widget de Hoy** | Una sección de Hoy (Repaso, Hábitos, Ver luego, Suscripciones y fechas, Metas, Inversiones, Notebooks) que el usuario ordena, pone a medio ancho o quita con "Organizar" (`/?arrange=1`). El orden se guarda solo en este dispositivo (`src/review/home-layout.ts`). Una sección nueva de Hoy se agrega como widget. No confundir con los widgets nativos de Android (**Resumen de widget**). |
 | **Ver luego** | La sección de Hoy donde el usuario guarda algo para no olvidarlo: un link, un texto o una imagen. Cada cosa es un **Guardado**, *pendiente* hasta que lo marca como *visto*; los vistos no se borran. No es una nota: no entra en la Cola de repaso ni en un Notebook. Un link solo se abre en su sitio; un texto o una imagen, enteros en octa. No decir "bookmark" ni "favorito". |
 | **Suscripciones y fechas** | La sección de Hoy con lo próximo que se cobra o vence. Una **Suscripción** es un cobro que se repite solo: su próximo cobro se deriva de un día de cobro y su frecuencia, y pasa solo al siguiente. Una **Fecha** (documento, seguro, garantía) no se repite: pasada, queda *vencida* hasta que el usuario le ponga el día nuevo. El total al mes va por moneda, sin convertir. No registra pagos: eso no es una Suscripción. |
 | **Aviso** | La notificación local de una Suscripción o Fecha, a las 9:00, los días antes que eligió el usuario. Sólo llega con la app de Android, que la programa al abrirse. No confundir con el Recordatorio diario (hábitos). |
+| **Meta** | Un objetivo con fecha ("200 veces al gimnasio este año"), en la sección Metas de Hoy. Su avance sale de una de tres fuentes, que no cambia después de crearla: un **Hábito** `good` (suma lo que registró entre las dos fechas, aunque después se elimine; el de lectura suma los repasos y, si se elimina, vuelve a 0), un **Ahorro** en una moneda, o un **Número**. Ahorro y Número suman **Avances** cargados a mano; un retiro es un Avance negativo. El avance se deriva, no se guarda. No confundir con la meta (`target`) de un hábito ni con la Meta de lectura, que son por período y no terminan. Pasada su fecha va a *Pasadas*. |
+| **Ritmo parejo** | Por dónde iría una Meta si avanzara lo mismo cada día, sin contar hoy. Es la marca sobre la barra; lo que falta para alcanzarla es "para ir al día". |
 | **Inversiones (en construcción)** | El módulo que registra lo que el usuario invirtió y compara empresas por métricas. Registra y organiza: no ejecuta órdenes, no se conecta a brokers y no calcula impuestos. Fuera: ETFs, negocios privados, CFDs y futuros. Construido: la pantalla de portafolio, las Operaciones a mano, la Importación, los precios con la TRM vigente, el Valor razonable y el Chequeo Graham; falta la comparación. Ver ADR 0032 y `.scratch/inversiones/spec.md` (borrado, en git `2fa9b33`). |
 | **Activo** | Una acción de EE. UU. o una crypto spot que el usuario sigue, **la tenga o no**. Tenerla se deriva de sus Operaciones; no existe una watchlist aparte. |
 | **Operación** | Un hecho sobre un Activo: compra, venta o dividendo, con fecha, monto y moneda original (compra y venta llevan además cantidad y precio). No decir "transacción" ni "trade". |
@@ -166,6 +168,11 @@ due_items(id, user_id, name, day, cycle, amount, currency, remind_days, deleted_
   -- cycle: 'week' | 'month' | 'quarter' | 'semester' | 'year' = Suscripción, con amount y currency; null = Fecha.
   -- day: un día de cobro cualquiera, o el día en que vence. Los clientes OAuth no tienen acceso.
 
+goals(id, user_id, name, target, unit, habit_id, start_day, end_day, deleted_at, created_at)
+  -- Meta. unit: 'count' | 'time' (segundos) | moneda ISO. habit_id: el avance sale del log de ese hábito.
+goal_log(id, user_id, goal_id, day, amount, deleted_at, created_at)
+  -- Avance a mano; negativo = retiro. Los clientes OAuth no tienen acceso a ninguna de las dos.
+
 assets(id, user_id, symbol, name, kind, price, price_currency, price_source, price_at, splits, company, deleted_at, created_at)
   -- Activo. kind: 'stock' | 'crypto'. De price a company: un cliente OAuth no los puede escribir, ni cambiar symbol o kind.
 operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, fee, rate, reason, import_key, deleted_at, created_at)
@@ -184,7 +191,7 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
 ## Las 4 pantallas
 
 1. **Hoy** — la que abre 2–3×/día (`G H`): header (racha, meta del día), tiles de hábito, **Ver luego**,
-   **Suscripciones y fechas**, la sección
+   **Suscripciones y fechas**, **Metas**, la sección
    de Inversiones (sólo con Operaciones y con cuenta) y
    **Repaso** (la card que recorre la Sesión de repaso). Cada sección es un **Widget de Hoy**. No decir "pantalla Repaso": Repaso es la
    card/sesión dentro de Hoy. La cola trae **una** nota a la vez, sin tope (Cola one-by-one, ver Glosario). La meta del día no corta el flujo; el fin "Repasaste todo" sólo aparece si se agotan todas las notas.
@@ -218,14 +225,13 @@ orden. Se guarda por dispositivo; un módulo nuevo suma su id en `use-sidebar-pr
 
 ## Fuera del MVP (decisión explícita, no olvido)
 
-`goals`/metas · stats y gráficos · búsqueda · tags · offline-first · sync engine.
+stats y gráficos · búsqueda · tags · offline-first · sync engine.
 
-`goals` se diseñó y descartó a propósito: se mira 1×/semana, es una tabla + CRUD de 2h **después**
-de que el loop diario ande. Si vuelve el impulso hacia sync/stats/goals antes de que el loop
-diario funcione, es **scope creep** — frenarlo con estos datos, no con opinión.
+**Metas salió de esta lista (2027-01-01).** Se había descartado hasta que el loop diario anduviera; ese
+gate se levantó el 2026-09-23 y el usuario las pidió. Van como sección de Hoy, sin pantalla propia.
 
 **Regla general (grilling 2026-07-28):** la misma lógica aplica a
-toda feature nueva que pida pantalla propia, no solo a `goals`. El gate — "hasta que el loop diario
+toda feature nueva que pida pantalla propia. El gate — "hasta que el loop diario
 esté en uso real" — **se levantó (2026-09-23)**: el usuario confirma que repasa la cola casi todos
 los días. Lo que reabre con uso real confirmado: tonos de nota vía AI, themes (multi-preset). El
 sidebar AI sigue con SU blocker propio (chrome mínimo + sin caso de uso) — ese nunca dependió del

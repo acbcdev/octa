@@ -33,6 +33,8 @@ const snap = (
   operations: [],
   saved: [],
   due: [],
+  goals: [],
+  goalLog: [],
 })
 
 describe("planNotifications", () => {

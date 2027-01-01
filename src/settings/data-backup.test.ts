@@ -54,6 +54,8 @@ describe("exportBackup", () => {
       "assets",
       "due",
       "exportedAt",
+      "goalLog",
+      "goals",
       "habitLog",
       "habits",
       "notebooks",

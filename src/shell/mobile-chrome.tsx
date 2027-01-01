@@ -14,6 +14,7 @@ const TITLE: Record<Section, string> = {
   habitos: "Hábitos",
   "ver-luego": "Ver luego",
   fechas: "Suscripciones y fechas",
+  metas: "Metas",
   inversiones: "Inversiones",
   notebooks: "Notebooks",
 }

@@ -14,6 +14,8 @@ type Sample = {
   saved: number
   // Suscripciones y fechas.
   due: number
+  // Metas que se ven en Hoy.
+  goals: number
   sidebar: Record<"pinned" | "active" | "recent" | "chats", SidebarGroup>
 }
 
@@ -24,6 +26,7 @@ const DEFAULTS: Sample = {
   investments: 0,
   saved: 0,
   due: 0,
+  goals: 0,
   sidebar: {
     pinned: { rows: 0, open: true },
     active: { rows: 4, open: true },

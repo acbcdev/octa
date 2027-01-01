@@ -2,6 +2,8 @@ import type {
   Asset,
   Database,
   DueItem,
+  Goal,
+  GoalLog,
   Notebook,
   Grade,
   Habit,
@@ -66,6 +68,8 @@ export type Snapshot = {
   operations: Operation[]
   saved: SavedItem[]
   due: DueItem[]
+  goals: Goal[]
+  goalLog: GoalLog[]
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -78,6 +82,8 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   operations: [],
   saved: [],
   due: [],
+  goals: [],
+  goalLog: [],
 }
 
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
@@ -144,6 +150,8 @@ export type Writable =
   | "operations"
   | "saved_items"
   | "due_items"
+  | "goals"
+  | "goal_log"
 export type SoftDeletable =
   | "notebooks"
   | "notes"
@@ -151,6 +159,8 @@ export type SoftDeletable =
   | "operations"
   | "saved_items"
   | "due_items"
+  | "goals"
+  | "goal_log"
 
 export type NotebookInput = {
   id?: string
@@ -207,6 +217,17 @@ export type DueItemInput = Partial<
   Pick<DueItem, "id" | "name" | "day" | "cycle" | "amount" | "currency" | "remind_days">
 >
 
+export type GoalInput = {
+  id?: string
+  name?: string
+  target?: number
+  unit?: string
+  habit_id?: string | null
+  start_day?: string
+  end_day?: string
+}
+export type GoalLogInput = { id?: string; goal_id: string; day: string; amount: number }
+
 export type WriteInput = {
   notebooks: NotebookInput
   notes: NoteInput
@@ -217,6 +238,8 @@ export type WriteInput = {
   operations: OperationInput
   saved_items: SavedItemInput
   due_items: DueItemInput
+  goals: GoalInput
+  goal_log: GoalLogInput
 }
 
 // Sólo `notes` devuelve la fila: el editor navega a la nota recién creada sin volver a pedirla
@@ -231,6 +254,8 @@ export type WriteResult = {
   operations: void
   saved_items: void
   due_items: void
+  goals: void
+  goal_log: void
 }
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }

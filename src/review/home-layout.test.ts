@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { moveWidget, parseLayout } from "@/review/home-layout"
 
 const ids = (raw: string | null) => parseLayout(raw).map((w) => w.id)
-const DEFAULT = ["repaso", "habitos", "guardados", "fechas", "inversiones", "notebooks"]
+const DEFAULT = ["repaso", "habitos", "guardados", "fechas", "metas", "inversiones", "notebooks"]
 
 describe("parseLayout", () => {
   it("sin nada guardado, o con algo ilegible, es el orden por defecto", () => {
@@ -28,6 +28,7 @@ describe("parseLayout", () => {
       "habitos",
       "guardados",
       "fechas",
+      "metas",
       "inversiones",
       "repaso",
     ])
@@ -43,6 +44,7 @@ describe("moveWidget", () => {
       "habitos",
       "guardados",
       "fechas",
+      "metas",
       "inversiones",
       "repaso",
       "notebooks",
@@ -53,6 +55,7 @@ describe("moveWidget", () => {
       "habitos",
       "guardados",
       "fechas",
+      "metas",
       "inversiones",
     ])
   })

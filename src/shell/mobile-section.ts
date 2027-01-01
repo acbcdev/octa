@@ -1,4 +1,11 @@
-export type Section = "repaso" | "habitos" | "ver-luego" | "fechas" | "inversiones" | "notebooks"
+export type Section =
+  | "repaso"
+  | "habitos"
+  | "ver-luego"
+  | "fechas"
+  | "metas"
+  | "inversiones"
+  | "notebooks"
 
 // Qué parte del área visible (bajo la barra) marca el cambio de sección: 0.25 = la sección nueva
 // cambia el título cuando ocupa más de 3/4 de la pantalla. 0 sería "recién al llegar arriba".

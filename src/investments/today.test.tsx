@@ -559,7 +559,7 @@ test("mientras carga muestra un skeleton con la forma de la sección", async () 
   pending.mockRestore()
 })
 
-test("en Hoy va después de Suscripciones y fechas y antes de Notebooks", async () => {
+test("en Hoy va después de Metas y antes de Notebooks", async () => {
   fourLines()
   renderApp(<Review />)
 
@@ -568,7 +568,8 @@ test("en Hoy va después de Suscripciones y fechas y antes de Notebooks", async 
   const at = (name: string) => headings.findIndex((text) => text!.startsWith(name))
   expect(at("Ver luego")).toBe(at("Hábitos") + 1)
   expect(at("Suscripciones y fechas")).toBe(at("Ver luego") + 1)
-  expect(at("Inversiones")).toBe(at("Suscripciones y fechas") + 1)
+  expect(at("Metas")).toBe(at("Suscripciones y fechas") + 1)
+  expect(at("Inversiones")).toBe(at("Metas") + 1)
   expect(at("Notebooks")).toBe(at("Inversiones") + 1)
 })
 

@@ -21,6 +21,7 @@ import { ReadGoalForm } from "@/review/read-goal-form"
 import { HabitTiles } from "@/habits/habit-tiles"
 import { Saved } from "@/saved/saved"
 import { DueSection } from "@/due/due-section"
+import { Goals } from "@/goals/goals-today"
 import { InvestmentsToday } from "@/investments/today"
 import { resetLayout, useHomeLayout, type WidgetId } from "@/review/home-layout"
 import { WidgetGrid } from "@/review/widget-grid"
@@ -30,8 +31,8 @@ import { WidgetGrid } from "@/review/widget-grid"
 // Desde la card de una nota NO se marca leído: ahí solo se ve el preview. Eso vive en el dialog,
 // gateado a haber llegado al final (CONTEXT.md), y desde ahí sí avanza. El footer de la card es
 // navegación y nada más — las mismas ←/→ como botones, que sin teclado son la única salida.
-// El repaso, la tira de hábitos, Ver luego, Suscripciones y fechas, Inversiones y la lista de notebooks son
-// widgets: su orden, ancho y visibilidad los elige el usuario con `?arrange=1` (home-layout.ts).
+// El repaso, la tira de hábitos, Ver luego, Suscripciones y fechas, Metas, Inversiones y la lista de
+// notebooks son widgets: su orden, ancho y visibilidad los elige el usuario con `?arrange=1` (home-layout.ts).
 // El diálogo arrastra el editor (tiptap): se baja recién al abrir una nota.
 const NoteDialog = lazy(() =>
   import("@/review/note-dialog").then((m) => ({ default: m.NoteDialog })),
@@ -67,6 +68,7 @@ const ASKS: [param: string, WidgetId][] = [
   ["new", "notebooks"],
   ["save", "guardados"],
   ["due", "fechas"],
+  ["goal", "metas"],
 ]
 
 function useArranging() {
@@ -263,6 +265,7 @@ export function Review() {
           habitos: <HabitTiles />,
           guardados: <Saved />,
           fechas: <DueSection />,
+          metas: <Goals />,
           inversiones: <InvestmentsToday />,
           notebooks: (
             <div ref={listRef}>

@@ -13,9 +13,9 @@ const CLIENT_OWNER = "core/store/supabase-store.ts" // unico que llama getSupaba
 const CLIENT_FACTORY = "core/lib/supabase.ts" // unico que llama createClient()
 
 const NON_AUTH_DOMAIN_IMPORT =
-  /from\s+["']@\/(notebooks|notes|habits|saved|due|review|settings|agent|landing)\//
+  /from\s+["']@\/(notebooks|notes|habits|saved|due|goals|review|settings|agent|landing)\//
 const DOMAIN_OR_SHELL_IMPORT =
-  /from\s+["']@\/(notebooks|notes|habits|saved|due|review|settings|auth|agent|shell|landing)\//
+  /from\s+["']@\/(notebooks|notes|habits|saved|due|goals|review|settings|auth|agent|shell|landing)\//
 const STATIC_VALUE_IMPORT =
   /^\s*import\s+(?:["']([^"']+)["']|(?!type\b)(?:\*\s+as\s+\w+|\{[^}]*\}|\w+(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+))?)\s+from\s+["']([^"']+)["'])/gm
 const SHELL_IMPORT = /from\s+["']@\/shell\//

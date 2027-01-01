@@ -7,6 +7,7 @@ import {
   CalendarClock,
   ChartNoAxesColumn,
   Command as CommandIcon,
+  Flag,
   LogOut,
   LayoutDashboard,
   Maximize2,
@@ -125,6 +126,12 @@ function usePaletteActions({
         hint: "gestionar",
         icon: <Target />,
         run: () => onOverlay("habits-list"),
+      },
+      {
+        group: "Acciones",
+        label: "Nueva meta",
+        icon: <Flag />,
+        run: () => navigate(route.home({ newGoal: true })),
       },
       {
         group: "Acciones",
