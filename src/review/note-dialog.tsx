@@ -159,7 +159,7 @@ export function NoteDialog({
                 <span className="hidden text-xs text-muted-foreground md:block">
                   {marked ? (
                     <>
-                      Listo — <Kbd>→</Kbd> para la siguiente
+                      Listo · <Kbd>→</Kbd> para la siguiente
                     </>
                   ) : (
                     <>

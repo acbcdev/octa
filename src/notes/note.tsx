@@ -6,8 +6,6 @@ import { NoteSkeleton } from "@/shell/skeletons"
 import { LoadError } from "@/core/components/load-error"
 import { NoteActions } from "@/notes/note-actions"
 import { Button } from "@/core/ui/button"
-import { Kbd } from "@/core/ui/kbd"
-import { alt, mod } from "@/core/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { ItemIcon } from "@/core/components/icon"
@@ -90,22 +88,6 @@ export function NoteEditor({
           )
         }
       />
-
-      {!focus && (
-        <p className="pt-10 text-center text-xs text-muted-foreground">
-          <span className="max-md:hidden">
-            <Kbd>{mod("Shift+F")}</Kbd> focus mode
-            {embedded && (
-              <>
-                {" "}
-                · <Kbd>{alt("J")}</Kbd>/<Kbd>{alt("K")}</Kbd> entre notas
-              </>
-            )}{" "}
-            ·{" "}
-          </span>
-          autosave activado
-        </p>
-      )}
     </div>
   )
 }

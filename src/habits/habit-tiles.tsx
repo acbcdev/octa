@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { ViewPill } from "@/core/components/view-pill"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
 import { HabitDots, HabitTileActions } from "@/habits/habit-tile-actions"
 import { habitTileState, type HabitTileModel } from "@/habits/habit-tile-state"
 import { ItemIcon, parseIcon, stripIconTint } from "@/core/components/icon"
@@ -160,7 +160,6 @@ export function HabitTiles() {
               <Target />
             </EmptyMedia>
             <EmptyTitle>Sin hábitos.</EmptyTitle>
-            <EmptyDescription>Creá uno con Nuevo.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : view === "lista" ? (

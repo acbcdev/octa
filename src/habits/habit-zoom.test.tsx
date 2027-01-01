@@ -110,7 +110,7 @@ test("Todos y Nuevo en HabitTiles abren el HabitsDialog único de ShellOverlay (
 
   // Invariante de un solo modal: ⌘K reemplaza HabitsDialog en vez de abrirse encima.
   fireEvent.keyDown(document.body, { key: "k", code: "KeyK", metaKey: true, ctrlKey: true })
-  await screen.findByPlaceholderText(/Buscar acción/i)
+  await screen.findByPlaceholderText("Buscar")
   expect(screen.queryByRole("dialog", { name: /^Hábitos/ })).toBeNull()
   expect(document.querySelectorAll('[role="dialog"][data-state="open"]')).toHaveLength(1)
 
@@ -126,7 +126,7 @@ test("Todos y Nuevo en HabitTiles abren el HabitsDialog único de ShellOverlay (
 
   // ⌘K también reemplaza el dialog abierto con "Nuevo".
   fireEvent.keyDown(document.body, { key: "k", code: "KeyK", metaKey: true, ctrlKey: true })
-  await screen.findByPlaceholderText(/Buscar acción/i)
+  await screen.findByPlaceholderText("Buscar")
   expect(screen.queryByRole("dialog", { name: /^Hábitos/ })).toBeNull()
   expect(document.querySelectorAll('[role="dialog"][data-state="open"]')).toHaveLength(1)
 })
@@ -157,7 +157,7 @@ test("Card y Lista abren el mismo HabitZoomHost con estado coherente y respetan 
 
   // ⌘K reemplaza HabitZoom (invariante de un solo modal en ShellOverlay).
   fireEvent.keyDown(document.body, { key: "k", code: "KeyK", metaKey: true, ctrlKey: true })
-  await screen.findByPlaceholderText(/Buscar acción/i)
+  await screen.findByPlaceholderText("Buscar")
   expect(screen.queryByRole("dialog", { name: "Leer" })).toBeNull()
   expect(document.querySelectorAll('[role="dialog"][data-state="open"]')).toHaveLength(1)
 })
