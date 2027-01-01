@@ -23,9 +23,15 @@ export function useToday() {
   return useSyncExternalStore(subscribeDay, todayKey)
 }
 
-// read_at es timestamptz: cortarlo con slice(0,10) daría el día UTC (a la noche, el de mañana).
-export function dayOf(iso: string | null | undefined) {
-  return iso ? dayKey(new Date(iso)) : "—"
+// "25 dic" en hora local (read_at es timestamptz). El año sólo si no es el actual: en enero,
+// "25 dic" a secas es ambiguo.
+export function shortDay(iso: string | null | undefined, now = new Date()) {
+  if (!iso) return "—"
+  const date = new Date(iso)
+  const year = date.getFullYear() === now.getFullYear() ? undefined : "numeric"
+  return new Intl.DateTimeFormat("es", { day: "numeric", month: "short", year })
+    .format(date)
+    .replace(".", "")
 }
 
 // Días desde ese instante (⩽ 0 clamp a 0: un read_at a futuro es clock skew, no "hace -2d").

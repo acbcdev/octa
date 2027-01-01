@@ -12,7 +12,7 @@ import { useNotebooks } from "@/notebooks/notebooks.api"
 import { ItemIcon } from "@/core/components/icon"
 import { useNoteDraft } from "@/notes/notes.api"
 import { NoteBody } from "@/notes/note-body"
-import { dayOf } from "@/core/lib/day"
+import { shortDay } from "@/core/lib/day"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { EMPTY_READ_STATS, readStats } from "@/core/store/derive"
 
@@ -82,7 +82,7 @@ export function NoteEditor({
             <>
               {count === 0
                 ? "Sin repasos"
-                : `${count} ${count === 1 ? "repaso" : "repasos"} · último ${dayOf(reads?.last)}`}
+                : `${count} ${count === 1 ? "repaso" : "repasos"} · último ${shortDay(reads?.last)}`}
               {savedAt && ` · guardado ${savedAt}`}
             </>
           )
