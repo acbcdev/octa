@@ -78,7 +78,7 @@ export function HeroStage({ complianceDays }: { complianceDays: ComplianceDay[] 
   }, [tab, noteOpen, goNext, goPrev, openExpanded])
 
   const navItems: { id: StageTab; label: string; icon: typeof LayoutGrid }[] = [
-    { id: "home", label: "Home", icon: LayoutGrid },
+    { id: "home", label: "Hoy", icon: LayoutGrid },
     { id: "notebooks", label: "Notebooks", icon: BookOpen },
     { id: "nota", label: "Nota", icon: FileText },
   ]
@@ -121,7 +121,7 @@ export function HeroStage({ complianceDays }: { complianceDays: ComplianceDay[] 
           <span className="px-2 font-mono text-2xs text-muted-foreground">Modo local</span>
         </aside>
 
-        {/* Altura mínima fija en desktop para que cambiar entre Home, Notebooks y Nota nunca produzca layout shift. */}
+        {/* Altura mínima fija en desktop para que cambiar entre Hoy, Notebooks y Nota nunca produzca layout shift. */}
         <div className="flex min-h-[360px] flex-col p-5 sm:p-7 md:min-h-[510px]">
           {tab === "home" && (
             <>

@@ -80,7 +80,7 @@ test("switches hero stage tabs between Home, Notebooks and Nota", () => {
   )
 
   const nav = screen.getByRole("navigation", { name: /Vista previa de la app/i })
-  expect(within(nav).getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page")
+  expect(within(nav).getByRole("button", { name: "Hoy" })).toHaveAttribute("aria-current", "page")
 
   fireEvent.click(nav.querySelectorAll("button")[1])
   expect(screen.getByText("4 notebooks")).toBeInTheDocument()
