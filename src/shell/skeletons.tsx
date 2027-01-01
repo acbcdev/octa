@@ -70,13 +70,15 @@ export function HabitsSkeleton() {
   return (
     <div className="mb-8">
       {/* Cabecera: "Hábitos" + N/M cumplidos · ViewPill · Todos · Nuevo (medidas del DOM real) */}
-      <div className="mb-4 flex h-8 items-center gap-3">
-        <Skeleton className="h-5 w-[73px]" />
-        <Skeleton className="h-3 w-[106px]" />
-        <div className="ml-auto flex items-center gap-3">
+      <div className="mb-4 flex h-8 items-center gap-3 max-md:h-[46px]">
+        <div className="flex items-center gap-3 max-md:flex-col max-md:items-start max-md:gap-2.5">
+          <Skeleton className="h-5 w-[73px]" />
+          <Skeleton className="h-3 w-[106px]" />
+        </div>
+        <div className="ml-auto flex items-center gap-3 max-md:gap-2">
           <Skeleton className="h-8 w-[74px] rounded-pill max-md:hidden" />
-          <Skeleton className="h-8 w-[83px] rounded-pill max-md:w-8" />
-          <Skeleton className="h-8 w-[85px] rounded-pill max-md:w-8" />
+          <Skeleton className="h-8 w-[83px] rounded-pill max-md:h-10 max-md:w-[89px]" />
+          <Skeleton className="h-8 w-[85px] rounded-pill max-md:h-10 max-md:w-[91px]" />
         </div>
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
@@ -249,7 +251,7 @@ export function ReviewCardSkeleton() {
 }
 
 // Card en mobile (NoteCard con max-md): una fila notebook + chip, título 2xl, 4 líneas, footer con
-// posición a la izquierda y ← / Siguiente a la derecha. Sin alturas mínimas: el texto real tampoco.
+// ← y Siguiente a lo ancho (en la primera carga no hay posición en la cola). Sin alturas mínimas: el texto real tampoco.
 function ReviewCardSkeletonMobile() {
   return (
     <div className="w-full px-5">
@@ -264,62 +266,22 @@ function ReviewCardSkeletonMobile() {
         <Skeleton className="h-3.5 w-11/12" />
         <Skeleton className="h-3.5 w-3/4" />
       </div>
-      <div className="mt-2 flex items-center justify-between border-t pt-5">
-        <Skeleton className="h-3 w-9" />
-        <div className="flex gap-2">
-          <Skeleton className="size-13" />
-          <Skeleton className="h-13 w-[130px]" />
-        </div>
+      <div className="mt-2 flex gap-2 border-t pt-5">
+        <Skeleton className="size-13 rounded-pill" />
+        <Skeleton className="h-13 flex-1 rounded-pill" />
       </div>
     </div>
-  )
-}
-
-// Hoy en mobile, más simple a propósito: sin barras de cumplimiento (el real las oculta), la card,
-// y de hábitos/notebooks solo cabecera + 2 bloques — lo de abajo del fold no necesita ser fiel.
-function ReviewSkeletonMobile() {
-  return (
-    <>
-      <Card className="mb-8 rounded-2xl bg-hero py-5 shadow-hero">
-        <ReviewCardSkeletonMobile />
-      </Card>
-      <div className="mb-8">
-        <div className="mb-4 flex h-8 items-center gap-3">
-          <Skeleton className="h-5 w-[91px]" />
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="ml-auto size-8 rounded-pill" />
-          <Skeleton className="size-8 rounded-pill" />
-        </div>
-        <div className="flex flex-col gap-3">
-          {[0, 1].map((i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
-          ))}
-        </div>
-      </div>
-      <InvestmentsSkeleton />
-      <div className="mb-4 flex h-[31.2px] items-center gap-3">
-        <Skeleton className="h-5 w-[129px]" />
-        <Skeleton className="h-3 w-[86px]" />
-      </div>
-      <Skeleton className="mb-5 h-8 w-full rounded-pill" />
-      <div className="flex flex-col gap-3">
-        {[0, 1].map((i) => (
-          <Skeleton key={i} className="h-28 rounded-xl" />
-        ))}
-      </div>
-    </>
   )
 }
 
 // Pantalla Hoy completa: stats, meta, card de repaso, hábitos y notebooks (cabecera, toolbar,
 // tarjetas), con las mismas medidas que el contenido real para que al cargar no salte nada.
 export function ReviewSkeleton() {
-  if (useIsMobile()) return <ReviewSkeletonMobile />
   return (
     <>
       {/* ReviewStats: h2 "Repaso" · barras de cumplimiento 14d (h-7), alineadas al padding de la
           card. Racha y meta viven ahora en el ReadChip de la card. */}
-      <div className="mb-4 flex h-[31.2px] items-center justify-between pe-5 sm:pe-10">
+      <div className="mb-4 flex h-[31.2px] items-center justify-between pe-5 max-md:hidden sm:pe-10">
         <Skeleton className="h-5 w-[86px]" />
         <span className="flex h-7 items-end gap-[3px] self-end">
           {Array.from({ length: HISTORY_DAYS }, (_, i) => (
@@ -341,12 +303,12 @@ export function ReviewSkeleton() {
         <Skeleton className="h-5 w-[129px]" />
         <Skeleton className="h-3 w-[86px]" />
       </div>
-      <div className="mb-5 flex items-center gap-2">
-        <Skeleton className="h-8 flex-1 rounded-pill sm:w-60 sm:flex-none" />
-        <Skeleton className="h-8 w-[120px] rounded-pill max-md:w-16" />
-        <Skeleton className="h-8 w-[140px] rounded-pill max-md:w-20" />
+      <div className="mb-5 flex items-center gap-2 max-md:flex-wrap">
+        <Skeleton className="h-8 flex-1 rounded-pill max-md:h-10 max-md:basis-full sm:w-60 sm:flex-none" />
+        <Skeleton className="h-8 w-[120px] rounded-pill max-md:h-10 max-md:w-[116px]" />
+        <Skeleton className="h-8 w-[140px] rounded-pill max-md:h-10 max-md:w-[106px]" />
         <Skeleton className="ml-auto h-8 w-[74px] rounded-pill max-md:hidden" />
-        <Skeleton className="h-8 w-[141px] rounded-pill max-md:w-8" />
+        <Skeleton className="h-8 w-[141px] rounded-pill max-md:ml-auto max-md:h-10 max-md:w-[91px]" />
       </div>
       <NotebookCardsSkeleton />
     </>
