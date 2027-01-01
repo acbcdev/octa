@@ -140,6 +140,8 @@ export const market = {
 export const db = {
   assets: [] as Asset[],
   operations: [] as Operation[],
+  goals: [],
+  goalLog: [],
 }
 
 type Row = { id: string; deleted_at: string | null }

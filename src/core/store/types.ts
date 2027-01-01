@@ -1,6 +1,8 @@
 import type {
   Asset,
   Database,
+  Goal,
+  GoalLog,
   Notebook,
   Grade,
   Habit,
@@ -62,6 +64,8 @@ export type Snapshot = {
   // Inversiones: vacíos en modo local, que no las soporta.
   assets: Asset[]
   operations: Operation[]
+  goals: Goal[]
+  goalLog: GoalLog[]
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -72,6 +76,8 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   habitLog: [],
   assets: [],
   operations: [],
+  goals: [],
+  goalLog: [],
 }
 
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
@@ -136,7 +142,9 @@ export type Writable =
   | "habit_log"
   | "assets"
   | "operations"
-export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations"
+  | "goals"
+  | "goal_log"
+export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations" | "goals" | "goal_log"
 
 export type NotebookInput = {
   id?: string
@@ -182,6 +190,17 @@ export type OperationInput = Omit<
   "user_id" | "import_key" | "deleted_at" | "created_at"
 >
 
+export type GoalInput = {
+  id?: string
+  name?: string
+  target?: number
+  unit?: string
+  habit_id?: string | null
+  start_day?: string
+  end_day?: string
+}
+export type GoalLogInput = { id?: string; goal_id: string; day: string; amount: number }
+
 export type WriteInput = {
   notebooks: NotebookInput
   notes: NoteInput
@@ -190,6 +209,8 @@ export type WriteInput = {
   habit_log: HabitDayInput
   assets: AssetInput
   operations: OperationInput
+  goals: GoalInput
+  goal_log: GoalLogInput
 }
 
 // Sólo `notes` devuelve la fila: el editor navega a la nota recién creada sin volver a pedirla
@@ -202,6 +223,8 @@ export type WriteResult = {
   habit_log: void
   assets: void
   operations: void
+  goals: void
+  goal_log: void
 }
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }

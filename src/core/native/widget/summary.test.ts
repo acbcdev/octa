@@ -57,6 +57,8 @@ const emptySnap = (overrides: Partial<Snapshot> = {}): Snapshot => ({
   habitLog: [],
   assets: [],
   operations: [],
+  goals: [],
+  goalLog: [],
   ...overrides,
 })
 

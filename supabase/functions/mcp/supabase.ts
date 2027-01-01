@@ -42,6 +42,8 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
         // Inversiones se lee aparte (`investments`), sólo para sus tools.
         assets: [],
         operations: [],
+        goals: [],
+        goalLog: [],
       }
     },
     async note(id: string) {

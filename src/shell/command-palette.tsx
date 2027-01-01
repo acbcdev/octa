@@ -5,6 +5,7 @@ import {
   Bot,
   ChartNoAxesColumn,
   Command as CommandIcon,
+  Flag,
   LogOut,
   Maximize2,
   Moon,
@@ -124,6 +125,12 @@ function usePaletteActions({
         hint: "gestionar",
         icon: <Target />,
         run: () => onOverlay("habits-list"),
+      },
+      {
+        group: "Acciones",
+        label: "Nueva meta",
+        icon: <Flag />,
+        run: () => navigate(route.home({ newGoal: true })),
       },
       {
         group: "Acciones",

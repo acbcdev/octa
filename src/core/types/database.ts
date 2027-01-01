@@ -202,6 +202,54 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["habit_log"]["Insert"]>
         Relationships: []
       }
+      // Metas (migración 0026). `unit`: 'count', 'time' (segundos) o una moneda ISO.
+      goals: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          target: number
+          unit: string
+          habit_id: string | null // con hábito, el avance sale de su log y no de goal_log
+          start_day: string
+          end_day: string
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          name: string
+          target: number
+          unit: string
+          habit_id?: string | null
+          start_day: string
+          end_day: string
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["goals"]["Insert"]>
+        Relationships: []
+      }
+      // Avances cargados a mano. Negativo = retiro.
+      goal_log: {
+        Row: {
+          id: string
+          user_id: string
+          goal_id: string
+          day: string
+          amount: number
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string
+          goal_id: string
+          day: string
+          amount: number
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["goal_log"]["Insert"]>
+        Relationships: []
+      }
       // Overrides de built-ins (misma `name`) y skills del usuario (ADR 0028). Hard delete: sin deleted_at.
       skills: {
         Row: {
@@ -349,6 +397,8 @@ export type Habit = Database["public"]["Tables"]["habits"]["Row"]
 export type SkillRow = Database["public"]["Tables"]["skills"]["Row"]
 export type Asset = Database["public"]["Tables"]["assets"]["Row"]
 export type Operation = Database["public"]["Tables"]["operations"]["Row"]
+export type Goal = Database["public"]["Tables"]["goals"]["Row"]
+export type GoalLog = Database["public"]["Tables"]["goal_log"]["Row"]
 export type HabitLog = Database["public"]["Tables"]["habit_log"]["Row"]
 export type NotebookProgress =
   Database["public"]["Functions"]["notebook_progress"]["Returns"][number]

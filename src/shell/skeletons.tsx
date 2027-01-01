@@ -165,6 +165,26 @@ export function SidebarGroupSkeleton({
   )
 }
 
+// Metas: la cabecera y una tarjeta por meta de la última carga.
+export function GoalsSkeleton() {
+  const count = readSample().goals
+  return (
+    <div className="mb-8">
+      <div className="mb-4 flex h-8 items-center gap-3 max-md:h-10">
+        <Skeleton className="h-5 w-[64px]" />
+        <Skeleton className="ml-auto h-8 w-[85px] rounded-pill max-md:h-10 max-md:w-[91px]" />
+      </div>
+      {count > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
+          {Array.from({ length: count }, (_, i) => (
+            <Skeleton key={i} className="h-[154px] rounded-xl" />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // La sección de Inversiones: cabecera, la cuenta, dos filas de Activos y el desglose.
 // Sólo si la última carga la tenía: quien no invirtió no ve un hueco que después desaparece.
 export function InvestmentsSkeleton() {
@@ -296,6 +316,7 @@ export function ReviewSkeleton() {
       </Card>
 
       <HabitsSkeleton />
+      <GoalsSkeleton />
       <InvestmentsSkeleton />
 
       {/* Notebooks embebido: título + contador, toolbar de chips (buscar · estado · orden · ViewPill · nuevo) */}

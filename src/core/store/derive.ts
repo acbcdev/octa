@@ -436,7 +436,7 @@ export function habitHistory(habit: Habit, rows: HabitLogRow[], now = new Date()
 // congelar escribiendo la fila en habit_log al marcar leído.
 export const readsHabit = (snap: Snapshot) => snap.habits.find((h) => h.tracks === "reads")
 
-function habitLog(snap: Snapshot): HabitLogRow[] {
+export function habitLog(snap: Snapshot): HabitLogRow[] {
   const h = readsHabit(snap)
   if (!h) return snap.habitLog
   const rows = [...readStats(snap).byDay].map(([day, amount]) => ({

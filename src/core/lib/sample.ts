@@ -10,6 +10,8 @@ type Sample = {
   notebooks: number
   // Activos con Operaciones; en cero la sección de Hoy no existe.
   investments: number
+  // Metas que se ven en Hoy.
+  goals: number
   sidebar: Record<"pinned" | "active" | "recent" | "chats", SidebarGroup>
 }
 
@@ -18,6 +20,7 @@ const DEFAULTS: Sample = {
   habits: 3,
   notebooks: 6,
   investments: 0,
+  goals: 0,
   sidebar: {
     pinned: { rows: 0, open: true },
     active: { rows: 4, open: true },

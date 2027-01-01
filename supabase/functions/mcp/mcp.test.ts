@@ -412,6 +412,8 @@ Deno.test("mcp: tools/call executes find_notes, create, log_habit_day and delete
     habitLog: [],
     assets: [],
     operations: [],
+    goals: [],
+    goalLog: [],
   }
 
   const handle = makeHandler({
