@@ -129,7 +129,7 @@ export function HabitsSkeleton() {
   )
 }
 
-// Un grupo del sidebar (Fijado/Activos/Recientes): label con chevron y filas h-10 sin fondo, como
+// Un grupo del sidebar (Fijado/Activos/Recientes): label con chevron y filas de --sidebar-row sin fondo, como
 // la fila real en reposo (el fondo es solo del hover). Cerrado: solo el label, igual que el Collapsible real.
 // Nombres de largo variable: una columna de barras iguales se lee como un bloque, no como una lista.
 const NAME_WIDTHS = ["82%", "94%", "66%", "88%", "74%"]
@@ -154,7 +154,7 @@ export function SidebarGroupSkeleton({
       {open && (
         <div className="flex flex-col gap-1">
           {Array.from({ length: rows }, (_, i) => (
-            <div key={i} className="flex h-10 items-center gap-2 px-2">
+            <div key={i} className="flex h-(--sidebar-row) items-center gap-2 px-2">
               <Skeleton className="size-5 shrink-0" />
               <Skeleton className="h-3.5" style={{ width: NAME_WIDTHS[i % NAME_WIDTHS.length] }} />
             </div>

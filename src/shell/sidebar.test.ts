@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { notebookJumps } from "@/shell/sidebar-groups"
+import { notebookJumps, sidebarNotebookGroups } from "@/shell/sidebar-groups"
 import type { Notebook } from "@/core/types/database"
 
 const list = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i + 1}` }) as Notebook)
@@ -30,4 +30,19 @@ test("con menos de 8 notebooks el 9 sigue siendo el último", () => {
 
 test("sin notebooks no hay atajos", () => {
   expect(notebookJumps([])).toEqual([])
+})
+
+test("con Fijado oculto, un fijado vuelve a su grupo en vez de desaparecer", () => {
+  const nb = { id: "a", status: "active" } as Notebook
+  const order = (pinned: boolean) => [
+    { id: "active" as const, visible: true },
+    { id: "pinned" as const, visible: pinned },
+  ]
+  expect(sidebarNotebookGroups([nb], ["a"], order(true))).toEqual([
+    { id: "active", notebooks: [] },
+    { id: "pinned", notebooks: [nb] },
+  ])
+  expect(sidebarNotebookGroups([nb], ["a"], order(false))).toEqual([
+    { id: "active", notebooks: [nb] },
+  ])
 })

@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react"
 import {
-  ChartNoAxesColumn,
   Check,
-  MessageSquare,
   ChevronRight,
   ChevronsUpDown,
   HardDrive,
@@ -12,9 +10,7 @@ import {
   MoreHorizontal,
   Pin,
   PinOff,
-  Plus,
   RotateCcw,
-  Search,
   Sun,
 } from "lucide-react"
 import { NavLink, useLocation } from "react-router-dom"
@@ -25,6 +21,11 @@ import { store } from "@/core/store"
 import { CHATS_KEY, chatTitle, parseChats } from "@/core/agent/chats"
 import { useChatNavigation } from "@/agent/agent-ui-context"
 import { useStored } from "@/core/hooks/use-stored"
+import {
+  useSidebarPrefs,
+  type SidebarGroupId,
+  type SidebarItemId,
+} from "@/core/hooks/use-sidebar-prefs"
 import { useTheme } from "@/core/hooks/use-theme"
 import { ItemIcon } from "@/core/components/icon"
 import { MiniTimer } from "@/habits/mini-timer"
@@ -33,7 +34,7 @@ import { toggleNotebookDone, useUpdateNotebook } from "@/notebooks/notebooks.api
 import { togglePinnedNotebook, usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { Button } from "@/core/ui/button"
 import { Kbd } from "@/core/ui/kbd"
-import { mod } from "@/core/lib/utils"
+import { cn, mod } from "@/core/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/core/ui/collapsible"
 import {
@@ -59,17 +60,18 @@ import {
 } from "@/core/ui/sidebar"
 import { MobileDrawer } from "@/shell/mobile-drawer"
 import type { Notebook } from "@/core/types/database"
-import { sidebarNotebookGroups } from "./sidebar-groups"
+import { GROUP, ITEM } from "./sidebar-entries"
+import { useSidebarNotebookGroups } from "./sidebar-groups"
 
 // La ruta activa la marca `NavLink` con aria-current="page"; el estilo cuelga de ahí en vez de
 // pasarle `isActive` al botón, que obligaría a recalcular el match acá.
 const ACTIVE =
   "aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
 
-// Fila del sidebar (variante "Afinado", prototipo sidebar-index): escala del registry (h-8/13px,
-// íconos 16px) — a 15px/20px el sidebar pesaba más que la nota. Hover a media intensidad: así el
+// Fila del sidebar (variante "Afinado", prototipo sidebar-index): escala del registry (13px, íconos
+// 16px; el alto lo elige el usuario en Ajustes, h-8 por defecto) — a 15px/20px el sidebar pesaba más que la nota. Hover a media intensidad: así el
 // activo es el único sólido y dos filas resaltadas contiguas no se leen iguales.
-const ROW = "h-8 text-sm hover:bg-sidebar-accent/50 [&_svg]:size-4"
+const ROW = "h-(--sidebar-row) text-sm hover:bg-sidebar-accent/50 [&_svg]:size-4"
 
 // Sidebar del diseño: nav de 2 items + notebooks activos + menú de cuenta al pie. Colapsado se oculta
 // entero (offcanvas, chrome mínimo, ui-principles #3). El estado colapsado lo controla App.
@@ -110,12 +112,15 @@ export function Sidebar({
 }) {
   const [dark, toggleTheme] = useTheme()
   const pinnedIds = usePinnedNotebookIds()
-  const { pinned, active, recent } = sidebarNotebookGroups(notebooks, pinnedIds)
+  const [prefs] = useSidebarPrefs()
+  const notebookGroups = useSidebarNotebookGroups(notebooks)
   const sample = readSample().sidebar
-  const [fijadoOpen, setFijadoOpen] = useState(sample.pinned.open)
-  const [activosOpen, setActivosOpen] = useState(sample.active.open)
-  const [recientesOpen, setRecientesOpen] = useState(sample.recent.open)
-  const [chatsOpen, setChatsOpen] = useState(sample.chats.open)
+  const [open, setOpen] = useState<Record<SidebarGroupId, boolean>>({
+    pinned: sample.pinned.open,
+    active: sample.active.open,
+    recent: sample.recent.open,
+    chats: sample.chats.open,
+  })
   const { showChat, linkOptions } = useChatNavigation()
   const rawChats = useStored(CHATS_KEY)
   // Solo chats con mensajes (un chat vacío no tiene título), los más recientes primero.
@@ -127,13 +132,29 @@ export function Sidebar({
         .slice(0, 5),
     [rawChats],
   )
+  const rows: Partial<Record<SidebarGroupId, React.ReactNode[]>> = {
+    chats: chats.map((c) => (
+      <SidebarMenuItem key={c.id}>
+        <SidebarMenuButton asChild className={`${ROW} ${ACTIVE} transition-none`}>
+          <NavLink to={`/chat/${c.id}`} {...linkOptions}>
+            <span>{chatTitle(c.messages)}</span>
+          </NavLink>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    )),
+  }
+  for (const group of notebookGroups)
+    rows[group.id] = group.notebooks.map((n) => (
+      <NotebookMenuItem key={n.id} notebook={n} pinned={pinnedIds.includes(n.id)} />
+    ))
   // Filas y abierto/cerrado de cada grupo (sample.ts): el skeleton dibuja lo que el usuario dejó.
+  const shape = (id: SidebarGroupId) => ({ rows: rows[id]?.length ?? 0, open: open[id] })
   useSaveSample(!loading, {
     sidebar: {
-      pinned: { rows: pinned.length, open: fijadoOpen },
-      active: { rows: active.length, open: activosOpen },
-      recent: { rows: recent.length, open: recientesOpen },
-      chats: { rows: chats.length, open: chatsOpen },
+      pinned: shape("pinned"),
+      active: shape("active"),
+      recent: shape("recent"),
+      chats: shape("chats"),
     },
   })
   const { pathname } = useLocation()
@@ -153,12 +174,53 @@ export function Sidebar({
       />
     )
 
+  const items: Record<SidebarItemId, React.ReactNode> = {
+    new: (
+      <SidebarMenuButton asChild tooltip={ITEM.new.label} className={ROW}>
+        <NavLink to="/?new=1">
+          <ItemLabel id="new" kbd="N" />
+        </NavLink>
+      </SidebarMenuButton>
+    ),
+    search: (
+      <SidebarMenuButton tooltip={ITEM.search.label} className={ROW} onClick={onSearch}>
+        <ItemLabel id="search" kbd={mod("K")} />
+      </SidebarMenuButton>
+    ),
+    chat: (
+      <SidebarMenuButton
+        tooltip={ITEM.chat.label}
+        className={ROW}
+        onClick={() => showChat(crypto.randomUUID())}
+      >
+        <ItemLabel id="chat" />
+      </SidebarMenuButton>
+    ),
+    investments: (
+      <SidebarMenuButton
+        asChild
+        tooltip={ITEM.investments.label}
+        className={`${ROW} ${ACTIVE} transition-none`}
+      >
+        <NavLink to={ROUTES.investments}>
+          <ItemLabel id="investments" />
+          {local && <Badge className="ml-auto">Requiere cuenta</Badge>}
+        </NavLink>
+      </SidebarMenuButton>
+    ),
+  }
+
   return (
-    <SidebarRoot collapsible="offcanvas">
-      <SidebarHeader className="flex-row items-center justify-between gap-0 pt-4 pr-2 pb-2 pl-4">
+    <SidebarRoot
+      variant={prefs.style}
+      collapsible={prefs.closed === "icons" ? "icon" : "offcanvas"}
+    >
+      <SidebarHeader className="flex-row items-center justify-between gap-0 pt-4 pr-2 pb-2 pl-4 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2 group-data-[collapsible=icon]:px-0">
         <NavLink to="/" aria-label="Inicio" className="flex items-center gap-2">
           <Logo />
-          <span className="text-lg font-semibold tracking-tight">Octa</span>
+          <span className="text-lg font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+            Octa
+          </span>
         </NavLink>
         <SidebarTrigger />
       </SidebarHeader>
@@ -168,97 +230,46 @@ export function Sidebar({
             así el sidebar vacío no queda en blanco. */}
         <SidebarGroup className="pb-0">
           <SidebarMenu className="gap-0.5">
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild className={ROW}>
-                <NavLink to="/?new=1">
-                  <Plus />
-                  <span>Nuevo notebook</span>
-                  <Kbd className="ml-auto opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100">
-                    N
-                  </Kbd>
-                </NavLink>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton className={ROW} onClick={onSearch}>
-                <Search />
-                <span>Buscar</span>
-                <Kbd className="ml-auto opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100">
-                  {mod("K")}
-                </Kbd>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton className={ROW} onClick={() => showChat(crypto.randomUUID())}>
-                <MessageSquare />
-                <span>Chat</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild className={`${ROW} ${ACTIVE} transition-none`}>
-                <NavLink to={ROUTES.investments}>
-                  <ChartNoAxesColumn />
-                  <span>Inversiones</span>
-                  {local && <Badge className="ml-auto">Requiere cuenta</Badge>}
-                </NavLink>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            {prefs.items
+              .filter((i) => i.visible)
+              .map(({ id }) => (
+                <SidebarMenuItem key={id}>{items[id]}</SidebarMenuItem>
+              ))}
           </SidebarMenu>
         </SidebarGroup>
         {/* `min-h-0` para que este bloque sea el que se achica y scrollea: sin eso el footer
             (menú de cuenta) se va abajo del viewport cuando hay muchos notebooks. */}
-        <div className="flex min-h-0 flex-col overflow-y-auto">
-          {loading ? (
-            <>
-              <SidebarGroupSkeleton label="Fijado" {...sample.pinned} />
-              <SidebarGroupSkeleton label="Activos" {...sample.active} />
-              <SidebarGroupSkeleton label="Recientes" {...sample.recent} />
-            </>
-          ) : (
-            <>
-              <NotebookGroup
-                label="Fijado"
-                notebooks={pinned}
-                pinned
-                open={fijadoOpen}
-                onOpenChange={setFijadoOpen}
-              />
-              <NotebookGroup
-                label="Activos"
-                notebooks={active}
-                pinned={false}
-                open={activosOpen}
-                onOpenChange={setActivosOpen}
-              />
-              <NotebookGroup
-                label="Recientes"
-                notebooks={recent}
-                pinned={false}
-                open={recientesOpen}
-                onOpenChange={setRecientesOpen}
-              />
-              {chats.length > 0 && (
-                <SidebarSection label="Chats" open={chatsOpen} onOpenChange={setChatsOpen}>
-                  {chats.map((c) => (
-                    <SidebarMenuItem key={c.id}>
-                      <SidebarMenuButton asChild className={`${ROW} ${ACTIVE} transition-none`}>
-                        <NavLink to={`/chat/${c.id}`} {...linkOptions}>
-                          <span>{chatTitle(c.messages)}</span>
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
+        <div className="flex min-h-0 flex-col overflow-y-auto group-data-[collapsible=icon]:no-scrollbar">
+          {prefs.groups
+            .filter((g) => g.visible)
+            .map(({ id }) => {
+              const { label } = GROUP[id]
+              if (loading)
+                return id === "chats" ? null : (
+                  <SidebarGroupSkeleton key={id} label={label} {...sample[id]} />
+                )
+              const list = rows[id]
+              if (!list?.length) return null
+              return (
+                <SidebarSection
+                  key={id}
+                  label={label}
+                  open={open[id]}
+                  onOpenChange={(next) => setOpen((prev) => ({ ...prev, [id]: next }))}
+                  // Los chats no tienen ícono: colapsado a íconos no hay qué mostrar.
+                  className={id === "chats" ? "group-data-[collapsible=icon]:hidden" : undefined}
+                >
+                  {list}
                 </SidebarSection>
-              )}
-            </>
-          )}
+              )
+            })}
         </div>
       </SidebarContent>
 
       {/* El hueco de arriba del footer: visible también sin cronómetro corriendo. En Hoy no: la tira
           de Hábitos ya lo muestra (redundante). */}
       {pathname !== "/" && (
-        <div className="relative px-2 pb-2 empty:hidden">
+        <div className="relative px-2 pb-2 group-data-[collapsible=icon]:hidden empty:hidden">
           <MiniTimer />
         </div>
       )}
@@ -317,6 +328,22 @@ export function Sidebar({
   )
 }
 
+// Ícono, nombre y atajo (visible al hover) de un acceso.
+function ItemLabel({ id, kbd }: { id: SidebarItemId; kbd?: string }) {
+  const { label, icon: Icon } = ITEM[id]
+  return (
+    <>
+      <Icon />
+      <span>{label}</span>
+      {kbd && (
+        <Kbd className="ml-auto opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100">
+          {kbd}
+        </Kbd>
+      )}
+    </>
+  )
+}
+
 // Botón de icono del footer con tooltip.
 function DockButton({
   label,
@@ -336,7 +363,7 @@ function DockButton({
           variant="ghost"
           size="icon"
           aria-label={label}
-          className="text-muted-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-foreground [&_svg]:size-4"
+          className="text-muted-foreground group-data-[collapsible=icon]:hidden aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-foreground [&_svg]:size-4"
           onClick={onClick}
         >
           {children}
@@ -350,46 +377,22 @@ function DockButton({
   )
 }
 
-// Un grupo colapsable de notebooks (Fijado/Activos/Recientes) — mismo shell para los tres, cambia
-// la lista y si el ítem ya está fijado (para mostrar Pin o PinOff). Vacío no renderiza nada.
-function NotebookGroup({
-  label,
-  notebooks,
-  pinned,
-  open,
-  onOpenChange,
-}: {
-  label: string
-  notebooks: Notebook[]
-  pinned: boolean
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  if (notebooks.length === 0) return null
-
-  return (
-    <SidebarSection label={label} open={open} onOpenChange={onOpenChange}>
-      {notebooks.map((c) => (
-        <NotebookMenuItem key={c.id} notebook={c} pinned={pinned} />
-      ))}
-    </SidebarSection>
-  )
-}
-
 // Shell colapsable de un grupo del sidebar (Fijado/Activos/Recientes/Chats).
 function SidebarSection({
   label,
   open,
   onOpenChange,
+  className,
   children,
 }: {
   label: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  className?: string
   children: React.ReactNode
 }) {
   return (
-    <SidebarGroup className="pb-0">
+    <SidebarGroup className={cn("pb-0", className)}>
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <CollapsibleTrigger asChild>
           {/* Área de click a todo el ancho, sin efecto de hover: así el header no se confunde con
@@ -440,7 +443,7 @@ function NotebookMenuItem({ notebook, pinned }: { notebook: Notebook; pinned: bo
       </SidebarMenuButton>
       {/* `data-[state=open]` mantiene las acciones visibles mientras el menú está abierto: si no,
           al mover el mouse al dropdown la fila pierde el hover y los botones desaparecen. */}
-      <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5 opacity-0 pointer-coarse:opacity-100 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 group-has-data-[state=open]/menu-item:opacity-100">
+      <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5 opacity-0 group-data-[collapsible=icon]:hidden pointer-coarse:opacity-100 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 group-has-data-[state=open]/menu-item:opacity-100">
         <Button
           variant="ghost"
           size="icon-xs"
