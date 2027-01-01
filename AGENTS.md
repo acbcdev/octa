@@ -22,6 +22,14 @@ UI work: read `docs/design-system.md` and `docs/ui-principles.md` first.
 
 Reviewing a diff: apply `docs/coding-standards.md`.
 
+## Git flow
+
+GitHub flow with one permanent branch: local work happens on `dev`, and `main` changes only through a PR with green CI (enforced by rulesets, no bypass).
+
+- Before starting: `git pull origin main` on `dev`, since other branches also merge into `main`.
+- To ship: push `dev`, open a PR to `main`, merge with `gh pr merge --merge`.
+- `dev` outlives every PR: keep it after merging.
+
 ## Done
 
 A ticket is done only when every acceptance checkbox carries evidence: `- [x] … — MET path:line`. One line per claim in the checkbox.
