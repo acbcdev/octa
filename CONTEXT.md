@@ -204,6 +204,9 @@ una pantalla de uso diario; ADR 0030).
 **Ajustes:** un `Drialog` (no una ruta — no reabre el límite de pantallas), con tema, modo de
 almacenamiento y (cuando se implemente ADR 0030) revocación de clientes del **MCP remoto**. Se abre
 con `⌘,`, desde ⌘K o desde el menú de cuenta del sidebar.
+La página **Sidebar** elige su estilo, ancho, alto de filas y cómo se colapsa, y qué **accesos** (Nuevo
+notebook, Buscar, Chat, Inversiones) y **listas** (Fijado, Activos, Recientes, Chats) muestra y en qué
+orden. Se guarda por dispositivo; un módulo nuevo suma su id en `use-sidebar-prefs.ts`.
 
 ## Fuera del MVP (decisión explícita, no olvido)
 

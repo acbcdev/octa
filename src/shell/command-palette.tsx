@@ -18,7 +18,7 @@ import {
 } from "lucide-react"
 import { useAgentUi } from "@/agent/agent-ui-context"
 import { ItemIcon } from "@/core/components/icon"
-import { notebookJumps, sidebarNotebookGroups } from "@/shell/sidebar-groups"
+import { notebookJumps, useSidebarNotebookGroups } from "@/shell/sidebar-groups"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
 import { useTheme } from "@/core/hooks/use-theme"
 import { mod } from "@/core/lib/utils"
@@ -35,7 +35,6 @@ import {
 } from "@/core/ui/command"
 import { Kbd, KbdGroup } from "@/core/ui/kbd"
 import { useNotebooks } from "@/notebooks/notebooks.api"
-import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { useAllNoteRefs, useCreateNote } from "@/notes/notes.api"
 
 export type PaletteOverlay = "cheat" | "settings" | "habits-list" | "habits-new"
@@ -92,7 +91,7 @@ function usePaletteActions({
   const noteOpen = !!(inNote || inStandaloneNote)
 
   const { data: notebooks = [] } = useNotebooks()
-  const pinnedIds = usePinnedNotebookIds()
+  const groups = useSidebarNotebookGroups(notebooks)
   const { data: notes = [] } = useAllNoteRefs()
   const createNote = useCreateNote()
   const [collapsed, setCollapsed] = useSidebarCollapsed()
@@ -100,8 +99,7 @@ function usePaletteActions({
   const { open: agentOpen, toggle: toggleAgent } = useAgentUi()
 
   return useMemo(() => {
-    const { pinned, active, recent } = sidebarNotebookGroups(notebooks, pinnedIds)
-    const jumps = notebookJumps([...pinned, ...active, ...recent])
+    const jumps = notebookJumps(groups.flatMap((g) => g.notebooks))
     const notebookName = new Map(notebooks.map((c) => [c.id, c.name]))
     const jumpKey = new Map(jumps.map(([n, c]) => [c.id, `G ${n}`]))
 
@@ -224,7 +222,7 @@ function usePaletteActions({
     ]
   }, [
     notebooks,
-    pinnedIds,
+    groups,
     notes,
     notebookId,
     noteOpen,
