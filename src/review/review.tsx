@@ -19,8 +19,9 @@ import { ReviewEmpty } from "@/review/review-empty"
 import { ReadChip, ReviewStats } from "@/review/review-stats"
 import { ReadGoalForm } from "@/review/read-goal-form"
 import { HabitTiles } from "@/habits/habit-tiles"
+import { Saved } from "@/saved/saved"
 import { InvestmentsToday } from "@/investments/today"
-import { resetLayout, useHomeLayout } from "@/review/home-layout"
+import { resetLayout, useHomeLayout, type WidgetId } from "@/review/home-layout"
 import { WidgetGrid } from "@/review/widget-grid"
 
 // Pantalla Hoy / Repaso (screen 1) — la que abre 2–3×/día. Keyboard-first:
@@ -28,8 +29,8 @@ import { WidgetGrid } from "@/review/widget-grid"
 // Desde la card de una nota NO se marca leído: ahí solo se ve el preview. Eso vive en el dialog,
 // gateado a haber llegado al final (CONTEXT.md), y desde ahí sí avanza. El footer de la card es
 // navegación y nada más — las mismas ←/→ como botones, que sin teclado son la única salida.
-// El repaso, la tira de hábitos, Inversiones y la lista de notebooks son widgets: su orden, ancho y
-// visibilidad los elige el usuario con `?arrange=1` (home-layout.ts).
+// El repaso, la tira de hábitos, Ver luego, Inversiones y la lista de notebooks son widgets: su orden,
+// ancho y visibilidad los elige el usuario con `?arrange=1` (home-layout.ts).
 // El diálogo arrastra el editor (tiptap): se baja recién al abrir una nota.
 const NoteDialog = lazy(() =>
   import("@/review/note-dialog").then((m) => ({ default: m.NoteDialog })),
@@ -60,10 +61,20 @@ function useReviewSectionFocus(loading: boolean, shown: string) {
   return { cardRef, listRef, listFocused }
 }
 
+// El parámetro con el que se pide algo de una sección desde cualquier lado (⌘K, `N`).
+const ASKS: [param: string, WidgetId][] = [
+  ["new", "notebooks"],
+  ["save", "guardados"],
+]
+
 function useArranging() {
   const [params, setParams] = useSearchParams()
   const arranging = params.has("arrange")
-  const creating = params.has("new")
+  const asked = ASKS.find(([param]) => params.has(param))?.[1]
+  // La sección borra su parámetro al atenderlo: sin recordarla, una quitada se iría en ese instante.
+  const [revealed, setRevealed] = useState(asked)
+  if (asked && asked !== revealed) setRevealed(asked)
+  if (arranging && revealed) setRevealed(undefined)
   const { layout, customized } = useHomeLayout()
   const stopArranging = useCallback(() => setParams({}, { replace: true }), [setParams])
   useSafeHotkeys("esc", stopArranging, { enabled: arranging }, [stopArranging, arranging])
@@ -76,9 +87,9 @@ function useArranging() {
     return toTop
   }, [arranging])
 
-  // Crear un notebook desde cualquier lado abre el formulario en su lista, aunque esté quitada.
-  const widgets = creating
-    ? layout.map((w) => (w.id === "notebooks" ? { ...w, hidden: false } : w))
+  // Lo pedido se ve aunque su sección esté quitada.
+  const widgets = revealed
+    ? layout.map((w) => (w.id === revealed ? { ...w, hidden: false } : w))
     : layout
   return { arranging, stopArranging, setParams, widgets, customized }
 }
@@ -248,6 +259,7 @@ export function Review() {
             </>
           ),
           habitos: <HabitTiles />,
+          guardados: <Saved />,
           inversiones: <InvestmentsToday />,
           notebooks: (
             <div ref={listRef}>

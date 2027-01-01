@@ -4,6 +4,7 @@ import { readSample } from "@/core/lib/sample"
 import { store } from "@/core/store"
 import { HISTORY_DAYS } from "@/core/store/derive"
 import { useIsMobile } from "@/core/hooks/use-mobile"
+import { SAVED_SHOWN } from "@/saved/saved.api"
 import { PAGE_SIZE, PAGE_SIZE_MOBILE } from "@/notebooks/notebooks.api"
 import { useHomeLayout } from "@/review/home-layout"
 import { WidgetGrid } from "@/review/widget-grid"
@@ -167,6 +168,26 @@ export function SidebarGroupSkeleton({
   )
 }
 
+// Ver luego: cabecera, el campo para guardar y una tarjeta por pendiente, plegado como la sección.
+export function SavedSkeleton() {
+  const count = Math.min(readSample().saved, SAVED_SHOWN)
+  return (
+    <div className="mb-8">
+      <div className="mb-4 flex h-8 items-center gap-3">
+        <Skeleton className="h-5 w-[92px]" />
+      </div>
+      <Skeleton className="h-12 w-full rounded-xl" />
+      {count > 0 && (
+        <div className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
+          {Array.from({ length: count }, (_, i) => (
+            <Skeleton key={i} className="h-32 rounded-xl" />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // La sección de Inversiones: cabecera, la cuenta, dos filas de Activos y el desglose.
 // Sólo si la última carga la tenía: quien no invirtió no ve un hueco que después desaparece.
 export function InvestmentsSkeleton() {
@@ -303,6 +324,7 @@ export function ReviewSkeleton() {
           </>
         ),
         habitos: <HabitsSkeleton />,
+        guardados: <SavedSkeleton />,
         inversiones: <InvestmentsSkeleton />,
         notebooks: (
           <>

@@ -223,8 +223,21 @@ test.each([1000, 2500])("snapshot trae %i Operaciones sin perder ni repetir", as
   expect(snap.operations).toHaveLength(count)
 })
 
+test("snapshot trae todos los Guardados, más allá de una página", async () => {
+  tables.saved_items = Array.from({ length: 2500 }, (_, i) => ({ id: String(i) }))
+  expect(new Set((await store.snapshot()).saved.map((i) => i.id)).size).toBe(2500)
+})
+
 test("snapshot falla si no puede leer las Operaciones, en vez de devolverlas vacías", async () => {
   failing.operations = new Error("sin red")
+  await expect(store.snapshot()).rejects.toThrow("sin red")
+})
+
+test("sin la migración de Ver luego el resto carga igual; cualquier otro error no se tapa", async () => {
+  tables.notebooks = [{ id: "n" }]
+  failing.saved_items = Object.assign(new Error("no existe"), { code: "PGRST205" })
+  await expect(store.snapshot()).resolves.toMatchObject({ notebooks: [{ id: "n" }], saved: [] })
+  failing.saved_items = new Error("sin red")
   await expect(store.snapshot()).rejects.toThrow("sin red")
 })
 

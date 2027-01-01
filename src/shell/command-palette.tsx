@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react"
 import { useMatch, useNavigate } from "react-router-dom"
 import { route, ROUTES } from "@/routes"
 import {
+  Bookmark,
   Bot,
   ChartNoAxesColumn,
   Command as CommandIcon,
@@ -123,6 +124,13 @@ function usePaletteActions({
         hint: "gestionar",
         icon: <Target />,
         run: () => onOverlay("habits-list"),
+      },
+      {
+        group: "Acciones",
+        label: "Guardar para ver luego",
+        kbd: "V",
+        icon: <Bookmark />,
+        run: () => navigate(route.home({ save: true })),
       },
       {
         group: "Acciones",

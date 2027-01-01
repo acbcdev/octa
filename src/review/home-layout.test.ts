@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { moveWidget, parseLayout } from "@/review/home-layout"
 
 const ids = (raw: string | null) => parseLayout(raw).map((w) => w.id)
-const DEFAULT = ["repaso", "habitos", "inversiones", "notebooks"]
+const DEFAULT = ["repaso", "habitos", "guardados", "inversiones", "notebooks"]
 
 describe("parseLayout", () => {
   it("sin nada guardado, o con algo ilegible, es el orden por defecto", () => {
@@ -23,7 +23,7 @@ describe("parseLayout", () => {
 
   it("una sección que no estaba guardada entra detrás de la que la precede por defecto", () => {
     const saved = '[{"id":"notebooks"},{"id":"habitos"},{"id":"repaso"}]'
-    expect(ids(saved)).toEqual(["notebooks", "habitos", "inversiones", "repaso"])
+    expect(ids(saved)).toEqual(["notebooks", "habitos", "guardados", "inversiones", "repaso"])
   })
 })
 
@@ -32,7 +32,19 @@ describe("moveWidget", () => {
     moveWidget(parseLayout(null), id as "repaso", target as "repaso").map((w) => w.id)
 
   it("toma el lugar del destino en los dos sentidos", () => {
-    expect(move("repaso", "inversiones")).toEqual(["habitos", "inversiones", "repaso", "notebooks"])
-    expect(move("notebooks", "habitos")).toEqual(["repaso", "notebooks", "habitos", "inversiones"])
+    expect(move("repaso", "inversiones")).toEqual([
+      "habitos",
+      "guardados",
+      "inversiones",
+      "repaso",
+      "notebooks",
+    ])
+    expect(move("notebooks", "habitos")).toEqual([
+      "repaso",
+      "notebooks",
+      "habitos",
+      "guardados",
+      "inversiones",
+    ])
   })
 })

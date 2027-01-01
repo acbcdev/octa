@@ -7,6 +7,7 @@ import { store } from "@/core/store"
 export const WIDGETS = {
   repaso: "Repaso",
   habitos: "Hábitos",
+  guardados: "Ver luego",
   inversiones: "Inversiones",
   notebooks: "Notebooks",
 } as const
