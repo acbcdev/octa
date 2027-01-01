@@ -1,7 +1,13 @@
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details"
 import { BlockMath, InlineMath } from "@tiptap/extension-mathematics"
 import { Callout } from "@/core/editor/callout"
-import { NODE, docToMarkdown, docToPlainText, markdownToDoc } from "@/core/lib/tiptap-markdown"
+import {
+  NODE,
+  docToMarkdown,
+  docToPlainText,
+  markdownFileName,
+  markdownToDoc,
+} from "@/core/lib/tiptap-markdown"
 import type { TiptapDoc } from "@/core/types/database"
 
 type TestNode = {
@@ -406,4 +412,11 @@ test("sublistas y links se guardan como los guarda el editor, y sobreviven el ro
   expect(markdownToDoc("[x](javascript:alert(1))").content).toEqual([
     p(t("[x](javascript:alert(1))")),
   ])
+})
+
+test("markdownFileName conserva tildes y ñ y limpia los bordes", () => {
+  expect(markdownFileName("Canción del año")).toBe("Canción-del-año")
+  expect(markdownFileName("¿Qué es React?")).toBe("Qué-es-React")
+  expect(markdownFileName("  ")).toBe("nota")
+  expect(markdownFileName("???")).toBe("nota")
 })

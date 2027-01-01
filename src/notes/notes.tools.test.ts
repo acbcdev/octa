@@ -1,4 +1,5 @@
 import { agentTools } from "@/agent/tools"
+import { notesTools } from "@/notes/notes.tools"
 import type { AgentView, ReadTool } from "@/core/agent/tool"
 import { markdownToDoc } from "@/core/lib/tiptap-markdown"
 import { EMPTY_SNAPSHOT, type Snapshot } from "@/core/store/types"
@@ -184,4 +185,15 @@ test("find_notes y read_note dan el nombre del notebook", async () => {
 
   expect(await findNotesTool().run({}, ctx)).toContain('notebook_id="nb1" notebook="Curso"')
   expect(await read.run({ id: "n1" }, ctx)).toContain('notebook_id="nb1" notebook="Curso"')
+})
+
+test("create_note agrega al final del notebook aunque haya huecos en position", async () => {
+  // Borrar la nota de position 0 deja [1, 2]: `length` (2) repetía el position de la última.
+  const { view } = makeView([makeNote("a", "A", "", "nb1", 1), makeNote("b", "B", "", "nb1", 2)])
+  const snap = await view.snapshot()
+  snap.notebooks = [{ id: "nb1", name: "NB" } as Snapshot["notebooks"][number]]
+  const tool = notesTools.find((t) => t.name === "create_note")
+  if (!tool || tool.risk === "read") throw new Error("create_note write tool missing")
+  const op = await tool.plan({ title: "Nueva", notebook_id: "nb1" }, { view, now: new Date() })
+  expect((op.after as { position: number }).position).toBe(3)
 })

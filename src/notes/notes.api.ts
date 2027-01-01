@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { store } from "@/core/store"
-import { notebookNotes, noteRefs } from "@/core/store/derive"
+import { nextNotePosition, notebookNotes, noteRefs } from "@/core/store/derive"
 import { useLatest } from "@/core/hooks/use-latest"
 import { onExternalWrite, useSnapshot, useSnapshotMutation } from "@/core/lib/snapshot"
 import type { Note, TiptapDoc } from "@/core/types/database"
@@ -60,13 +60,10 @@ export function useCreateNote() {
     async (input: string | { notebookId: string; title?: string }, snap): Promise<Note> => {
       const notebookId = typeof input === "string" ? input : input.notebookId
       const title = typeof input === "string" ? undefined : input.title
-      // El position sale del snapshot que ya está en cache; sin él, 0. Colisión de position =
-      // orden ambiguo entre dos notas, no error (no hay unique constraint).
-      const cached = snap ? notebookNotes(snap, notebookId) : []
-      const position = Math.max(-1, ...cached.map((n) => n.position)) + 1
+      // El position sale del snapshot que ya está en cache; sin él, 0.
       return store.save("notes", {
         notebook_id: notebookId,
-        position,
+        position: nextNotePosition(snap, notebookId),
         content: EMPTY_DOC,
         ...(title !== undefined ? { title } : {}),
       })
@@ -217,7 +214,13 @@ export function useNoteDraft(id: string | undefined, open = true) {
     if (!noteId) return
     update.mutate(
       { id: noteId, title: t, content: doc.current },
-      { onSuccess: () => setSavedAt(new Date().toLocaleTimeString()) },
+      {
+        // El guardado de la nota saliente (cambio de nota) resuelve con la nueva ya abierta:
+        // su "guardado HH:MM" no es de ésta.
+        onSuccess: () => {
+          if (latest.current.id === noteId) setSavedAt(new Date().toLocaleTimeString())
+        },
+      },
     )
   }
 

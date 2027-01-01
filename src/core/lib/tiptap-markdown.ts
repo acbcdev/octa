@@ -512,9 +512,20 @@ export function markdownToDoc(text: string): TiptapDoc {
   return { type: "doc", content: parseBlocks(text) }
 }
 
+// Nombre de archivo para Export .md. `\p{L}` y no `\w`: `\w` es sólo ASCII y "Canción" salía
+// "Canci-n". Sin guiones en los bordes ("¿Qué?" → "Qué"); si no queda nada, "nota".
+export function markdownFileName(title: string): string {
+  return (
+    title
+      .trim()
+      .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+      .replace(/^-+|-+$/g, "") || "nota"
+  )
+}
+
 // Descarga cliente-side pura (notes/03). Sin pantalla ni tabla nueva.
 export function downloadMarkdown(title: string, doc: TiptapDoc) {
-  const name = (title.trim() || "nota").replace(/[^\w-]+/g, "-")
+  const name = markdownFileName(title)
   const blob = new Blob([docToMarkdown(doc)], { type: "text/markdown" })
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
