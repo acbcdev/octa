@@ -1,6 +1,6 @@
 import { asData } from "@/core/agent/prompt"
 import type { AgentTool } from "@/core/agent/tool"
-import { noteRefs, notebookNotes } from "@/core/store/derive"
+import { nextNotePosition, noteRefs, notebookNotes } from "@/core/store/derive"
 import { docToMarkdown, markdownToDoc } from "@/core/lib/tiptap-markdown"
 import type { NoteInput, NoteRef, Snapshot } from "@/core/store/types"
 
@@ -156,7 +156,7 @@ export const notesTools: AgentTool[] = [
         title: args.title as string,
         content: markdownToDoc((args.content as string | undefined) ?? ""),
         notebook_id: nbId,
-        position: nbId ? notebookNotes(snap, nbId).length : 0,
+        position: nbId ? nextNotePosition(snap, nbId) : 0,
       }
       return {
         entity: "notes",

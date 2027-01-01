@@ -39,6 +39,8 @@ test("autosave debounced: guarda 800ms después de escribir", async () => {
   expect(store.save).not.toHaveBeenCalled()
   await act(() => vi.advanceTimersByTimeAsync(800))
   expect(store.save).toHaveBeenCalledWith("notes", { id: "n1", title: "Uno", content: doc })
+  await flushQueries()
+  expect(result.current.savedAt).not.toBeNull()
 })
 
 test("cambiar de id con tipeo pendiente guarda la nota SALIENTE y no duplica", async () => {
@@ -74,6 +76,22 @@ test("flush sin nada pendiente no guarda", async () => {
   await flushQueries()
   act(() => result.current.flush())
   expect(store.save).not.toHaveBeenCalled()
+})
+
+test("el guardado de la nota saliente no marca 'guardado' en la nota recién abierta", async () => {
+  let resolveSave = () => {}
+  vi.mocked(store.save).mockImplementationOnce(
+    () => new Promise((r) => (resolveSave = () => r(undefined as never))),
+  )
+  const { result, rerender } = setup({ id: "n1" })
+  await flushQueries()
+  act(() => result.current.onDocChange(doc))
+  rerender({ id: "n2", open: true })
+  await flushQueries()
+  expect(result.current.note?.id).toBe("n2")
+  await act(async () => resolveSave())
+  await flushQueries()
+  expect(result.current.savedAt).toBeNull()
 })
 
 test("un guardado que falla se reintenta hasta que entra", async () => {

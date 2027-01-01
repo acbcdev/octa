@@ -49,6 +49,13 @@ export function notebookNotes(snap: Snapshot, notebookId: string): NoteRef[] {
     .toSorted((a, b) => a.position - b.position)
 }
 
+// Position de una nota nueva al final del notebook: max+1, no `length` (borrar deja huecos y
+// `length` repetiría el position de la última). Colisión = orden ambiguo, no error.
+export function nextNotePosition(snap: Snapshot | undefined, notebookId: string): number {
+  const notes = snap ? notebookNotes(snap, notebookId) : []
+  return Math.max(-1, ...notes.map((n) => n.position)) + 1
+}
+
 // Índice de todas las notas para la command palette y el "últ. repaso" por notebook.
 // kind = 'note' y no notebook_id: las flashcards SÍ tienen notebook y no se listan (ADR 0010).
 export function noteRefs(snap: Snapshot): NoteRef[] {
