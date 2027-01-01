@@ -1,6 +1,8 @@
 import { useId, useState, type KeyboardEvent } from "react"
+import { Bookmark } from "lucide-react"
 import { toast } from "sonner"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
+import { SectionEmpty } from "@/core/components/section-empty"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { Button } from "@/core/ui/button"
 import { Drialog, DrialogContent, DrialogTitle } from "@/core/ui/drialog"
@@ -74,7 +76,9 @@ export function Saved() {
 
       <SavedComposer onSaved={() => setTab("pending")} />
 
-      {items.length > 0 && (
+      {items.length === 0 ? (
+        <SectionEmpty icon={<Bookmark />} title="Nada por ver." className="mt-3" />
+      ) : (
         <ul className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
           {shown.map((item) => (
             <li key={item.id} className="min-w-0">

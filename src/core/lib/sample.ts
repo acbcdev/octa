@@ -8,7 +8,7 @@ type SidebarGroup = { rows: number; open: boolean }
 type Sample = {
   habits: number
   notebooks: number
-  // Activos con Operaciones; en cero la sección de Hoy no existe.
+  // Activos con Operaciones.
   investments: number
   // Guardados pendientes de Ver luego.
   saved: number
