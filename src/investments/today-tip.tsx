@@ -17,8 +17,12 @@ export function TodayTip({ row, children }: { row: Row; children: ReactElement }
           <span className="text-right font-mono">{money(row.value, first)}</span>
           <span>Ganancia</span>
           <span className="text-right font-mono">{signed(row.gain, first)}</span>
-          <span>Rendimiento</span>
-          <span className="text-right font-mono">{percent(row.pct, 100)}</span>
+          {row.pct !== null && (
+            <>
+              <span>Rendimiento</span>
+              <span className="text-right font-mono">{percent(row.pct, 100)}</span>
+            </>
+          )}
           <span>Peso</span>
           <span className="text-right font-mono">{share(row.weight, 100)}</span>
         </span>

@@ -9,6 +9,10 @@ import type { Asset, Company, FiscalYear, Operation } from "@/core/types/databas
 
 // Filas de Inversiones para tests. `day` hace también de `created_at`.
 
+// Las fechas y horas cambian con el ICU del sistema ("p.m." en macOS, "p. m." en Linux): las pruebas
+// preguntan al formateador de la app. `shown` deja el texto como lo compara `toHaveTextContent`.
+export const shown = (text: string) => text.replace(/\s+/g, " ")
+
 export function asset(over: Partial<Asset> = {}): Asset {
   return {
     id: crypto.randomUUID(),

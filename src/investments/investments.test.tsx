@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { Route, Routes } from "react-router-dom"
 import { store } from "@/core/store"
+import { dayText } from "@/investments/format"
 import { importTool } from "@/investments/import"
 import { Investments } from "@/investments/investments"
-import { asset, buy, db, deposit, market, sell } from "@/test/investments"
+import { asset, buy, db, deposit, market, sell, shown } from "@/test/investments"
 import { renderApp } from "@/test/harness"
 import { stubTrm, trm } from "@/test/trm"
 
@@ -269,7 +270,7 @@ test("una Operación nueva trae como Tasa de compra la TRM de su día, y guarda 
   const row = screen.getByRole("button", { name: /Compra/ })
   expect(row).toHaveTextContent("8 × $227,40")
   expect(row).toHaveTextContent("$1.820,20")
-  expect(row).toHaveTextContent("12 feb. 2025 · Bajó tras resultados")
+  expect(row).toHaveTextContent(`${shown(dayText("2025-02-12"))} · Bajó tras resultados`)
   expect(row).toHaveTextContent("a COP$4.101,5")
 })
 

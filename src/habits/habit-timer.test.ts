@@ -234,26 +234,32 @@ test("auto-finish guarda el total, dispara onFinish una vez y no dispara onCance
 
 // ── Persistencia, legacy y basura en localStorage ───────────────────────────
 
-test("un timer persistido sin startedDay sobrevive al reload y acredita al día derivado de startedAt", async () => {
-  const startedAt = NOW - 300 * SEC
-  const h = timeHabit({ id: "h1", target: 60 * 60 })
-  const { store } = await mountSeam({ habits: [h], habitLog: [] })
+test.each([
+  { state: "sin startedDay", startedDay: undefined },
+  { state: "con startedDay vacío", startedDay: "" },
+])(
+  "un timer persistido $state sobrevive al reload y acredita al día derivado de startedAt",
+  async ({ startedDay }) => {
+    const startedAt = NOW - 300 * SEC
+    const h = timeHabit({ id: "h1", target: 60 * 60 })
+    const { store } = await mountSeam({ habits: [h], habitLog: [] })
 
-  act(() => {
-    setStored(TIMER_KEY, JSON.stringify({ habitId: "h1", startedAt }))
-  })
+    act(() => {
+      setStored(TIMER_KEY, JSON.stringify({ habitId: "h1", startedAt, startedDay }))
+    })
 
-  expect(screen.getByTestId("running")).toHaveTextContent("h1")
-  expect(screen.getByTestId("shown")).toHaveTextContent("300")
-  expect(screen.getByTestId("clock")).toHaveTextContent("05:00")
+    expect(screen.getByTestId("running")).toHaveTextContent("h1")
+    expect(screen.getByTestId("shown")).toHaveTextContent("300")
+    expect(screen.getByTestId("clock")).toHaveTextContent("05:00")
 
-  fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
-  await waitFor(async () => {
-    expect((await store.snapshot()).habitLog).toEqual([
-      { habit_id: "h1", day: dayKey(new Date(startedAt)), amount: 300, target: 60 * 60 },
-    ])
-  })
-})
+    fireEvent.click(screen.getByRole("button", { name: "toggle-h1" }))
+    await waitFor(async () => {
+      expect((await store.snapshot()).habitLog).toEqual([
+        { habit_id: "h1", day: dayKey(new Date(startedAt)), amount: 300, target: 60 * 60 },
+      ])
+    })
+  },
+)
 
 test("ignora la clave legacy bita-timer y no rompe con JSON corrupto en TIMER_KEY", async () => {
   const h = timeHabit({ id: "h1" })
@@ -339,6 +345,8 @@ test("dos instancias de HabitTimerHost con TimerEffects independientes no compar
 test("formatClock y webTimerEffects.onFinish formatean minutos/segundos correctamente", () => {
   expect(formatClock(0)).toBe("00:00")
   expect(formatClock(90)).toBe("01:30")
+  expect(formatClock(3599)).toBe("59:59")
+  expect(formatClock(5400)).toBe("1:30:00")
 
   const h = habit({ name: "Leer", kind: "good", metric: "time", target: 25 * 60 })
   webTimerEffects.onFinish(h, 25 * 60)
