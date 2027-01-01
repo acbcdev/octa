@@ -6,6 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { AssetLogo } from "@/investments/asset-logo"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { useCurrency } from "@/investments/currency"
+import { MarketButton } from "@/investments/market-view"
 import { heldText, money, percent, signed, tone } from "@/investments/format"
 import {
   held as isHeld,
@@ -18,6 +19,7 @@ import type { Gain } from "@/investments/position"
 import { VerdictTag } from "@/investments/valuation-view"
 
 export const ALL = "todo"
+export const MARKET = "mercado"
 
 export const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 const SELECTED = "aria-[current=true]:bg-card aria-[current=true]:shadow-card"
@@ -77,6 +79,7 @@ export function Overview({
     ? "open"
     : (picked ?? (sold.some((h) => h.asset.id === selected) || !open.length ? "sold" : "open"))
   const order = [
+    MARKET,
     ALL,
     ...(view === "open" ? open : sold).map((h) => h.asset.id),
     ...(broker ? [] : watched.map((a) => a.id)),
@@ -113,6 +116,11 @@ export function Overview({
 
   return (
     <nav aria-label="Activos" className="@container">
+      <MarketButton
+        active={selected === MARKET}
+        compact={compact}
+        onSelect={() => onSelect(MARKET)}
+      />
       <button
         type="button"
         aria-current={(selected === ALL && !broker) || undefined}

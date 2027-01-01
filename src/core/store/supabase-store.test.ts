@@ -262,4 +262,5 @@ test("buscar y cotizar rechazan la respuesta de una función market sin desplega
   functions.invoke.mockResolvedValue({ data: { updated: 0, failed: [] }, error: null })
   await expect(store.searchAssets("apple")).rejects.toThrow("desactualizada")
   await expect(store.quoteAssets([{ symbol: "AAPL", kind: "stock" }])).rejects.toThrow()
+  await expect(store.marketSeries()).rejects.toThrow("desactualizada")
 })

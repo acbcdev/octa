@@ -1,6 +1,6 @@
 // Alpaca (acciones: último precio y splits, ticket 01) y Binance (crypto). Cada función devuelve el
 // dato completo o tira: nunca un precio sin sus splits.
-import type { AssetMatch, AssetQuote } from "@/core/store/types"
+import type { AssetMatch, AssetQuote, MarketSeries } from "@/core/store/types"
 import type { Asset, Split } from "@/core/types/database"
 import { assetSymbol } from "@/investments/import"
 
@@ -15,12 +15,15 @@ const DAY = 86_400_000
 const dayIn = (timeZone: string, date: Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(date)
 
-async function getJson<T>(sources: Sources, url: string, headers?: HeadersInit): Promise<T> {
+async function get(sources: Sources, url: string, headers?: HeadersInit): Promise<Response> {
   const response = await sources.fetch(url, { headers, signal: AbortSignal.timeout(10_000) })
   // Sólo el host: la URL y el cuerpo no hacen falta para saber qué falló.
   if (!response.ok) throw new Error(`${new URL(url).host} respondió ${response.status}`)
-  return await response.json()
+  return response
 }
+
+const getJson = async <T>(sources: Sources, url: string, headers?: HeadersInit): Promise<T> =>
+  await (await get(sources, url, headers)).json()
 
 function positive(value: unknown, source: string): number {
   const n = Number(value)
@@ -206,4 +209,66 @@ export async function dayQuotes(
     ...assets.filter((a) => a.kind === "crypto").map(fromCrypto),
   ])
   return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+}
+
+// Dos años: el promedio de 200 días necesita casi uno antes del que se dibuja.
+const SERIES_DAYS = 730
+
+// Series públicas de FRED (Reserva Federal de St. Louis), sin key: cierres, con un día o más de atraso.
+const FRED = {
+  sp500: "SP500",
+  nasdaq: "NASDAQCOM",
+  nikkei: "NIKKEI225",
+  oil: "DCOILWTICO",
+  vix: "VIXCLS",
+  bond: "DGS10",
+  // El dólar contra las monedas de los socios comerciales de EE. UU., no contra una sola.
+  dollar: "DTWEXBGS",
+} as const
+
+async function fredSeries(id: keyof typeof FRED, from: string, sources: Sources) {
+  const params = new URLSearchParams({ id: FRED[id], cosd: from })
+  const response = await get(
+    sources,
+    `https://fred.stlouisfed.org/graph/fredgraph.csv?${params}`,
+  )
+  const points = (await response.text()).split("\n").flatMap((line): [string, number][] => {
+    const [day, text = ""] = line.trim().split(",")
+    const value = Number(text)
+    // Los festivos vienen vacíos o con un punto. Un rendimiento puede ser cero o negativo.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || text === "" || Number.isNaN(value)) return []
+    return [[day, value]]
+  })
+  return { id, points }
+}
+
+// La última vela es la de hoy (UTC), todavía abierta: su cierre es el precio de ahora.
+async function btcSeries(sources: Sources) {
+  const candles = await getJson<[openTime: number, ...prices: string[]][]>(
+    sources,
+    `https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=${SERIES_DAYS}`,
+  )
+  const points = candles.map((c): [string, number] => [
+    new Date(c[0]).toISOString().slice(0, 10),
+    positive(c[4], "Binance"),
+  ])
+  return { id: "btc" as const, points }
+}
+
+// El mercado general. La serie que no llega, o llega vacía, no vuelve.
+export async function marketSeries(now: Date, sources: Sources): Promise<MarketSeries[]> {
+  const from = new Date(now.getTime() - SERIES_DAYS * DAY).toISOString().slice(0, 10)
+  const results = await Promise.allSettled([
+    fredSeries("sp500", from, sources),
+    fredSeries("nasdaq", from, sources),
+    fredSeries("nikkei", from, sources),
+    btcSeries(sources),
+    fredSeries("oil", from, sources),
+    fredSeries("vix", from, sources),
+    fredSeries("bond", from, sources),
+    fredSeries("dollar", from, sources),
+  ])
+  return results.flatMap((r) =>
+    r.status === "fulfilled" && r.value.points.length > 0 ? [r.value] : [],
+  )
 }

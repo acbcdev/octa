@@ -16,9 +16,10 @@ import { pricesAt } from "@/investments/format"
 import { ImportFile } from "@/investments/import-file"
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
+import { Market } from "@/investments/market-view"
 import { NoAssets } from "@/investments/no-assets"
 import { Operations } from "@/investments/operations"
-import { ALL, Overview } from "@/investments/overview"
+import { ALL, MARKET, Overview } from "@/investments/overview"
 import type { Portfolio as PortfolioData } from "@/investments/portfolio"
 import type { Trm } from "@/investments/trm"
 import type { Asset } from "@/core/types/database"
@@ -173,7 +174,8 @@ function Portfolio({
 }) {
   const asset = assets.find((a) => a.id === assetId)
   // Sin elegir nada: "Todo" si la lista y el detalle van juntos, la lista si van por separado.
-  const selected = asset?.id ?? (assetId === ALL || !stacked ? ALL : null)
+  const selected =
+    asset?.id ?? (assetId === MARKET ? MARKET : assetId === ALL || !stacked ? ALL : null)
 
   // Un solo árbol para las dos disposiciones: al cambiar de ancho no se pierde el formulario abierto.
   return (
@@ -198,8 +200,14 @@ function Portfolio({
             !stacked && "sticky top-6 max-h-[calc(100dvh-5.5rem)] overflow-y-auto",
           )}
         >
-          <Detail portfolio={data} trm={data.trm} asset={asset} />
-          <Operations holdings={data.holdings} cashFlows={data.cashFlows} asset={asset} />
+          {selected === MARKET ? (
+            <Market />
+          ) : (
+            <>
+              <Detail portfolio={data} trm={data.trm} asset={asset} />
+              <Operations holdings={data.holdings} cashFlows={data.cashFlows} asset={asset} />
+            </>
+          )}
         </Card>
       )}
     </div>

@@ -109,6 +109,10 @@ function world({
         next_page_token: second ? null : "p2",
       })
     }
+    if (url.host === "fred.stlouisfed.org")
+      return new Response("observation_date,X\n2026-03-06,10.5\n2026-03-09,\n2026-03-10,.\n")
+    if (url.pathname.endsWith("/klines"))
+      return Response.json([[Date.parse("2026-03-11"), "1", "2", "3", "50000.5", "9"]])
     if (url.host === "data-api.binance.vision") {
       const pair = url.searchParams.get("symbol")!
       return PRICES[pair]
@@ -531,4 +535,23 @@ Deno.test("market: cotiza con el cambio del día y omite lo que no llega o no es
     ["AAPL", 110, 10, []],
   )
   assert.ok(requests.every((r) => !r.url.includes("sip")))
+})
+
+Deno.test("market: el mercado general trae un cierre por día y omite la serie que falla", async () => {
+  const { call, requests, saved } = world({ down: ["id=VIXCLS"] })
+  const response = await call("good", { series: true })
+
+  const points = [["2026-03-06", 10.5]]
+  assert.deepEqual(await response.json(), [
+    { id: "sp500", points },
+    { id: "nasdaq", points },
+    { id: "nikkei", points },
+    { id: "btc", points: [["2026-03-11", 50_000.5]] },
+    { id: "oil", points },
+    { id: "bond", points },
+    { id: "dollar", points },
+  ])
+  // Sin key y sin tocar la base.
+  assert.deepEqual(saved, {})
+  for (const request of requests) assert.equal(request.headers.get("APCA-API-KEY-ID"), null)
 })

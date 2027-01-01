@@ -31,6 +31,12 @@ Function** (`supabase/functions/market`) que la app llama detrás del `Store`.
   pedidos por segundo de la SEC.
 - **Contacto para la SEC.** El User-Agent sale del secreto `SEC_USER_AGENT`; lo elige el dueño del
   proyecto. Sin él no se le pide nada a la SEC y la respuesta nombra lo que faltó.
+- **Mercado general.** Con `{ series: true }` la función trae dos años de cierres del S&P 500, el Nasdaq,
+  el Nikkei, el petróleo WTI, el VIX, el bono de EE. UU. a 10 años y el dólar contra una canasta de monedas
+  desde **FRED** (Reserva Federal de St. Louis: público, sin key, con un día o más de atraso) y de Bitcoin
+  desde Binance. No se guardan: son públicos y no son del usuario. Lo que falla no vuelve y la pantalla lo
+  nombra. El dólar no es la TRM: la sección no se ata al país del usuario. Descartado: Yahoo, que tiene todo
+  junto pero sin contrato, y los ETFs de Alpaca, que dan el precio del fondo y no el del índice.
 
 La **TRM** es pública, sin key y con CORS, así que la app y el MCP la leen directo con `trmOn(día)`
 (`src/investments/trm.ts`):

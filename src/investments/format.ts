@@ -56,6 +56,13 @@ export const share = (part: number, whole: number) => `${PERCENT.format((part / 
 
 export const units = (n: number) => UNITS.format(n)
 export const rate = (n: number) => RATE.format(n)
+export const decimals = (n: number) => CENTS.format(n)
+// Un cambio que ya viene en %, o en puntos cuando el valor mismo es un %.
+// Lo que se redondea a cero no lleva signo.
+export function change(n: number, points = false) {
+  const text = points ? `${CENTS.format(Math.abs(n))} pts` : `${PERCENT.format(Math.abs(n))}%`
+  return /[1-9]/.test(text) ? `${n < 0 ? "−" : "+"}${text}` : text
+}
 
 // Lo que se tiene y su costo promedio en dólares. null = hoy no se tiene nada.
 export const heldText = ({ quantity, cost }: { quantity: number; cost: Money }) =>

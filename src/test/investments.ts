@@ -3,6 +3,7 @@ import {
   type AssetMatch,
   type AssetQuote,
   type MarketRefresh,
+  type MarketSeries,
   type Store,
 } from "@/core/store/types"
 import type { Asset, Company, FiscalYear, Operation } from "@/core/types/database"
@@ -127,6 +128,7 @@ export const market = {
   refresh: async (_force: boolean): Promise<MarketRefresh> => ({ updated: 0, failed: [] }),
   search: async (_query: string): Promise<AssetMatch[]> => [],
   quotes: [] as AssetQuote[],
+  series: async (): Promise<MarketSeries[]> => [],
 }
 
 // Las tablas de Inversiones en memoria, con la semántica del adapter de Supabase: sin `id` es alta,
@@ -151,6 +153,7 @@ export function fakeStore(): Pick<
   | "refreshMarket"
   | "searchAssets"
   | "quoteAssets"
+  | "marketSeries"
 > {
   return {
     mode: "supabase",
@@ -158,6 +161,7 @@ export function fakeStore(): Pick<
     searchAssets: (query) => market.search(query),
     quoteAssets: async (assets) =>
       market.quotes.filter((q) => assets.some((a) => a.kind === q.kind && a.symbol === q.symbol)),
+    marketSeries: () => market.series(),
     async snapshot() {
       return {
         ...EMPTY_SNAPSHOT,

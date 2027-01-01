@@ -9,6 +9,11 @@ export const AXIS = 20
 export const GUTTER = 56
 const TOP = 8
 
+// Lo que dice cada número del eje: plata, o lo que arme el gráfico.
+type AxisText = Cur | ((n: number) => string)
+const axisText = (n: number, text: AxisText) =>
+  typeof text === "function" ? text(n) : compact(n, text)
+
 export const at = (day: string) => Date.parse(`${day}T12:00`)
 
 // Números redondos dentro de [lo, hi], unos tres.
@@ -25,8 +30,8 @@ export const scaleY = (lo: number, hi: number, height: number) => (n: number) =>
   TOP + (1 - (n - lo) / (hi - lo || 1)) * (height - AXIS - TOP)
 
 // El lugar que piden los números del eje a la izquierda (mono de 11px).
-export const axisWidth = (ticks: number[], cur: Cur) =>
-  Math.max(0, ...ticks.map((tick) => compact(tick, cur).length)) * 6.7 + 10
+export const axisWidth = (ticks: number[], cur: AxisText) =>
+  Math.max(0, ...ticks.map((tick) => axisText(tick, cur).length)) * 6.7 + 10
 
 export const scaleX = (from: number, to: number, left: number, right: number) => (time: number) =>
   left + ((time - from) / (to - from || 1)) * (right - left)
@@ -42,7 +47,7 @@ export function GridY({
   y: (n: number) => number
   left: number
   right: number
-  cur: Cur
+  cur: AxisText
 }) {
   return ticks.map((tick) => (
     <g key={tick}>
@@ -52,7 +57,7 @@ export function GridY({
         dominantBaseline="central"
         className="fill-muted-foreground font-mono text-2xs"
       >
-        {compact(tick, cur)}
+        {axisText(tick, cur)}
       </text>
     </g>
   ))
