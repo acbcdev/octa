@@ -58,7 +58,8 @@ function Panel({ days, hovered }: { days: ComplianceDay[]; hovered: number }) {
 export function DailyBars({ days }: { days: ComplianceDay[] }) {
   const [hovered, setHovered] = useState<number | null>(null)
   return (
-    <span className="relative flex items-end" onMouseLeave={() => setHovered(null)}>
+    <span className="relative flex items-end gap-3" onMouseLeave={() => setHovered(null)}>
+      <span className="font-mono text-2xs text-muted-foreground">{HISTORY_DAYS} días</span>
       <span
         role="img"
         aria-label={`Cumplimiento de hábitos, últimos ${HISTORY_DAYS} días: ${days.map((d) => `${Math.round(d.progress * 100)}%`).join(", ")}`}

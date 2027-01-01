@@ -14,6 +14,7 @@ import { TooltipProvider } from "@/core/ui/tooltip"
 import { minimizeNativeApp, onNativeBack } from "@/core/native/shell"
 import { closeTopOverlay } from "@/core/lib/overlay-stack"
 import { forceLoading } from "@/core/lib/sample"
+import { LoadError } from "@/core/components/load-error"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { store } from "@/core/store"
@@ -76,7 +77,12 @@ function ShellContent({
 }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { data: notebooks = [], isLoading: notebooksLoading } = useNotebooks()
+  const snapshot = useNotebooks()
+  const { data: notebooks = [], isLoading: notebooksLoading } = snapshot
+  // Every screen derives from one snapshot: without it they would show endless skeletons or "does
+  // not exist". One check here covers them all.
+  const loadFailed =
+    snapshot.data === undefined && (snapshot.isError || snapshot.fetchStatus === "paused")
   const pinnedIds = usePinnedNotebookIds()
   const inChat = !!useMatch(ROUTES.chat)
   const notebookId = useMatch(ROUTES.notebookWildcard)?.params.id
@@ -139,7 +145,11 @@ function ShellContent({
           />
         )}
         <CollapsedSidebarTrigger focus={focus} collapsed={collapsedDesktop} />
-        <ShellRoutes pathname={pathname} focus={focus} onExitFocus={exit} />
+        {loadFailed ? (
+          <LoadError onRetry={() => void snapshot.refetch()} />
+        ) : (
+          <ShellRoutes pathname={pathname} focus={focus} onExitFocus={exit} />
+        )}
       </main>
 
       {/* En notebooks el Agente es una pestaña del sidebar del índice (ver Notebook). */}

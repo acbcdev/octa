@@ -5,16 +5,23 @@ import { cellColor } from "@/habits/habits"
 import { useHabitOverlay } from "@/habits/habit-overlay-context"
 import { cn } from "@/core/lib/utils"
 import type { HabitTileModel } from "@/habits/habit-tile-state"
-import type { DayCell, HabitState } from "@/core/store/derive"
+import { meets, type DayCell, type HabitState } from "@/core/store/derive"
 import type { Habit, HabitPeriod } from "@/core/types/database"
 
 // Ancho ∝ período: cada celda es un período entero (ADR 0013), no un día.
 const DOT_WIDTH: Record<HabitPeriod, string> = { day: "w-2", week: "w-5", month: "w-7" }
 
+const DOT_NOUN: Record<HabitPeriod, string> = { day: "días", week: "semanas", month: "meses" }
+
 // Dots 7d — proporcionales y monocromos (ADR 0023): tinta a pct sobre --track, cero = --track.
 export function HabitDots({ h, dots }: { h: Habit; dots: DayCell[] }) {
+  const met = dots.filter((d) => meets(h.kind, d.amount, d.target)).length
   return (
-    <span className="flex gap-1" aria-hidden>
+    <span
+      role="img"
+      aria-label={`${met} de ${dots.length} ${DOT_NOUN[h.period]} recientes cumplidos`}
+      className="flex gap-1"
+    >
       {dots.map((cell, idx) => (
         <i
           key={idx}

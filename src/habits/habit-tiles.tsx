@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { ViewPill } from "@/core/components/view-pill"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
 import { HabitDots, HabitTileActions } from "@/habits/habit-tile-actions"
 import { habitTileState, type HabitTileModel } from "@/habits/habit-tile-state"
 import { ItemIcon, parseIcon, stripIconTint } from "@/core/components/icon"
@@ -160,7 +160,6 @@ export function HabitTiles() {
               <Target />
             </EmptyMedia>
             <EmptyTitle>Sin hábitos.</EmptyTitle>
-            <EmptyDescription>Creá uno con Nuevo.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : view === "lista" ? (
@@ -227,7 +226,8 @@ export function HabitTile({
       data-habit={h.id}
       className={cn(
         "group hatch relative flex min-h-35 flex-col justify-between gap-3 overflow-hidden rounded-xl bg-card p-4 shadow-card",
-        leaving && "animate-out fill-mode-forwards fade-out zoom-out-95 duration-200 ease-out",
+        leaving &&
+          "animate-out fill-mode-forwards fade-out zoom-out-95 duration-200 ease-out motion-reduce:zoom-out-100",
       )}
     >
       <span
@@ -340,7 +340,9 @@ function StatusLabel({ h, total, model }: { h: Habit; total: number; model: Habi
 function HabitTileInfo({ h, total, model }: { h: Habit; total: number; model: HabitTileModel }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="block truncate text-base font-medium">{h.name}</span>
+      <span className="line-clamp-3 text-base leading-snug font-medium wrap-break-word">
+        {h.name}
+      </span>
       <span
         className={cn(
           "flex h-3.5 items-center font-mono text-xs leading-none tabular-nums empty:hidden",

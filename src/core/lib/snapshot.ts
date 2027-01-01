@@ -2,6 +2,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseMutationOptions,
 } from "@tanstack/react-query"
 import { store } from "@/core/store"
@@ -30,6 +31,15 @@ export const notifyExternalWrite = () => window.dispatchEvent(new Event(EXTERNAL
 export const onExternalWrite = (fn: () => void) => {
   window.addEventListener(EXTERNAL_WRITE, fn)
   return () => window.removeEventListener(EXTERNAL_WRITE, fn)
+}
+
+// Refetch once the last write in flight lands. A write that is failing or waiting for the network
+// does not count, or a single stuck one would stop every refetch.
+export function reconcileSnapshot(qc: QueryClient) {
+  const active = qc.isMutating({
+    predicate: (m) => !m.state.isPaused && m.state.failureCount === 0,
+  })
+  if (active <= 1) qc.invalidateQueries({ queryKey: SNAPSHOT_KEY })
 }
 
 export function useSnapshot<T>(select: (snap: Snapshot) => T) {
@@ -100,7 +110,7 @@ export function useSnapshotMutation<TArgs, TResult>(
       // Solo la ÚLTIMA mutation pendiente reconcilia (isMutating cuenta a esta misma): si hay otra
       // en vuelo, el refetch traería un estado intermedio y pisaría su optimismo.
       // Sin `await`: nadie navega colgado del refetch (ADR 0008, medido 372ms).
-      if (qc.isMutating() <= 1) qc.invalidateQueries({ queryKey: SNAPSHOT_KEY })
+      reconcileSnapshot(qc)
     },
   })
 }

@@ -79,7 +79,7 @@ test("plain text (extracto de Repaso, ADR 0018): Ecuaciones emiten su LaTeX crud
       { type: "blockMath", attrs: { latex: "x^2" } },
     ],
   } as TiptapDoc
-  expect(docToPlainText(doc)).toBe("Euler e^{i\\pi} x^2")
+  expect(docToPlainText(doc)).toBe("Euler e^{i\\pi}\nx^2")
 })
 
 test("round-trip: blockMath multilínea vuelve como un solo bloque", () => {

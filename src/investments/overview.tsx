@@ -193,14 +193,18 @@ function Headline({ total, excluded }: { total: Total; excluded: string[] }) {
   const gain = total.total
   if (!gain) return null
   const value = total.open ? total.value : null
-  const big = "mt-2 block font-mono text-4xl font-semibold tracking-tight break-all"
+  // Sized by the column so the figure never splits across lines (about 15 mono characters fit).
+  const big =
+    "block font-mono text-[length:min(var(--text-4xl),11cqw)] leading-tight font-semibold tracking-tight whitespace-nowrap"
   return (
     <>
-      {value ? (
-        <span className={big}>{money(value[first], first)}</span>
-      ) : (
-        <span className={cn(big, tone(gain[first]))}>{signed(gain[first], first)}</span>
-      )}
+      <span className="@container mt-2 block">
+        {value ? (
+          <span className={big}>{money(value[first], first)}</span>
+        ) : (
+          <span className={cn(big, tone(gain[first]))}>{signed(gain[first], first)}</span>
+        )}
+      </span>
       <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-sm text-muted-foreground">
         {/* En pesos, la ganancia ya es la suma de abajo: acá va la de dólares. */}
         {(value || first === "cop") && (

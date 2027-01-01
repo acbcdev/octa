@@ -260,11 +260,7 @@ export function CommandPalette({
     >
       {/* El `CommandDialog` del registry no monta el root de cmdk, solo el diálogo. */}
       <Command shouldFilter={false} className="bg-transparent p-0">
-        <CommandInput
-          value={q}
-          onValueChange={setQ}
-          placeholder="Buscar acción, notebook o nota…"
-        />
+        <CommandInput value={q} onValueChange={setQ} placeholder="Buscar" />
         <CommandList className="max-h-[min(420px,calc(var(--spacing-safe-screen)-7rem))] p-1.5">
           <CommandEmpty>Sin resultados para “{q}”.</CommandEmpty>
           {[...groups].map(([group, items]) => (
@@ -308,23 +304,6 @@ export function CommandPalette({
             </CommandGroup>
           ))}
         </CommandList>
-        <div className="flex items-center justify-between gap-3 border-t border-foreground/6 px-3.5 py-2.5 text-2xs text-muted-foreground max-md:hidden">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1">
-              <Kbd>↑</Kbd>
-              <Kbd>↓</Kbd>
-              navegar
-            </span>
-            <span className="flex items-center gap-1">
-              <Kbd>↵</Kbd>
-              abrir
-            </span>
-          </div>
-          <span className="flex items-center gap-1">
-            <Kbd>esc</Kbd>
-            cerrar
-          </span>
-        </div>
       </Command>
     </CommandDialog>
   )

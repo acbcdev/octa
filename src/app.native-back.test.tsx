@@ -220,7 +220,8 @@ test("sin overlays y con modo foco activo, primer Atrás sale de foco y segundo 
   await waitFor(() => expect(triggerBack).not.toBeNull())
 
   // Navegar desde Hoy al notebook (crea historial interno idx > 0 y abre su nota)
-  fireEvent.click(await screen.findByRole("link", { name: /Física/ }))
+  // El sidebar y la card enlazan al mismo notebook: el primero es el del sidebar.
+  fireEvent.click((await screen.findAllByRole("link", { name: /Física/ }))[0]!)
   await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/notebook/nb1/n1"))
 
   // Entrar en modo foco via paleta
@@ -251,7 +252,8 @@ test("en ruta hija con historial interno (idx > 0), Atrás retrocede a la pantal
   await waitFor(() => expect(triggerBack).not.toBeNull())
 
   // Navegar a /notebook/nb1 desde Hoy (idx pasa a 1)
-  fireEvent.click(await screen.findByRole("link", { name: /Física/ }))
+  // El sidebar y la card enlazan al mismo notebook: el primero es el del sidebar.
+  fireEvent.click((await screen.findAllByRole("link", { name: /Física/ }))[0]!)
   await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/notebook/nb1"))
 
   pressBack()

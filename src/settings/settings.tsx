@@ -9,7 +9,7 @@ import {
   KeyRound,
   Palette,
   Plug,
-  Sparkles,
+  SlidersHorizontal,
   Timer,
 } from "lucide-react"
 import { Drialog, DrialogContent, DrialogHeader, DrialogTitle } from "@/core/ui/drialog"
@@ -27,8 +27,7 @@ import { AboutPage, ShortcutsPage } from "@/settings/system"
 
 const trigger =
   "flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none data-[state=active]:bg-muted data-[state=active]:font-medium data-[state=active]:text-foreground"
-const group =
-  "mt-4 px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground/70 uppercase max-md:hidden"
+const group = "mt-4 px-3 pb-1 text-xs font-medium text-muted-foreground/70 max-md:hidden"
 
 export type SettingsPage =
   | "appearance"
@@ -102,7 +101,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
             <Item value="providers" icon={<KeyRound />}>
               Proveedores
             </Item>
-            <Item value="model" icon={<Sparkles />}>
+            <Item value="model" icon={<SlidersHorizontal />}>
               Modelo y aprobaciones
             </Item>
             <Item value="skills" icon={<Bot />}>

@@ -19,16 +19,20 @@ import { cn } from "@/core/lib/utils"
 const NOTE_ROW =
   "group/note flex h-8 shrink-0 items-center rounded-lg px-2.5 max-md:h-12 max-md:text-base text-sm text-fg-secondary hover:bg-muted/50 data-[active=true]:bg-muted data-[active=true]:text-foreground"
 
-// Frescura por nota: el rótulo y su color. ≤7d verde (recién repasada), ≥30d amarillo (se está
-// enfriando), null = nunca repasada → celda vacía (sin ruido). El repaso vive en Home/Repaso:
-// el sidebar sólo diagnostica.
+// Frescura por nota: el rótulo, su color y su forma. ≤7d verde y lleno (recién repasada), en el
+// medio gris a medias, ≥30d ámbar y hueco (se está enfriando): la forma se lee sin color.
+// null = nunca repasada → celda vacía (sin ruido). El repaso vive en Home/Repaso: el sidebar
+// sólo diagnostica.
 function freshness(last: string | null | undefined, now = new Date()) {
   const d = daysSince(last, now)
   if (d === null) return null
+  const label = `hace ${d}d`
+  if (d <= 7) return { label, cls: "text-signal", dot: "bg-signal" }
+  if (d >= 30) return { label, cls: "text-warning", dot: "border-[1.5px] border-warning" }
   return {
-    label: `hace ${d}d`,
-    cls: d <= 7 ? "text-signal" : d >= 30 ? "text-warning" : "text-muted-foreground",
-    dot: d <= 7 ? "bg-signal" : d >= 30 ? "bg-warning" : "bg-muted-foreground",
+    label,
+    cls: "text-muted-foreground",
+    dot: "border border-muted-foreground bg-linear-to-t from-muted-foreground from-50% to-transparent to-50%",
   }
 }
 
@@ -153,7 +157,7 @@ export function NoteIndex({
                         aria-label={`Repasada ${f.label}`}
                         className="-mr-1.5 grid size-5 place-items-center"
                       >
-                        <i className={cn("size-1.5 rounded-dot", f.dot)} />
+                        <i className={cn("size-2 rounded-dot", f.dot)} />
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>

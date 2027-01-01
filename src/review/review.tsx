@@ -7,6 +7,7 @@ import { useNotebooks } from "@/notebooks/notebooks.api"
 import { useReviewSession } from "@/review/review-session"
 import { NoteCard } from "@/review/note-card"
 import { useSnapshot } from "@/core/lib/snapshot"
+import { LoadError } from "@/core/components/load-error"
 import { dailyCompliance, EMPTY_READ_STATS, readGoal, readStats } from "@/core/store/derive"
 import { cn } from "@/core/lib/utils"
 import { forceLoading } from "@/core/lib/sample"
@@ -163,6 +164,8 @@ export function Review() {
       >
         {done || !item ? (
           <ReviewEmpty count={session.length} readToday={readToday} />
+        ) : session.retry ? (
+          <LoadError onRetry={session.retry} />
         ) : !noteCard ? (
           <ReviewCardSkeleton />
         ) : (

@@ -7,6 +7,14 @@ beforeEach(() => {
 })
 
 describe("Settings", () => {
+  it("la vista previa de Apariencia usa los mismos controles que la card de Repaso", () => {
+    renderApp(<Settings onClose={() => {}} />)
+
+    expect(screen.getByRole("button", { name: "Siguiente" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Anterior" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Marcar leída" })).not.toBeInTheDocument()
+  })
+
   it("navega a Proveedores al hacer click en 'Ir a Proveedores' desde Modelo sin Proveedores", () => {
     renderApp(<Settings onClose={() => {}} />)
 

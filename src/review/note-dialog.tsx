@@ -153,13 +153,13 @@ export function NoteDialog({
               <NoteBody
                 draft={draft}
                 titleWrap={wrapTitle}
-                titleSize="text-5xl! leading-tight! font-semibold!"
+                titleSize="text-5xl! max-sm:text-xl! leading-tight! font-semibold!"
               />
               <div className="mt-10 flex items-center justify-end gap-4 border-t pt-6 md:justify-between">
                 <span className="hidden text-xs text-muted-foreground md:block">
                   {marked ? (
                     <>
-                      Listo — <Kbd>→</Kbd> para la siguiente
+                      Listo · <Kbd>→</Kbd> para la siguiente
                     </>
                   ) : (
                     <>

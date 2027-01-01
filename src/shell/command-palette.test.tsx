@@ -88,7 +88,7 @@ function setup(
     onClose,
     onOverlay,
     onEnterFocus,
-    input: () => screen.getByPlaceholderText(/Buscar acción/),
+    input: () => screen.getByPlaceholderText("Buscar"),
   }
 }
 

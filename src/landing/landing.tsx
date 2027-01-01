@@ -225,15 +225,12 @@ export function Landing() {
           <section id="habitos" className="border-t border-border py-16 sm:py-20">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <span className="font-mono text-xs text-muted-foreground">01 · HÁBITOS</span>
+                <span className="font-mono text-xs text-muted-foreground">Hábitos</span>
                 <h2 className="mt-2 text-2xl font-normal tracking-tight text-foreground">
                   Tus hábitos, en la misma pantalla
                 </h2>
               </div>
-              <div className="flex items-end gap-3">
-                <span className="font-mono text-2xs text-muted-foreground">14 días</span>
-                <DailyBars days={complianceDays} />
-              </div>
+              <DailyBars days={complianceDays} />
             </div>
 
             <HabitOverlayContext.Provider value={overlayActions}>
@@ -280,9 +277,7 @@ export function Landing() {
           <section id="notebooks" className="border-t border-border py-16 sm:py-20">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <span className="font-mono text-xs text-muted-foreground">
-                  02 · NOTEBOOKS Y NOTA
-                </span>
+                <span className="font-mono text-xs text-muted-foreground">Notebooks y nota</span>
                 <h2 className="mt-2 text-2xl font-normal tracking-tight text-foreground">
                   Escribí sin distraerte. El progreso se calcula solo.
                 </h2>
@@ -352,7 +347,7 @@ export function Landing() {
             <div className="flex flex-col items-start justify-between gap-6 rounded-2xl bg-hero p-7 shadow-hero sm:flex-row sm:items-center sm:px-10 sm:py-9 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.07)]">
               <div>
                 <h2 className="text-2xl font-normal tracking-tight text-foreground dark:font-light">
-                  Empezá hoy, sin fricción.
+                  Volvé a leer lo que ya escribiste.
                 </h2>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   Sin contraseñas. Sin cuenta obligatoria.

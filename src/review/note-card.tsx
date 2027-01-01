@@ -59,7 +59,7 @@ export function NoteCard({
         <Heading className="mb-2.5 line-clamp-2 min-h-[2lh] text-display text-pretty max-md:min-h-0 max-md:text-2xl">
           {note && (note.title || "(sin título)")}
         </Heading>
-        <p className="line-clamp-5 min-h-[5lh] max-w-[70ch] text-muted-foreground max-md:min-h-0 max-md:line-clamp-4">
+        <p className="line-clamp-5 min-h-[5lh] whitespace-pre-line max-w-[70ch] text-muted-foreground max-md:min-h-0 max-md:line-clamp-4">
           {note && (docToPlainText(note.content) || <em>Nota sin contenido todavía.</em>)}
         </p>
       </div>

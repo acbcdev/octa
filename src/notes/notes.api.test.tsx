@@ -93,3 +93,37 @@ test("el guardado de la nota saliente no marca 'guardado' en la nota recién abi
   await flushQueries()
   expect(result.current.savedAt).toBeNull()
 })
+
+test("un guardado que falla se reintenta hasta que entra", async () => {
+  vi.mocked(store.save).mockRejectedValueOnce(new Error("500"))
+  const { result } = setup({ id: "n1" })
+  await flushQueries()
+  act(() => result.current.onTitleChange("Sin red"))
+  await act(() => vi.advanceTimersByTimeAsync(800))
+  await flushQueries()
+  expect(result.current.unsaved).toBe(true)
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(store.save).toHaveBeenCalledTimes(2)
+  await flushQueries()
+  expect(store.save).toHaveBeenLastCalledWith("notes", {
+    id: "n1",
+    title: "Sin red",
+    content: expect.anything(),
+  })
+  expect(result.current.unsaved).toBe(false)
+})
+
+test("un reintento nunca pisa el texto más nuevo, aunque se cambie de nota", async () => {
+  vi.mocked(store.save).mockRejectedValueOnce(new Error("500"))
+  const { result, rerender } = setup({ id: "n1" })
+  await flushQueries()
+  act(() => result.current.onTitleChange("viejo"))
+  await act(() => vi.advanceTimersByTimeAsync(800))
+  act(() => result.current.onTitleChange("nuevo"))
+  rerender({ id: "n2", open: true })
+  await act(() => vi.advanceTimersByTimeAsync(2000))
+  const titles = vi
+    .mocked(store.save)
+    .mock.calls.map(([, input]) => (input as { title: string }).title)
+  expect(titles).toEqual(["viejo", "nuevo"])
+})

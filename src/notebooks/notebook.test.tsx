@@ -355,3 +355,17 @@ test("el menú ⋯ de la fila abre las acciones de la nota", async () => {
   })
   expect(await screen.findByRole("menuitem", { name: "Focus" })).toBeInTheDocument()
 })
+
+test("below lg the note index starts closed and the Agent stays one click away", async () => {
+  const width = window.innerWidth
+  window.innerWidth = 900
+  try {
+    renderNotebook()
+    expect(await screen.findByRole("button", { name: "Mostrar panel" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Ir a Agente" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar panel" }))
+    expect(screen.getByRole("button", { name: "Ocultar panel" })).toBeInTheDocument()
+  } finally {
+    window.innerWidth = width
+  }
+})

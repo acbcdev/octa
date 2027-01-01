@@ -7,7 +7,8 @@ import * as Sentry from "@sentry/react"
 import { toast } from "sonner"
 import { App } from "@/app"
 import { ErrorBoundary } from "@/core/components/error-boundary"
-import { initSentry, initWebAnalytics, onMutationError } from "@/core/lib/report"
+import { initSentry, initWebAnalytics, onMutationError, watchConnection } from "@/core/lib/report"
+import { storageMode } from "@/core/store/mode"
 import "@/index.css"
 
 initSentry()
@@ -43,11 +44,18 @@ document.addEventListener("mouseover", (e) => {
 
 // El onError de mutations va acá y no hook por hook: son seis mutations y ninguna necesita
 // un mensaje propio.
+// The local store needs no network: without this, React Query holds its reads and writes offline.
+const local = storageMode() === "local"
 const queryClient = new QueryClient({
+  defaultOptions: local
+    ? { queries: { networkMode: "always" }, mutations: { networkMode: "always" } }
+    : undefined,
   mutationCache: new MutationCache({
     onError: onMutationError,
   }),
 })
+
+if (!local) watchConnection(queryClient)
 
 // Hooks de React 19: cubren todos los boundaries desde un lugar (el ErrorBoundary atrapa y
 // window.onerror nunca lo ve). Sin init, Sentry es no-op.

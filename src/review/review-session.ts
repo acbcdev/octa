@@ -17,6 +17,8 @@ export type ReviewSession = {
   readonly card: ReviewCard | null
   readonly openNote: Note | undefined
   readonly isLoading: boolean
+  // Set when the current note failed to load; calling it tries again.
+  readonly retry: (() => void) | null
   readonly position: string // "i / vistas" | "" si vistas ≤ 1 o done
   readonly index: number
   readonly length: number
@@ -100,7 +102,13 @@ export function useReviewSession(): ReviewSession {
   // El snapshot trae las notas sin `content`: el documento de la que se está mirando se pide
   // aparte con keepPrevious, y sólo el siguiente se prefetchea (sin tocar vistas). El dialog sólo
   // usa la nota real (`openNote`), nunca el placeholder.
-  const { data: full, isPlaceholderData } = useNote(item?.id, { keepPrevious: true })
+  const {
+    data: full,
+    isPlaceholderData,
+    isError,
+    refetch,
+  } = useNote(item?.id, { keepPrevious: true })
+  const retry = item && isError ? () => void refetch() : null
   useNote(queue[index + 1]?.id)
   const openNote = isPlaceholderData ? undefined : full
 
@@ -151,6 +159,7 @@ export function useReviewSession(): ReviewSession {
     card,
     openNote,
     isLoading,
+    retry,
     position,
     index,
     length: queue.length,

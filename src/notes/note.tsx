@@ -3,16 +3,15 @@ import { useNavigate, useParams } from "react-router-dom"
 import { useHotkeys } from "react-hotkeys-hook"
 import { ArrowLeft } from "lucide-react"
 import { NoteSkeleton } from "@/shell/skeletons"
+import { LoadError } from "@/core/components/load-error"
 import { NoteActions } from "@/notes/note-actions"
 import { Button } from "@/core/ui/button"
-import { Kbd } from "@/core/ui/kbd"
-import { alt, mod } from "@/core/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { ItemIcon } from "@/core/components/icon"
 import { useNoteDraft } from "@/notes/notes.api"
 import { NoteBody } from "@/notes/note-body"
-import { dayOf } from "@/core/lib/day"
+import { shortDay } from "@/core/lib/day"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { EMPTY_READ_STATS, readStats } from "@/core/store/derive"
 
@@ -34,7 +33,7 @@ export function NoteEditor({
   autoFocusTitle?: boolean
 }) {
   const draft = useNoteDraft(id)
-  const { note, isLoading, title, savedAt, getDoc } = draft
+  const { note, isLoading, loadFailed, retry, unsaved, title, savedAt, getDoc } = draft
   const { data: notebooks = [] } = useNotebooks()
   const { data: stats = EMPTY_READ_STATS } = useSnapshot((s) => readStats(s))
   const [confirming, setConfirming] = useState(false)
@@ -51,6 +50,7 @@ export function NoteEditor({
   ])
 
   if (isLoading) return <NoteSkeleton />
+  if (loadFailed) return <LoadError onRetry={retry} />
   if (!note) return <p className="p-8 text-muted-foreground">Nota no encontrada.</p>
 
   const notebook = notebooks.find((c) => c.id === note.notebook_id)
@@ -59,7 +59,7 @@ export function NoteEditor({
 
   return (
     <div
-      className={`fade-in mx-auto flex min-h-full max-w-read flex-col px-4 sm:px-8 md:max-w-note md:px-20 ${focus ? "py-16" : "pt-6 pb-16"}`}
+      className={`fade-in mx-auto flex min-h-full max-w-read flex-col px-4 sm:px-8 md:max-w-note lg:px-20 ${focus ? "py-16" : "pt-6 pb-16"} ${embedded && !focus ? "md:max-lg:pt-14" : ""}`}
     >
       {!focus && (
         <NoteHeader
@@ -82,28 +82,12 @@ export function NoteEditor({
             <>
               {count === 0
                 ? "Sin repasos"
-                : `${count} ${count === 1 ? "repaso" : "repasos"} · último ${dayOf(reads?.last)}`}
-              {savedAt && ` · guardado ${savedAt}`}
+                : `${count} ${count === 1 ? "repaso" : "repasos"} · último ${shortDay(reads?.last)}`}
+              {savedAt && !unsaved && ` · guardado ${savedAt}`}
             </>
           )
         }
       />
-
-      {!focus && (
-        <p className="pt-10 text-center text-xs text-muted-foreground">
-          <span className="max-md:hidden">
-            <Kbd>{mod("Shift+F")}</Kbd> focus mode
-            {embedded && (
-              <>
-                {" "}
-                · <Kbd>{alt("J")}</Kbd>/<Kbd>{alt("K")}</Kbd> entre notas
-              </>
-            )}{" "}
-            ·{" "}
-          </span>
-          autosave activado
-        </p>
-      )}
     </div>
   )
 }

@@ -1,4 +1,6 @@
-import { Button } from "@/core/ui/button"
+import { Card } from "@/core/ui/card"
+import type { Note, Notebook } from "@/core/types/database"
+import { NoteCard } from "@/review/note-card"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
 import { useTheme } from "@/core/hooks/use-theme"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
@@ -6,27 +8,51 @@ import { useCurrency } from "@/investments/currency"
 import { RadiusPicker, ThemeSegment } from "@/settings/controls"
 import { Block, Group, Page, Row } from "@/settings/ui"
 
-// Vista previa: usa los mismos tokens que la app, así que tema y radio se ven reflejados al instante.
+const noop = () => {}
+// SAFETY: NoteCard sólo lee id, title y content de la nota, y name e icon del notebook.
+const DEMO_NOTE = {
+  id: "preview",
+  title: "Closures",
+  content: {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          {
+            type: "text",
+            text: "Una closure es una función que recuerda el scope donde nació, aunque ese scope ya haya terminado de ejecutarse.",
+          },
+        ],
+      },
+    ],
+  },
+} as unknown as Note
+const DEMO_NOTEBOOK = { name: "JavaScript", icon: null } as Notebook
+
+// Vista previa: la card de Repaso real (como el landing), así no se desincroniza de la app.
 function Preview() {
   return (
-    <div className="rounded-xl bg-background p-6 ring-1 ring-foreground/10">
-      <div className="mx-auto max-w-lg">
-        <p className="eyebrow">Clase 12 · JavaScript</p>
-        <h3 className="mt-1 text-xl font-semibold tracking-tight">Closures</h3>
-        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
-          Una closure es una función que recuerda el scope donde nació, aunque ese scope ya haya
-          terminado de ejecutarse.
-        </p>
-        <div className="mt-3 rounded-lg bg-muted p-3 font-mono text-sm">
-          const next = makeCounter()
+    // Sin las alturas reservadas de la cola: el selector de radio tiene que verse junto a la card.
+    <div
+      inert
+      className="rounded-xl bg-background p-4 ring-1 ring-foreground/10 [&_h2]:min-h-0 [&_h2+p]:min-h-0"
+    >
+      <Card className="relative rounded-2xl bg-hero py-5 shadow-hero">
+        <div className="w-full px-5">
+          <NoteCard
+            note={DEMO_NOTE}
+            notebook={DEMO_NOTEBOOK}
+            position=""
+            headingAs="h2"
+            onOpen={noop}
+            onOpenExpanded={noop}
+            onPrev={noop}
+            onNext={noop}
+            isFirst={false}
+          />
         </div>
-        <div className="mt-4 flex gap-2">
-          <Button size="sm">Marcar leída</Button>
-          <Button size="sm" variant="outline">
-            Saltar
-          </Button>
-        </div>
-      </div>
+      </Card>
     </div>
   )
 }
@@ -43,10 +69,10 @@ export function AppearancePage() {
         </Block>
       </Group>
       <Group title="Tema">
-        <Row label="Modo" desc="Se guarda en este navegador.">
+        <Row label="Modo">
           <ThemeSegment dark={dark} onToggle={toggleTheme} />
         </Row>
-        <Row label="Radio de borde" desc="Qué tan redondeadas son las cards, inputs y menús." stack>
+        <Row label="Radio de borde" stack>
           <RadiusPicker />
         </Row>
       </Group>

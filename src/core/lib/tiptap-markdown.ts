@@ -171,13 +171,13 @@ function plainInline(nodes: Node[] = []): string {
 }
 
 // Extracto sin formato (tarjetas de Repaso: note-card y flashcard-card): a diferencia de
-// blocks(), separa bloques con un espacio en vez de "\n\n" y no aplica marks — pensado para
-// una línea truncada por CSS o un texto plano sin estructura.
+// blocks(), separa bloques e ítems de lista con un salto de línea y no aplica marks — pensado
+// para un texto recortado por CSS (con `white-space: pre-line`).
 function plainBlock(node: Node): string {
   switch (node.type) {
     case "bulletList":
     case "orderedList":
-      return (node.content ?? []).map((item) => plainBlocks(item.content ?? [])).join(" ")
+      return (node.content ?? []).map((item) => plainBlocks(item.content ?? [])).join("\n")
     case "blockquote":
     case NODE.callout:
     case NODE.details:
@@ -201,7 +201,7 @@ function plainBlocks(nodes: Node[]): string {
 }
 
 export function docToPlainText(doc: TiptapDoc): string {
-  return plainBlocks((doc.content as Node[]) ?? [])
+  return ((doc.content as Node[]) ?? []).map(plainBlock).filter(Boolean).join("\n")
 }
 
 // Último grupo = Ecuación inline con la regla de pandoc: sin espacio tras el `$` de apertura ni
