@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { store } from "@/core/store"
+import type { NoteInput } from "@/core/store/types"
 import { notifyExternalWrite } from "@/core/lib/snapshot"
 import { AgentChat } from "@/core/agent/agent-chat"
 import {
@@ -32,9 +33,11 @@ export function getAgentChat(): AgentChat {
     },
     getApproval: () => parseApprovalLevel(localStorage.getItem(APPROVAL_KEY)),
     getSkills: () => activeSkills,
-    onWrite: () => {
+    onWrite: (ops) => {
       void activeQueryClient?.invalidateQueries()
-      notifyExternalWrite()
+      notifyExternalWrite(
+        ops.filter((op) => op.entity === "notes").flatMap((op) => (op.after as NoteInput).id ?? []),
+      )
     },
   }))
 }
