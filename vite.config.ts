@@ -16,6 +16,15 @@ export default defineConfig({
       disable: !!process.env.SENTRY_UPLOAD_DISABLED,
     }),
     {
+      // Modo de prueba (docs/testing-mode.md): solo en `pnpm dev`, el build no lo incluye.
+      name: "testing-mode",
+      apply: "serve",
+      transformIndexHtml: {
+        order: "pre",
+        handler: (html) => html.replace("/src/main.tsx", "/src/testing/boot.ts"),
+      },
+    },
+    {
       name: "remove-deploy-sourcemaps",
       apply: "build",
       writeBundle: {

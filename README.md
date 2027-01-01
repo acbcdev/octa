@@ -33,6 +33,7 @@ cp .env.example .env
 ```bash
 pnpm typecheck      # tsc -b
 pnpm test           # unit tests (bun test)
+pnpm sim            # simulates days of use without a screen, with seeds (docs/testing-mode.md)
 pnpm lint           # oxlint --deny-warnings
 pnpm format:check   # formatting check (oxfmt src scripts e2e)
 pnpm build          # typecheck + production build
@@ -108,6 +109,7 @@ Most internal docs are currently written in Spanish:
 - [`skills/octa-mcp/SKILL.md`](./skills/octa-mcp/SKILL.md) — external Agent Skill for safely using the 11 tools.
 - [`supabase/functions/mcp/README.md`](./supabase/functions/mcp/README.md) — Edge Function architecture and local verification.
 - [`docs/adr/0030-mcp-remoto-oauth-supabase.md`](./docs/adr/0030-mcp-remoto-oauth-supabase.md) — remote MCP decision record.
+- [`docs/testing-mode.md`](./docs/testing-mode.md) — testing mode for agents: direct links to states, seeds, controllable clock, and headless runs.
 - [`docs/ui-principles.md`](./docs/ui-principles.md) and [`docs/design-system.md`](./docs/design-system.md) — design system and UI principles.
 
 ## License
