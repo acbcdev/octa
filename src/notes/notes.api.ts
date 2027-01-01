@@ -15,9 +15,11 @@ import { useLatest } from "@/core/hooks/use-latest"
 import {
   onExternalWrite,
   reconcileSnapshot,
+  SNAPSHOT_KEY,
   useSnapshot,
   useSnapshotMutation,
 } from "@/core/lib/snapshot"
+import type { Snapshot } from "@/core/store/types"
 import type { Note, TiptapDoc } from "@/core/types/database"
 
 const EMPTY_DOC: TiptapDoc = { type: "doc", content: [] }
@@ -64,7 +66,8 @@ export function useNote(id: string | undefined, { keepPrevious = false } = {}) {
       const full = await store.note(id!)
       // Text the server has not confirmed yet wins over what it returns.
       const draft = pending.get(id!)
-      return draft ? { ...full, title: draft.title, content: draft.content } : full
+      const title = draft?.title ?? renaming.get(id!) ?? full.title
+      return { ...full, title, content: draft?.content ?? full.content }
     },
     placeholderData: keepPrevious ? keepPreviousData : undefined,
   })
@@ -96,6 +99,27 @@ type NoteSave = { id: string; title: string; content: TiptapDoc }
 const pending = new Map<string, NoteSave>()
 const NOTE_SAVE = "note-save"
 
+// Requests that write one note go out one at a time: two in flight can land in the other order, and
+// the older title or body would win (docs/tla/NoteDraft.tla).
+const writing = new Map<string, Promise<unknown>>()
+function inTurn<T>(id: string, write: () => Promise<T>): Promise<T> {
+  const before = writing.get(id)
+  const run = before ? before.then(write, write) : write()
+  const done = () => {
+    if (writing.get(id) === run) writing.delete(id)
+  }
+  writing.set(id, run)
+  run.then(done, done)
+  return run
+}
+
+// A read sent before a write answers with the old text, and invalidating alone does not stop it once
+// the note is closed.
+function rereadNote(qc: QueryClient, id: string) {
+  qc.cancelQueries({ queryKey: ["note", id] })
+  qc.invalidateQueries({ queryKey: ["note", id] })
+}
+
 // Autosave that keeps retrying until the server confirms. Saves of one note run in order (scope)
 // and a save replaced by newer text does nothing. Resolves to whether this text was written.
 function saveNote(qc: QueryClient, input: NoteSave) {
@@ -106,11 +130,12 @@ function saveNote(qc: QueryClient, input: NoteSave) {
     .build<boolean, Error, NoteSave, unknown>(qc, {
       mutationKey: [NOTE_SAVE, input.id],
       scope: { id: `${NOTE_SAVE}:${input.id}` },
-      mutationFn: async () => {
-        if (!isLatest()) return false
-        await store.save("notes", input)
-        return true
-      },
+      mutationFn: () =>
+        inTurn(input.id, async () => {
+          if (!isLatest()) return false
+          await store.save("notes", input)
+          return true
+        }),
       retry: (failures) => {
         if (failures === 0)
           toast.error("No se guardó la nota. Se reintenta sola; no cierres Octa.", {
@@ -129,7 +154,7 @@ function saveNote(qc: QueryClient, input: NoteSave) {
         if (!written || !isLatest()) return
         pending.delete(input.id)
         toast.dismiss(NOTE_SAVE)
-        qc.invalidateQueries({ queryKey: ["note", input.id] })
+        rereadNote(qc, input.id)
         reconcileSnapshot(qc)
       },
     })
@@ -144,17 +169,36 @@ function useUnsavedNote(id: string | undefined) {
   }).some(Boolean)
 }
 
+// Titles on their way to the server: a note opened meanwhile must start from the new one.
+const renaming = new Map<string, string>()
+
+function retitle(qc: QueryClient, id: string, title: string) {
+  const draft = pending.get(id)
+  if (draft) draft.title = title
+  qc.setQueryData<Note>(["note", id], (prev) => (prev ? { ...prev, title } : prev))
+  notifyNoteTitle(id, title)
+}
+
 // Renombra una nota sin releer su contenido (escritura parcial) y sincroniza el título en el
 // borrador abierto de esa nota sin remontar el Editor ni descartar tipeo pendiente del cuerpo.
 export function useRenameNote() {
   const qc = useQueryClient()
   return useSnapshotMutation(
-    ({ id, title }: { id: string; title: string }) => store.save("notes", { id, title }),
+    ({ id, title }: { id: string; title: string }) =>
+      inTurn(id, () => store.save("notes", { id, title })),
     {
+      // Now and not on success: a save queued or typed meanwhile must not put the old title back.
+      onStart: ({ id, title }) => {
+        renaming.set(id, title)
+        retitle(qc, id, title)
+      },
+      onError: (_e, { id, title }) => {
+        if (renaming.get(id) === title) renaming.delete(id)
+        // The snapshot is already back to the title the server has.
+        const old = qc.getQueryData<Snapshot>(SNAPSHOT_KEY)?.notes.find((n) => n.id === id)
+        if (old) retitle(qc, id, old.title)
+      },
       sow: (snap, { id, title }) => {
-        // A save still queued must not put the old title back.
-        const draft = pending.get(id)
-        if (draft) draft.title = title
         if (!snap) return snap
         return {
           ...snap,
@@ -162,9 +206,8 @@ export function useRenameNote() {
         }
       },
       onSuccess: (_r, { id, title }) => {
-        notifyNoteTitle(id, title)
-        qc.setQueryData<Note>(["note", id], (prev) => (prev ? { ...prev, title } : prev))
-        qc.invalidateQueries({ queryKey: ["note", id] })
+        if (renaming.get(id) === title) renaming.delete(id)
+        rereadNote(qc, id)
       },
     },
   )
@@ -256,7 +299,8 @@ export function useNoteDraft(id: string | undefined, open = true) {
   // dato fresco antes de remontar el Editor, que solo lee `content` al montar.
   useEffect(() => {
     if (!id) return
-    return onExternalWrite(async () => {
+    return onExternalWrite(async (noteIds) => {
+      if (!noteIds.includes(id)) return
       clearTimeout(timer.current)
       timer.current = undefined
       pending.delete(id)

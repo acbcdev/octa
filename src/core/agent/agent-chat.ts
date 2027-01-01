@@ -34,7 +34,8 @@ export type AgentChatDeps = {
   resolveModel: () => LanguageModel | Promise<LanguageModel>
   getApproval?: () => ApprovalLevel
   getSkills?: () => EffectiveSkill[]
-  onWrite?: () => void
+  // Ops that reached the Store; empty when the turn wrote nothing.
+  onWrite?: (ops: Op[]) => void
   now?: () => Date
 }
 
@@ -624,7 +625,7 @@ export class AgentChat {
         if (this.abort === ctl) this.abort = null
         this.emit()
       }
-      this.deps.onWrite?.()
+      this.deps.onWrite?.(turnApplied)
     }
   }
 
@@ -690,7 +691,7 @@ export class AgentChat {
       this.error = null
     }
     this.emit()
-    this.deps.onWrite?.()
+    this.deps.onWrite?.(applied)
   }
 
   discard = () => {
@@ -703,6 +704,7 @@ export class AgentChat {
     const token = this.threadToken
     const top = this.undoStack.at(-1)
     if (!top) return { status: "empty" }
+    let written: Op[] = []
     try {
       if (!force) {
         const labels = await changedSince(
@@ -716,20 +718,21 @@ export class AgentChat {
           return { status: "changed", labels }
         }
       }
-      const { error } = await applyOps(this.deps.store, top.undo)
+      const { applied, error } = await applyOps(this.deps.store, top.undo)
+      written = applied
       if (error !== undefined) throw error
       if (this.threadToken !== token) return { status: "undone" }
       this.undoStack.pop()
       this.blocked = null
       this.emit()
-      this.deps.onWrite?.()
+      this.deps.onWrite?.(written)
       return { status: "undone" }
     } catch (e) {
       if (this.threadToken === token) {
         this.fail(e, false)
         this.emit()
       }
-      this.deps.onWrite?.()
+      this.deps.onWrite?.(written)
       return { status: "empty" }
     }
   }
