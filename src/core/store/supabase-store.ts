@@ -45,6 +45,13 @@ async function marketList<T>(body: object): Promise<T[]> {
   return data
 }
 
+// PGRST205 = la tabla no existe: la app se publicó antes de correr su migración. Sin Gastos (0024) el
+// resto funciona igual; cualquier otro error no se tapa.
+function emptyIfMissing(error: { code?: string }): never[] {
+  if (error.code === "PGRST205") return []
+  throw error
+}
+
 export function supabaseStore(): Store {
   return {
     mode: "supabase",
@@ -147,27 +154,38 @@ export function supabaseStore(): Store {
     // propio waterfall de React Query.
     async snapshot(): Promise<Snapshot> {
       const supabase = getSupabase()
-      const [notebooks, notes, reads, habits, habitLog, assets, operations] = await Promise.all([
-        supabase.from("notebooks").select("*").is("deleted_at", null),
-        // Sin `content`: es el 99% del peso y sólo lo necesita la nota abierta.
-        supabase
-          .from("notes")
-          .select("id, title, notebook_id, position, kind, created_at, updated_at")
-          .is("deleted_at", null),
-        supabase.from("read_log").select("note_id, read_at, grade"),
-        supabase.from("habits").select("*").is("deleted_at", null),
-        supabase.from("habit_log").select("habit_id, day, amount, target"),
-        supabase.from("assets").select("*").is("deleted_at", null),
-        allRows((from, to) =>
+      const [notebooks, notes, reads, habits, habitLog, assets, operations, accounts, movements] =
+        await Promise.all([
+          supabase.from("notebooks").select("*").is("deleted_at", null),
+          // Sin `content`: es el 99% del peso y sólo lo necesita la nota abierta.
           supabase
-            .from("operations")
-            .select("*")
-            .is("deleted_at", null)
-            // Sin un orden único, dos páginas pueden repetir o saltear filas.
-            .order("id")
-            .range(from, to),
-        ),
-      ])
+            .from("notes")
+            .select("id, title, notebook_id, position, kind, created_at, updated_at")
+            .is("deleted_at", null),
+          supabase.from("read_log").select("note_id, read_at, grade"),
+          supabase.from("habits").select("*").is("deleted_at", null),
+          supabase.from("habit_log").select("habit_id, day, amount, target"),
+          supabase.from("assets").select("*").is("deleted_at", null),
+          allRows((from, to) =>
+            supabase
+              .from("operations")
+              .select("*")
+              .is("deleted_at", null)
+              // Sin un orden único, dos páginas pueden repetir o saltear filas.
+              .order("id")
+              .range(from, to),
+          ),
+          supabase.from("accounts").select("*").is("deleted_at", null),
+          allRows((from, to) =>
+            supabase
+              .from("movements")
+              .select("*")
+              .is("deleted_at", null)
+              .order("id")
+              .range(from, to),
+          ).catch(emptyIfMissing),
+        ])
+      if (accounts.error) emptyIfMissing(accounts.error)
       const failed = [notebooks, notes, reads, habits, habitLog, assets].find((r) => r.error)
       if (failed?.error) throw failed.error
       return {
@@ -178,6 +196,8 @@ export function supabaseStore(): Store {
         habitLog: habitLog.data ?? [],
         assets: assets.data ?? [],
         operations,
+        accounts: accounts.data ?? [],
+        movements,
       }
     },
 
@@ -201,7 +221,8 @@ export function supabaseStore(): Store {
       const { id: givenId, ...values } = input as { id?: string } & Record<string, unknown>
       // Alta con id del cliente: el id viaja en la fila y deja de ser edición.
       const id = opts?.create ? undefined : givenId
-      const row = opts?.create && givenId ? { ...values, id: givenId } : values
+      const row: Record<string, unknown> =
+        opts?.create && givenId ? { ...values, id: givenId } : values
 
       if (entity === "habit_log") {
         // Upsert sobre la clave natural (habit_id, day) — el unique de la migración 0010.
@@ -233,8 +254,10 @@ export function supabaseStore(): Store {
       const { error } = id
         ? await table.update(row as never).eq("id", id)
         : await table.insert(row as never)
-      if (error) throw error
-      return undefined as WriteResult[E]
+      // Una notificación ya guardada (o borrada después) choca con su clave: no hay nada que hacer.
+      const repeated = error?.code === "23505" && entity === "movements" && !!values.capture_key
+      if (error && !repeated) throw error
+      return (entity === "movements" ? !repeated : undefined) as WriteResult[E]
     },
 
     // Borrado lógico: nunca DELETE (ADR 0002). Borrar un notebook no toca sus notas.

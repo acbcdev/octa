@@ -13,6 +13,7 @@ export const GROUPS: [string, [string, string][]][] = [
       ["N", "Nuevo notebook"],
       ["G luego H", "Ir a Hoy"],
       ["G luego I", "Ir a Inversiones"],
+      ["G luego E", "Ir a Gastos"],
       ["G luego 1-9", "Ir al notebook N del sidebar (9 = el último)"],
       ["Esc", "Cerrar / salir"],
     ],
@@ -51,6 +52,13 @@ export const GROUPS: [string, [string, string][]][] = [
       ["J / K  ·  ← / →", "Moverse entre Activos"],
       ["I", "Importar"],
       ["R", "Actualizar precios"],
+    ],
+  ],
+  [
+    "Gastos",
+    [
+      ["N", "Agregar movimiento"],
+      ["← / →", "Mes anterior / siguiente"],
     ],
   ],
   [

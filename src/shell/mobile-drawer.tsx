@@ -10,6 +10,7 @@ import {
   Pin,
   PinOff,
   Plus,
+  Receipt,
   RotateCcw,
   Settings as SettingsIcon,
   Sun,
@@ -107,6 +108,13 @@ export function MobileDrawer({
               <ChartNoAxesColumn className="size-5" />
               Inversiones
               {local && <Badge className="ml-auto">Requiere cuenta</Badge>}
+            </NavLink>
+            <NavLink
+              to={ROUTES.expenses}
+              className="flex h-11 shrink-0 items-center gap-3 rounded-pill px-3 text-base text-muted-foreground active:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
+            >
+              <Receipt className="size-5" />
+              Gastos
             </NavLink>
             {groups.map(
               ([label, list, isPinned]) =>

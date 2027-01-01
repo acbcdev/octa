@@ -143,6 +143,9 @@ export function seedSnapshot(seed: Partial<Snapshot> = {}) {
   if (seed.habits !== undefined) {
     localStorage.setItem(PREFIX + "habits", JSON.stringify(seed.habits))
   }
+  for (const table of ["accounts", "movements"] as const) {
+    if (seed[table]) localStorage.setItem(PREFIX + table, JSON.stringify(seed[table]))
+  }
   if (seed.habitLog !== undefined) {
     const rows = seed.habitLog.map((r) => ({
       id: crypto.randomUUID(),

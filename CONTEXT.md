@@ -45,8 +45,8 @@ Nivel medio (ver `docs/adr/0005-frontend-stack.md`):
   navegador). Ninguna pantalla importa `supabase-js`. **Sin ORM** (ADR 0006) — `Store` no genera
   SQL ni mapea entidades. Ver ADR 0011.
 - **Derivación:** funciones puras sobre el `Snapshot`, compartidas por los dos adapters:
-  `src/core/store/derive.ts`, y las de Inversiones (Posición, ganancia, portafolio) en
-  `src/investments/`. Las pantallas no piden tablas: piden hechos derivados.
+  `src/core/store/derive.ts`, las de Inversiones (Posición, ganancia, portafolio) en
+  `src/investments/` y las de Gastos (saldo, total del mes) en `src/expenses/`. Las pantallas no piden tablas: piden hechos derivados.
 - **Tokens + "monocromo + una señal"** (ADR 0023), sin Storybook. Las guías visuales viven en `docs/ui-principles.md`
   (keyboard-first, nota grande, chrome mínimo).
 
@@ -101,7 +101,7 @@ Notas de licencia/tier:
 | **Recordatorio diario** | El aviso local, uno por día y a una hora global **por device**, de que queda algún hábito `good` de `period:day` sin cumplir (incluida la Meta de lectura). Los `bad`, semanales y mensuales no cuentan. Apagado por default. No confundir con `days` ni con la Alarma del Cronómetro (ADR 0029). |
 | **Día de atribución (`startedDay`)** | El día LOCAL en que un Cronómetro **arrancó** (`dayKey(new Date(startedAt))`), congelado al `startTimer`. TODO el `elapsed` se acredita a ese día — pausar 00:19 tras arrancar 23:59 escribe en el día de ayer. Nunca se parte a medianoche, sin cap de 24h. La base del upsert es la fila de `startedDay` y el auto-finish se evalúa contra el período que lo contiene. |
 | **Store** | El seam de datos (`src/core/store/`). Seis métodos, no uno por query: el adapter trae filas y las escribe, nada más. Decir **Store** y **adapter**, no "repositorio", "servicio" ni "cliente". |
-| **Snapshot** | Lo que devuelve `store.snapshot()`: todas las filas VIVAS de las 7 tablas, con las notas **sin `content`**. Es la única query de lectura de la app — todo lo demás es un `select` sobre esto. |
+| **Snapshot** | Lo que devuelve `store.snapshot()`: todas las filas VIVAS de las 9 tablas, con las notas **sin `content`**. Es la única query de lectura de la app — todo lo demás es un `select` sobre esto. |
 | **Derivación** | Las funciones puras (`derive.ts`; las de Inversiones en `src/investments/`) que convierten un `Snapshot` en hechos del dominio (cola de repaso, página de notebooks, retención, racha, Posición). Las comparten los dos adapters: una regla, un lugar. |
 | **Modo local** | El adapter que corre entero en el navegador (`localStorage`), sin cuenta y sin red. **Excluyente**, no offline-first: o Supabase o local, nunca los dos, sin sync (ADR 0011). |
 | **Outline** | El rail de headings al margen derecho de una nota: ticks siempre visibles + panel de títulos al hover, marca la sección actual y salta al click. No decir "TOC", "índice" ni "minimapa". Vive en el `Editor`, así aparece en las 3 superficies que renderizan una nota (Nota standalone, Nota en curso, dialog de Repaso). Ver `docs/adr/0007-outline-desde-el-dom.md`. |
@@ -121,6 +121,10 @@ Notas de licencia/tier:
 | **Chequeo Graham** | Cinco condiciones sí/no sobre una empresa: ganancias positivas 10 años seguidos, ganancias que crecieron al menos un tercio en 10 años, activos corrientes ≥ 2× pasivos corrientes, dividendos pagados 10 años seguidos, y P/E × P/B ≤ 22,5. Complementa la valoración; no es una señal de compra ni un puntaje de calidad. |
 | **Valor razonable** | Estimación de cuánto vale una acción según **su propia historia**: promedio de dos métodos (ganancias y caja libre por acción, promedio de 3 años × el múltiplo mediano sobre esa misma base), siempre con ambos números a la vista. Bancos y aseguradoras usan solo ganancias; con pérdidas es "no calculable"; crypto no tiene. Es una referencia, no una señal de compra. |
 | **Mercado general** | La sección de Inversiones que dice cómo está el mercado, sin atarla al país del usuario. Tres vistas: *General* (S&P 500, Nasdaq, Nikkei 225, oro, petróleo, VIX, tasa del bono de EE. UU. a 10 años y dólar contra una canasta de monedas, no la TRM), *Sectores* (los de la bolsa de EE. UU., más autos, semiconductores y cripto, ordenados por lo que subieron) y *Cripto* (miedo y codicia, Bitcoin, Ethereum y Solana). Un rango (1, 3 o 6 meses, 1 o 5 años) vale para toda la sección. No son Activos: no se compran ni se siguen. Bolsas, sectores y criptos dicen *Cerca del máximo*, *Corrección* (10% o más bajo el máximo del último año) o *Mercado bajista* (20% o más); el VIX, *Calma*, *Tensión* (desde 20) o *Miedo* (desde 30); la codicia, las cinco clases de Alternative.me. Es una referencia, no una señal de compra. |
+| **Gastos** | El módulo de plata de todos los días (`src/expenses/`, ADR 0034): Cuentas y Movimientos, con el total del mes por categoría. Cada moneda se suma aparte, sin convertir. No lleva cobros recurrentes ni presupuestos, y no se cruza con Inversiones. |
+| **Cuenta** | De dónde sale o a dónde entra la plata: un banco, el efectivo, una tarjeta de crédito (saldo inicial negativo = se debe). Su saldo se deriva: inicial + Movimientos, uno por moneda. Borrarla no borra sus Movimientos. |
+| **Movimiento** | Un `gasto`, un `ingreso` o una `transferencia` entre dos Cuentas, en su día. Una transferencia no cuenta como gasto. La Cuenta puede faltar en los otros dos. |
+| **Captura de Google Wallet** | El APK guarda las notificaciones de pago de Google Wallet y octa las vuelve Movimientos al abrirse. La clave (`capture_key`) evita repetirlas, aun si el Movimiento se borró. Un pago rechazado no entra; un reembolso es un ingreso. |
 | **Margen de seguridad** | Distancia entre el precio y el Valor razonable. Da la etiqueta: *Barata* (precio 20% o más por debajo), *Justa*, *Cara* (20% o más por encima). Si los dos métodos darían etiquetas distintas no hay ninguna: se ve la de cada método. |
 | **Riesgo** | Números de un Activo para comparar, sin límites ni etiquetas: *peso* (parte del valor del portafolio, sin el efectivo, igual que en Hoy), *mayor caída* (del máximo al cierre más bajo que le siguió, por cierres diarios desde 2016 o desde que cotiza), *deuda de largo plazo* en años de caja libre (promedio de 3 años; no en bancos ni aseguradoras) y *acciones en circulación* contra las de hace 5 años. Crypto tiene sólo los dos primeros. |
 | **Paleta fija (8)** | Los únicos 8 colores del editor — gris, marrón, naranja, amarillo, verde, azul, violeta, rojo — para texto (Color mark) y fondo (Highlight mark). Sin hex picker ni colores custom: los popovers ofrecen las 8 fichas + "Quitar". Como Notion. |
@@ -159,6 +163,12 @@ assets(id, user_id, symbol, name, kind, price, price_currency, price_source, pri
 operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, fee, rate, reason, import_key, deleted_at, created_at)
   -- Operación. type: 'buy' | 'sell' (quantity + price) | 'dividend' (amount).
   -- rate: Tasa de compra · import_key: clave de Importación, unique por usuario incluso borrada.
+
+accounts(id, user_id, name, currency, initial, cards, deleted_at, created_at)
+  -- Cuenta. initial: Saldo inicial · cards: últimos 4 dígitos de las tarjetas que pagan desde acá.
+movements(id, user_id, type, day, amount, currency, account_id, to_account_id, to_amount, to_currency, category, description, card, capture_key, deleted_at, created_at)
+  -- Movimiento. type: 'expense' | 'income' | 'transfer' (to_*: la Cuenta que recibe).
+  -- category: texto libre, sin tabla propia · capture_key: notificación de origen, unique por usuario incluso borrada.
 ```
 
 - RLS en todas las tablas: `auth.uid() = user_id`.
@@ -169,7 +179,7 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
   alternativas descartadas están en `docs/adr/0009-habit-log-por-dia-y-target-congelado.md` — no
   "unificarlas".
 
-## Las 4 pantallas
+## Las 5 pantallas
 
 1. **Hoy** — la que abre 2–3×/día (`G H`): header (racha, meta del día), tiles de hábito, la sección
    de Inversiones (sólo con Operaciones y con cuenta) y
@@ -187,6 +197,8 @@ operations(id, user_id, asset_id, type, day, quantity, price, amount, currency, 
    ganancia, y al lado el detalle con sus gráficos y sus Operaciones. El gráfico de "Todo" es el
    **costo** en el tiempo con el valor de hoy: octa no guarda precios pasados, así que no dibuja el
    valor de otros días. `N` agrega un Activo. Requiere cuenta.
+5. **Gastos** (`/expenses`, ADR 0034) — el total del mes por categoría, las Cuentas con su saldo y los
+   Movimientos por día. `N` agrega un Movimiento; `←`/`→` cambian de mes. Anda en modo local.
 
 El límite sigue vigente para cualquier otra feature.
 

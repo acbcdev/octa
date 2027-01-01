@@ -1,4 +1,5 @@
 import type {
+  Account,
   Asset,
   Database,
   Notebook,
@@ -6,6 +7,7 @@ import type {
   Habit,
   HabitLog,
   ImportedOperation,
+  Movement,
   Note,
   SkillRow,
   NoteKind,
@@ -62,6 +64,9 @@ export type Snapshot = {
   // Inversiones: vacíos en modo local, que no las soporta.
   assets: Asset[]
   operations: Operation[]
+  // Gastos.
+  accounts: Account[]
+  movements: Movement[]
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -72,6 +77,8 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   habitLog: [],
   assets: [],
   operations: [],
+  accounts: [],
+  movements: [],
 }
 
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
@@ -136,7 +143,15 @@ export type Writable =
   | "habit_log"
   | "assets"
   | "operations"
-export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations"
+  | "accounts"
+  | "movements"
+export type SoftDeletable =
+  | "notebooks"
+  | "notes"
+  | "habits"
+  | "operations"
+  | "accounts"
+  | "movements"
 
 export type NotebookInput = {
   id?: string
@@ -182,6 +197,10 @@ export type OperationInput = Omit<
   "user_id" | "import_key" | "deleted_at" | "created_at"
 >
 
+export type AccountInput = Partial<Pick<Account, "id" | "name" | "currency" | "initial" | "cards">>
+// Con `capture_key` (viene de una notificación), guardar dos veces lo mismo no hace nada la segunda.
+export type MovementInput = Partial<Omit<Movement, "user_id" | "deleted_at" | "created_at">>
+
 export type WriteInput = {
   notebooks: NotebookInput
   notes: NoteInput
@@ -190,6 +209,8 @@ export type WriteInput = {
   habit_log: HabitDayInput
   assets: AssetInput
   operations: OperationInput
+  accounts: AccountInput
+  movements: MovementInput
 }
 
 // Sólo `notes` devuelve la fila: el editor navega a la nota recién creada sin volver a pedirla
@@ -202,6 +223,9 @@ export type WriteResult = {
   habit_log: void
   assets: void
   operations: void
+  accounts: void
+  // false = su `capture_key` ya estaba guardada, aunque el Movimiento se haya borrado.
+  movements: boolean
 }
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }

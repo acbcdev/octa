@@ -13,6 +13,7 @@ import {
   Pin,
   PinOff,
   Plus,
+  Receipt,
   RotateCcw,
   Search,
   Sun,
@@ -200,6 +201,14 @@ export function Sidebar({
                   <ChartNoAxesColumn />
                   <span>Inversiones</span>
                   {local && <Badge className="ml-auto">Requiere cuenta</Badge>}
+                </NavLink>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild className={`${ROW} ${ACTIVE} transition-none`}>
+                <NavLink to={ROUTES.expenses}>
+                  <Receipt />
+                  <span>Gastos</span>
                 </NavLink>
               </SidebarMenuButton>
             </SidebarMenuItem>

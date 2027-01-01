@@ -31,6 +31,8 @@ const snap = (
   habitLog,
   assets: [],
   operations: [],
+  accounts: [],
+  movements: [],
 })
 
 describe("planNotifications", () => {

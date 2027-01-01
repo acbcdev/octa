@@ -11,6 +11,7 @@ export const ROUTES = {
   chat: "/chat/:id",
   investments: "/investments",
   investmentsAsset: "/investments/:assetId?",
+  expenses: "/expenses",
   habits: "/habits",
 } as const
 

@@ -1,6 +1,15 @@
 import { hasSupabaseEnv } from "@/core/lib/supabase"
 import { setStorageMode } from "@/core/store/mode"
-import type { Notebook, Habit, HabitLog, Note, ReadLog, SkillRow } from "@/core/types/database"
+import type {
+  Account,
+  Movement,
+  Notebook,
+  Habit,
+  HabitLog,
+  Note,
+  ReadLog,
+  SkillRow,
+} from "@/core/types/database"
 import type {
   AuthUser,
   Snapshot,
@@ -41,6 +50,8 @@ type Tables = {
   habits: Habit
   habit_log: HabitLog
   skills: SkillRow
+  accounts: Account
+  movements: Movement
 }
 
 function read<K extends keyof Tables>(table: K): Tables[K][] {
@@ -109,6 +120,17 @@ const DEFAULTS = {
     period: "day",
     days: null,
     tracks: null,
+  },
+  accounts: { initial: 0, cards: [] },
+  movements: {
+    account_id: null,
+    to_account_id: null,
+    to_amount: null,
+    to_currency: null,
+    category: null,
+    description: "",
+    card: null,
+    capture_key: null,
   },
 } as const
 
@@ -300,6 +322,8 @@ export function localStore(): Store {
         })),
         assets: [],
         operations: [],
+        accounts: live(read("accounts")),
+        movements: live(read("movements")),
       }
     },
 
@@ -346,7 +370,7 @@ export function localStore(): Store {
         return undefined as WriteResult[E]
       }
 
-      const table = entity as "notebooks" | "notes" | "habits"
+      const table = entity as "notebooks" | "notes" | "habits" | "accounts" | "movements"
       const rows = read(table)
 
       if (id && !opts?.create) {
@@ -359,6 +383,10 @@ export function localStore(): Store {
         )
         return undefined as WriteResult[E]
       }
+
+      // El unique de la migración 0024: también cuentan los borrados.
+      if (values.capture_key && read("movements").some((m) => m.capture_key === values.capture_key))
+        return false as WriteResult[E]
 
       const base = {
         id: id ?? crypto.randomUUID(),
@@ -373,6 +401,7 @@ export function localStore(): Store {
         table === "notes" ? { ...base, updated_at: now() } : base
       ) as Tables[typeof table]
       write(table, [...rows, row])
+      if (entity === "movements") return true as WriteResult[E]
       // Sólo `notes` devuelve la fila (ADR 0008); el resto no la necesita.
       return (entity === "notes" ? row : undefined) as WriteResult[E]
     },

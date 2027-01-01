@@ -304,6 +304,68 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["operations"]["Insert"]>
         Relationships: []
       }
+      // Gastos (migración 0024). Los clientes OAuth no tienen acceso.
+      accounts: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          currency: string // ISO 4217
+          initial: number // Saldo inicial; negativo = se debe
+          cards: string[] // últimos 4 dígitos
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          name: string
+          currency: string
+          initial?: number
+          cards?: string[]
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["accounts"]["Insert"]>
+        Relationships: []
+      }
+      movements: {
+        Row: {
+          id: string
+          user_id: string
+          type: "expense" | "income" | "transfer"
+          day: string // date, sin hora
+          amount: number // siempre positivo: el signo lo da `type`
+          currency: string // ISO 4217
+          account_id: string | null
+          // Sólo en una transferencia. `to_*` en null = llegó lo mismo que salió.
+          to_account_id: string | null
+          to_amount: number | null
+          to_currency: string | null
+          category: string | null
+          description: string
+          card: string | null // los 4 dígitos que nombraba la notificación
+          capture_key: string | null // null = cargado a mano
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          type: "expense" | "income" | "transfer"
+          day: string
+          amount: number
+          currency: string
+          account_id?: string | null
+          to_account_id?: string | null
+          to_amount?: number | null
+          to_currency?: string | null
+          category?: string | null
+          description?: string
+          card?: string | null
+          capture_key?: string | null
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["movements"]["Insert"]>
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
@@ -349,6 +411,8 @@ export type Habit = Database["public"]["Tables"]["habits"]["Row"]
 export type SkillRow = Database["public"]["Tables"]["skills"]["Row"]
 export type Asset = Database["public"]["Tables"]["assets"]["Row"]
 export type Operation = Database["public"]["Tables"]["operations"]["Row"]
+export type Account = Database["public"]["Tables"]["accounts"]["Row"]
+export type Movement = Database["public"]["Tables"]["movements"]["Row"]
 export type HabitLog = Database["public"]["Tables"]["habit_log"]["Row"]
 export type NotebookProgress =
   Database["public"]["Functions"]["notebook_progress"]["Returns"][number]
