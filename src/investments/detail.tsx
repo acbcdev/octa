@@ -19,6 +19,7 @@ import type { Portfolio } from "@/investments/portfolio"
 import type { Money, Statement } from "@/investments/position"
 import { colombiaDay, TRM_SOURCE, type Trm } from "@/investments/trm"
 import { TradesChart } from "@/investments/trades-chart"
+import { Risk } from "@/investments/risk-view"
 import { Valuation } from "@/investments/valuation-view"
 
 // Las cuentas de un Activo, o de todo el portafolio cuando no se pasa ninguno.
@@ -82,6 +83,7 @@ export function Detail({
           {trm.day !== colombiaDay(new Date()) && ` del ${shortDay(`${trm.day}T12:00`)}`}
         </p>
       )}
+      {asset && <Risk asset={asset} portfolio={portfolio} />}
       {/* Una crypto no tiene resultados que valorar. */}
       {asset?.kind === "stock" && (
         <div className="mt-8">

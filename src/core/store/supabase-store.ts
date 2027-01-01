@@ -4,6 +4,7 @@ import type { Note } from "@/core/types/database"
 import type {
   AssetMatch,
   AssetQuote,
+  Drawdown,
   MarketRefresh,
   OAuthClient,
   Snapshot,
@@ -275,6 +276,11 @@ export function supabaseStore(): Store {
 
     quoteAssets: (assets) =>
       marketList<AssetQuote>({ quotes: assets.map(({ symbol, kind }) => ({ symbol, kind })) }),
+
+    async assetDrawdown({ symbol, kind }) {
+      const [found] = await marketList<Drawdown>({ drawdown: { symbol, kind } })
+      return found ?? null
+    },
 
     // La carpeta tiene que ser el user_id: es lo que exige la policy de storage (migración 0004).
     async uploadNotebookIcon(file) {

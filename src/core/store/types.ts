@@ -81,6 +81,16 @@ export type MarketRefresh = { updated: number; failed: string[] }
 export type AssetMatch = Pick<Asset, "symbol" | "name" | "kind">
 export type AssetQuote = Pick<Asset, "symbol" | "kind"> & { price: number; change: number }
 
+// La mayor caída de un Activo desde un máximo hasta el cierre más bajo que le siguió.
+export type Drawdown = {
+  // En %, de 0 a 100.
+  drop: number
+  from: string
+  to: string
+  // El primer cierre que se miró.
+  since: string
+}
+
 // Las tablas a las que se escribe. `read_log` no está en `SoftDeletable` a propósito: es
 // append-only, un repaso es un hecho absoluto (CONTEXT.md). `habit_log` tampoco: desmarcar es
 // `amount = 0`, no borrar (ADR 0009).
@@ -242,6 +252,8 @@ export type Store = {
   // no tiene cotización no vuelve.
   searchAssets(query: string): Promise<AssetMatch[]>
   quoteAssets(assets: Pick<Asset, "symbol" | "kind">[]): Promise<AssetQuote[]>
+  // null = no hay historia que mirar.
+  assetDrawdown(asset: Pick<Asset, "symbol" | "kind">): Promise<Drawdown | null>
 
   uploadNotebookIcon(file: Blob): Promise<string>
   // Imagen pegada en el editor de notas: URL pública (Supabase, bucket 'notes-images') o data

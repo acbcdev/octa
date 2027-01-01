@@ -1,8 +1,9 @@
 // Alpaca (acciones: último precio y splits, ticket 01) y Binance (crypto). Cada función devuelve el
 // dato completo o tira: nunca un precio sin sus splits.
-import type { AssetMatch, AssetQuote } from "@/core/store/types"
+import type { AssetMatch, AssetQuote, Drawdown } from "@/core/store/types"
 import type { Asset, Split } from "@/core/types/database"
 import { assetSymbol } from "@/investments/import"
+import { deepestDrop, type Close } from "@/investments/risk"
 
 export type Quote = Pick<Asset, "price" | "price_currency" | "price_source"> & { splits?: Split[] }
 
@@ -76,23 +77,33 @@ const alpacaTicker = (symbol: string) => symbol.replace("-", ".")
 
 // Cierres mensuales sin ajustar desde 2016, por mes "YYYY-MM": el ajuste por split se hace al derivar.
 export async function monthlyCloses(symbol: string, sources: Sources) {
+  const closes = await stockCloses(symbol, { timeframe: "1Month", adjustment: "raw" }, sources)
+  return new Map(closes.map(([day, close]) => [day.slice(0, 7), close]))
+}
+
+const SINCE = "2016-01-01"
+
+async function stockCloses(
+  symbol: string,
+  options: { timeframe: "1Month" | "1Day"; adjustment: "raw" | "split" },
+  sources: Sources,
+): Promise<Close[]> {
   type Bars = { bars: Record<string, { t: string; c: number }[] | undefined> }
   const ticker = alpacaTicker(symbol)
   const range = new URLSearchParams({
     symbols: ticker,
-    timeframe: "1Month",
-    start: "2016-01-01",
-    adjustment: "raw",
+    ...options,
+    start: SINCE,
     limit: "10000",
   })
-  const closes = new Map<string, number>()
+  const closes: Close[] = []
   for (;;) {
     const page = await getJson<Bars & { next_page_token: string | null }>(
       sources,
       `${ALPACA}/v2/stocks/bars?${range}`,
       alpacaHeaders(sources),
     )
-    for (const bar of page.bars[ticker] ?? []) closes.set(bar.t.slice(0, 7), bar.c)
+    for (const bar of page.bars[ticker] ?? []) closes.push([bar.t.slice(0, 10), bar.c])
     if (!page.next_page_token) return closes
     range.set("page_token", page.next_page_token)
   }
@@ -118,7 +129,8 @@ export async function stockQuote(symbol: string, now: Date, sources: Sources): P
 }
 
 // El host de sólo datos de mercado: api.binance.com rechaza pedidos desde algunas regiones.
-const BINANCE = "https://data-api.binance.vision/api/v3/ticker"
+const BINANCE_API = "https://data-api.binance.vision/api/v3"
+const BINANCE = `${BINANCE_API}/ticker`
 
 export async function cryptoQuote(symbol: string, sources: Sources): Promise<Quote> {
   // Contadas 1:1 como USD (spec): contra USDT no hay par que consultar.
@@ -133,6 +145,39 @@ export async function cryptoQuote(symbol: string, sources: Sources): Promise<Quo
     price_currency: "USDT",
     price_source: "Binance",
   }
+}
+
+const STABLE = new Set(["USDT", "USDC"])
+// Binance da hasta 1.000 velas por pedido.
+const CANDLES = 1000
+
+async function cryptoCloses(symbol: string, sources: Sources): Promise<Close[]> {
+  const closes: Close[] = []
+  let start = Date.parse(SINCE)
+  for (;;) {
+    const page = await getJson<[openTime: number, ...prices: string[]][]>(
+      sources,
+      `${BINANCE_API}/klines?symbol=${encodeURIComponent(symbol)}USDT&interval=1d&startTime=${start}&limit=${CANDLES}`,
+    )
+    for (const [openTime, , , , close] of page)
+      closes.push([new Date(openTime).toISOString().slice(0, 10), positive(close, "Binance")])
+    if (page.length < CANDLES) return closes
+    start = page.at(-1)![0] + DAY
+  }
+}
+
+// La mayor caída por cierres diarios, desde 2016 o desde que cotiza. No se guarda: se pide al abrir el
+// Activo.
+export async function assetDrawdown(
+  { symbol, kind }: Pick<Asset, "symbol" | "kind">,
+  sources: Sources,
+): Promise<Drawdown | null> {
+  if (kind === "stock")
+    return deepestDrop(
+      await stockCloses(symbol, { timeframe: "1Day", adjustment: "split" }, sources),
+    )
+  // Contadas 1:1 como USD: no hay par que mirar.
+  return STABLE.has(symbol) ? null : deepestDrop(await cryptoCloses(symbol, sources))
 }
 
 // Bolsas de EE. UU. como las nombra Yahoo; fuera queda lo OTC, que Alpaca no cotiza.

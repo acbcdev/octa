@@ -31,6 +31,9 @@ Function** (`supabase/functions/market`) que la app llama detrás del `Store`.
   pedidos por segundo de la SEC.
 - **Contacto para la SEC.** El User-Agent sale del secreto `SEC_USER_AGENT`; lo elige el dueño del
   proyecto. Sin él no se le pide nada a la SEC y la respuesta nombra lo que faltó.
+- **Mayor caída.** Con `{ drawdown: { symbol, kind } }` la función lee los cierres diarios del Activo desde 2016
+  (Alpaca, ajustados por split; Binance, en páginas de 1.000) y devuelve sólo la caída. Se pide al abrir el
+  Activo y no se guarda: así no hace falta otra columna.
 
 La **TRM** es pública, sin key y con CORS, así que la app y el MCP la leen directo con `trmOn(día)`
 (`src/investments/trm.ts`):

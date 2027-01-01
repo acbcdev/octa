@@ -22,7 +22,7 @@ import {
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
 import { Excluded, FOCUS } from "@/investments/overview"
-import { held, type Holding, type Portfolio } from "@/investments/portfolio"
+import { held, weights, type Holding, type Portfolio } from "@/investments/portfolio"
 import { keepKeys, TodayList } from "@/investments/today-list"
 import { TodayMap } from "@/investments/today-map"
 import { TodayScatter } from "@/investments/today-scatter"
@@ -121,7 +121,7 @@ function rowsOf(holdings: Holding[], cur: Cur): Row[] {
       ? [{ asset, value: p.value[cur], gain: p.total[cur], cost: p.cost[cur], paid: p.bought[cur] }]
       : [],
   )
-  const whole = known.reduce((n, r) => n + r.value, 0)
+  const weight = weights(holdings)
   return known
     .filter((r) => r.value > 0)
     .map(({ asset, value, gain, cost, paid }) => ({
@@ -129,7 +129,7 @@ function rowsOf(holdings: Holding[], cur: Cur): Row[] {
       value,
       gain,
       pct: paid > 0 ? (gain / paid) * 100 : null,
-      weight: (value / whole) * 100,
+      weight: weight.get(asset.id) ?? 0,
       need: Math.max(0, (cost / value - 1) * 100),
     }))
     .toSorted((a, b) => b.value - a.value)

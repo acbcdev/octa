@@ -67,6 +67,11 @@ function fiscalYears(gaap: Gaap): Omit<FiscalYear, "close">[] {
   const assetsCurrent = balance(["AssetsCurrent"])
   const liabilitiesCurrent = balance(["LiabilitiesCurrent"])
 
+  const longTermDebt = balance(["LongTermDebt"])
+  // Sin el total se suman sus dos partes: lo que vence después del año y lo que vence en él.
+  const debtLater = balance(["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"])
+  const debtNow = balance(["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"])
+
   const ends = [...new Set([...netIncome.keys(), ...eps.keys()])].toSorted()
   return ends.map((end) => {
     const value = (map: Map<string, Filed>) => map.get(end)?.val ?? null
@@ -74,12 +79,16 @@ function fiscalYears(gaap: Gaap): Omit<FiscalYear, "close">[] {
     const income = value(netIncome)
     // Sin acciones diluidas se deducen de la ganancia. Con una EPS cercana a cero el redondeo de la
     // EPS pesa demasiado.
-    const count =
-      shares.get(end) ??
-      (perShare && income !== null && Math.abs(perShare.val) >= 0.1
+    const deduced =
+      perShare && income && Math.abs(perShare.val) >= 0.1
         ? { val: income / perShare.val, filed: perShare.filed }
-        : null)
+        : null
+    // Algunas las presentan en millones sin decirlo (McDonald's): lejos de las deducidas, no sirven.
+    const reported = shares.get(end)
+    const times = reported && deduced ? reported.val / deduced.val : 1
+    const count = (times > 0.1 && times < 10 ? reported : null) ?? deduced
     const total = paid.get(end)
+    const later = value(debtLater)
     return {
       end,
       eps: perShare ?? null,
@@ -94,6 +103,10 @@ function fiscalYears(gaap: Gaap): Omit<FiscalYear, "close">[] {
       equity: value(equity),
       assetsCurrent: value(assetsCurrent),
       liabilitiesCurrent: value(liabilitiesCurrent),
+      // Un total en cero no manda sobre una parte que no lo es.
+      debt:
+        value(longTermDebt) ||
+        (later === null ? value(longTermDebt) : later + (value(debtNow) ?? 0)),
     }
   })
 }

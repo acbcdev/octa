@@ -54,6 +54,8 @@ const CIKS: Record<string, number> = { AAPL: 320193 }
 const FACTS: Record<string, Facts> = { AAPL: apple.facts["us-gaap"] }
 const SIC: Record<string, string> = { AAPL: "3571" }
 
+const DAY_MS = 86_400_000
+
 // Un cierre mensual por mes desde 2016, distinto en cada uno para saber cuál se tomó.
 const BARS = Array.from({ length: 12 * 11 }, (_, i) => {
   const month = new Date(Date.UTC(2016, i, 1))
@@ -108,6 +110,19 @@ function world({
         bars: { [symbol]: second ? BARS.slice(60) : BARS.slice(0, 60) },
         next_page_token: second ? null : "p2",
       })
+    }
+    if (url.pathname.endsWith("/klines")) {
+      // 1.000 velas por pedido: con 1.500 días hacen falta dos.
+      const start = Math.max(Number(url.searchParams.get("startTime")), Date.parse("2017-08-17"))
+      const first = (start - Date.parse("2017-08-17")) / DAY_MS
+      return Response.json(
+        Array.from({ length: Math.min(1000, 1500 - first) }, (_, i) => {
+          const day = first + i
+          // Sube hasta 200, cae a 50 pasada la primera página, y se recupera.
+          const close = day === 900 ? "200" : day === 1100 ? "50" : "100"
+          return [Date.parse("2017-08-17") + day * DAY_MS, "1", "1", "1", close, "9"]
+        }),
+      )
     }
     if (url.host === "data-api.binance.vision") {
       const pair = url.searchParams.get("symbol")!
@@ -531,4 +546,65 @@ Deno.test("market: cotiza con el cambio del día y omite lo que no llega o no es
     ["AAPL", 110, 10, []],
   )
   assert.ok(requests.every((r) => !r.url.includes("sip")))
+})
+
+Deno.test("market: la mayor caída junta todas las páginas y no toca la base", async () => {
+  const { call, requests, saved } = world()
+  const ask = async (symbol: string, kind: string) =>
+    await (await call("good", { drawdown: { symbol, kind } })).json()
+
+  // Las velas son diarias: 900 y 1.100 días después de la primera.
+  assert.deepEqual(await ask("BTC", "crypto"), [
+    { drop: 75, from: "2020-02-03", to: "2020-08-21", since: "2017-08-17" },
+  ])
+  assert.deepEqual(await ask("USDT", "crypto"), [])
+
+  // Los cierres de prueba sólo suben.
+  const [found] = await ask("AAPL", "stock")
+  assert.deepEqual([found.drop, found.since], [0, "2016-01-01"])
+  const [daily] = bars(requests)
+  assert.ok(daily.url.includes("timeframe=1Day") && daily.url.includes("adjustment=split"))
+  assert.deepEqual(saved, {})
+})
+
+Deno.test("market: si falla la historia lo dice en vez de dar una caída a medias", async () => {
+  const { call } = world({ down: ["klines"] })
+  assert.equal((await call("good", { drawdown: { symbol: "BTC", kind: "crypto" } })).status, 502)
+})
+
+Deno.test("market: la deuda es el total o la suma de sus partes, y las acciones en millones se corrigen", async () => {
+  const ends = ["2024-12-31", "2025-12-31"]
+  const usd = (val: number) => ({ units: tenK(ends, val) })
+  const { call, saved } = world({
+    assets: [stock("a", "TOTAL", ago(1), null), stock("b", "PARTS", ago(1), null)],
+    companies: {
+      TOTAL: {
+        facts: {
+          NetIncomeLoss: usd(8_000_000_000),
+          EarningsPerShareDiluted: { units: { "USD/shares": tenK(ends, 10).USD } },
+          // McDonald's presenta 716,4 por 716,4 millones.
+          WeightedAverageNumberOfDilutedSharesOutstanding: {
+            units: { shares: tenK(ends, 800).USD },
+          },
+          LongTermDebt: usd(90),
+          LongTermDebtNoncurrent: usd(70),
+        },
+        sic: "5812",
+      },
+      PARTS: {
+        facts: {
+          NetIncomeLoss: usd(1),
+          LongTermDebtNoncurrent: usd(70),
+          LongTermDebtCurrent: usd(5),
+        },
+        sic: "5812",
+      },
+    },
+  })
+
+  await call("good")
+
+  const last = (id: string) => companyOf(saved, id).years.at(-1)!
+  assert.deepEqual([last("a").debt, last("a").shares!.val], [90, 800_000_000])
+  assert.equal(last("b").debt, 75)
 })
