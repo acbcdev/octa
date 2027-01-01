@@ -53,7 +53,10 @@ describe("exportBackup", () => {
     expect(Object.keys(backup).toSorted()).toEqual([
       "accounts",
       "assets",
+      "due",
       "exportedAt",
+      "goalLog",
+      "goals",
       "habitLog",
       "habits",
       "movements",
@@ -61,6 +64,7 @@ describe("exportBackup", () => {
       "notes",
       "operations",
       "reads",
+      "saved",
     ])
     expect(Number.isNaN(Date.parse(backup.exportedAt))).toBe(false)
     expect(backup.notebooks).toHaveLength(1)

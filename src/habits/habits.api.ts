@@ -94,31 +94,31 @@ function applyHabitLogWrite(log: HabitLogRow[], writes: HabitLogRow[]): HabitLog
   return next
 }
 
-// Puente entre `sow` (onMutate, síncrono sobre cache fresco) y `mutationFn`: evita recalcular el
-// delta dos veces (mutate → sow → fn) cuando un solo `scope: "period"` escribe varias filas.
-const plannedWrites = new WeakMap<SetDayInput, HabitDayInput[][]>()
-
 // El ÚNICO camino de escritura del log: se escriben las filas planificadas sobre `(habit_id, day)`.
 // El +1 del tile, el toggle de un check, el panel (día y período) y la pausa del cronómetro pasan
 // todos por acá. `value = 0` deja la fila en cero: no se borra nada.
 // `sow` lee el cache más fresco en el instante del mutate, así dos taps rápidos suman 2 y un
-// fallo en cualquier fila de un período revierte todo el snapshot en un solo rollback (ADR 0008).
+// fallo en cualquier fila de un período revierte toda la escritura en un solo rollback (ADR 0008).
+//
+// Each row is an absolute amount, so a write planned from a stale log erases other taps. `scope`
+// sends one write at a time, and the rows are planned at that moment from what the server has
+// confirmed (docs/tla/HabitTaps.tla). Writing the same row twice is harmless: a dropped request is
+// retried. A local write has no network to wait for.
 export function useSetDay() {
   return useSnapshotMutation(
     async (input: SetDayInput, snap) => {
-      const queue = plannedWrites.get(input)
-      const rows = queue?.shift() ?? planHabitLogWrite(snap?.habitLog ?? [], input)
-      for (const r of rows) await store.save("habit_log", r)
+      for (const r of planHabitLogWrite(snap?.habitLog ?? [], input)) {
+        await store.save("habit_log", r)
+      }
     },
     {
-      sow: (snap, input) => {
-        if (!snap) return snap
-        const rows = planHabitLogWrite(snap.habitLog, input)
-        const queue = plannedWrites.get(input) ?? []
-        queue.push(rows)
-        plannedWrites.set(input, queue)
-        return { ...snap, habitLog: applyHabitLogWrite(snap.habitLog, rows) }
-      },
+      scope: { id: "habit-log" },
+      retry: store.mode === "local" ? false : 4,
+      sow: (snap, input) =>
+        snap && {
+          ...snap,
+          habitLog: applyHabitLogWrite(snap.habitLog, planHabitLogWrite(snap.habitLog, input)),
+        },
     },
   )
 }

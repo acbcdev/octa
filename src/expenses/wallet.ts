@@ -21,12 +21,18 @@ const SYMBOLS: Record<string, string> = {
   CA$: "CAD",
 }
 const SIGN = String.raw`US\$|U\$S|R\$|S\/|COP\$|MX\$|CA\$|[$€£]|\b[A-Z]{3}\b`
-const NUMBER = String.raw`\d(?:[\d.,'’\u00a0\u202f ]*\d)?`
+// Un espacio separa miles sólo delante de tres cifras: "$25.000 10:30" es un monto y una hora.
+const NUMBER = String.raw`\d{1,3}(?:['’\u00a0\u202f ]\d{3})+(?!\d)(?:[.,]\d{1,2}(?!\d))?|\d(?:[\d.,]*\d)?`
 const BEFORE = new RegExp(`(${SIGN})\\s*\\$?\\s*(${NUMBER})`, "u")
 const AFTER = new RegExp(`(${NUMBER})\\s*(${SIGN})`, "u")
 const CARD = /(?:[•·*.…x]\s*)+(\d{4})(?!\d)/iu
 // Un pago que no salió no es un gasto.
 const FAILED = /rechaz|declin|denied|denegad|fail|falló|no se pudo|couldn.t|unable/iu
+// Wallet también avisa promociones y saldos con un monto. Es un pago si nombra la tarjeta o lo dice así.
+const PAID = new RegExp(
+  String.raw`pagaste|pagou|compraste|you paid|(?:pago|compra|payment|purchase|reembolso|refund|devolución) (?:de|por|of|for) (?:${SIGN}|\d)`,
+  "iu",
+)
 const REFUND = /reembols|refund|devoluci/iu
 
 const KNOWN = new Set(Intl.supportedValuesOf("currency"))
@@ -62,12 +68,13 @@ export function readPayment({ title, text }: Pick<WalletNotice, "title" | "text"
   const plain = (line: string) => line.replace(CARD, "")
   const inText = findAmount(plain(text))
   const found = inText ?? findAmount(plain(title))
-  if (!found) return null
+  const card = CARD.exec(all)?.[1] ?? null
+  if (!found || (!card && !PAID.test(all))) return null
   return {
     ...found,
     type: REFUND.test(all) ? "income" : "expense",
     merchant: (inText ? title : text).trim(),
-    card: CARD.exec(all)?.[1] ?? null,
+    card,
   }
 }
 
@@ -105,4 +112,30 @@ export function toMovement(
     card,
     capture_key: notice.key,
   }
+}
+
+const REPOST_MS = 30_000
+// La clave termina en la hora que trae la notificación (WalletNotifications.kt).
+const splitKey = (key: string | null) => {
+  const [, id, at] = /^(.*)\|(\d+)$/u.exec(key ?? "") ?? []
+  return { id, at: Number(at) }
+}
+
+// Si Wallet reconstruye la notificación de un pago para actualizarla, Android le pone otra hora: la misma
+// notificación, con el mismo monto y a los segundos, es el mismo pago.
+export function isRepost(
+  payment: Pick<Movement, "capture_key" | "amount" | "currency">,
+  saved: Pick<Movement, "capture_key" | "amount" | "currency">[],
+): boolean {
+  const { id, at } = splitKey(payment.capture_key)
+  return saved.some((other) => {
+    const before = splitKey(other.capture_key)
+    return (
+      !!id &&
+      before.id === id &&
+      Math.abs(at - before.at) <= REPOST_MS &&
+      other.amount === payment.amount &&
+      other.currency === payment.currency
+    )
+  })
 }

@@ -1,4 +1,4 @@
-import { readPayment, toMovement } from "@/expenses/wallet"
+import { isRepost, readPayment, toMovement } from "@/expenses/wallet"
 import { account, movement } from "@/test/expenses"
 
 test.each([
@@ -12,6 +12,11 @@ test.each([
   ["MX$1,200.00 con BBVA …1234", 1200, "MXN", "1234"],
   ["R$ 9,90 com Nubank •••• 1234", 9.9, "BRL", "1234"],
   ["Pagaste $8.900", 8900, null, null],
+  ["Pago de $8.900 aprobado", 8900, null, null],
+  ["You paid $8.90", 8.9, null, null],
+  ["$25.000 10:30 con Visa •••• 1234", 25_000, null, "1234"],
+  ["$25 000 con Visa •••• 1234", 25_000, null, "1234"],
+  ["1 234 567,50 € con Visa •••• 1234", 1_234_567.5, "EUR", "1234"],
 ])("lee %j", (text, amount, currency, card) =>
   expect(readPayment({ title: "Éxito", text })).toEqual({
     type: "expense",
@@ -39,6 +44,9 @@ test.each([
   ["Éxito", "Pago rechazado: $25.000 con Visa •••• 1234"],
   ["Store", "$5.00 declined with Visa •••• 1234"],
   ["Vuelo AV 204", "Embarque en la puerta 12 a las 10:30"],
+  ["Promoción", "Gana $5.000 en tu próxima compra"],
+  ["Tarjeta de regalo", "Te quedan $10.000 en tu tarjeta de regalo"],
+  ["Recordatorio", "El pago de tu tarjeta vence mañana: $50.000"],
   ["Tarjeta de transporte", "Agrega tu tarjeta en 2 minutos"],
 ])("no es un pago: %j / %j", (title, text) => expect(readPayment({ title, text })).toBeNull())
 
@@ -70,3 +78,14 @@ test("sin una cuenta con esa tarjeta queda sin cuenta, en la moneda de siempre",
     card: "1234",
     currency: "COP",
   }))
+
+test("la misma notificación reconstruida a los segundos es el mismo pago; otra hora, otro monto u otra notificación, no", () => {
+  const none = { accounts: [], movements: [] }
+  const at = notice.at
+  const captured = (key: string, text = notice.text) => toMovement({ ...notice, key, text }, none)!
+  const saved = [captured(`0|wallet|7|${at}`)]
+  expect(isRepost(captured(`0|wallet|7|${at + 5000}`), saved)).toBe(true)
+  expect(isRepost(captured(`0|wallet|7|${at + 60_000}`), saved)).toBe(false)
+  expect(isRepost(captured(`0|wallet|8|${at + 5000}`), saved)).toBe(false)
+  expect(isRepost(captured(`0|wallet|7|${at + 5000}`, "$9 con Visa •••• 1234"), saved)).toBe(false)
+})

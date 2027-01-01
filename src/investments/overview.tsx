@@ -7,6 +7,7 @@ import { AssetLogo } from "@/investments/asset-logo"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
 import { useCurrency } from "@/investments/currency"
 import { MarketButton } from "@/investments/market-view"
+import { Excluded, FOCUS } from "@/investments/shared"
 import { heldText, money, percent, signed, tone } from "@/investments/format"
 import {
   held as isHeld,
@@ -21,7 +22,6 @@ import { VerdictTag } from "@/investments/valuation-view"
 export const ALL = "todo"
 export const MARKET = "mercado"
 
-export const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 const SELECTED = "aria-[current=true]:bg-card aria-[current=true]:shadow-card"
 // Barras monocromas: lo que vino del Activo y lo que vino del dólar (ADR 0023).
 const FILL = { asset: "bg-foreground", dollar: "bg-muted-foreground" }
@@ -314,11 +314,6 @@ function Breakdown({ total: { total } }: { total: Total }) {
       </dd>
     </dl>
   )
-}
-
-export function Excluded({ names }: { names: string[] }) {
-  if (names.length === 0) return null
-  return <span className="font-sans text-xs text-muted-foreground">sin {names.join(", ")}</span>
 }
 
 // Las dos partes se apilan hacia afuera si tienen el mismo signo, y a cada lado del cero si no.

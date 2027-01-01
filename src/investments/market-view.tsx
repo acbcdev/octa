@@ -15,6 +15,7 @@ import {
   Sparkline,
   HistoryChart,
 } from "@/investments/market-charts"
+import { MarketSkeleton } from "@/investments/market-skeleton"
 import { useMarketSeries } from "@/investments/market.api"
 
 const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -50,7 +51,7 @@ export function MarketButton({
   compact: boolean
   onSelect: () => void
 }) {
-  const { readings } = useReadings("general")
+  const { readings, isPending } = useReadings("general")
   const stocks = readings.find((r) => r.id === "sp500")
   const vix = readings.find((r) => r.id === "vix")
   return (
@@ -64,6 +65,12 @@ export function MarketButton({
       )}
     >
       <span className="mr-auto font-medium">Mercado</span>
+      {isPending && (
+        <>
+          <Skeleton className="h-3 w-26" />
+          <Skeleton className="h-3 w-10" />
+        </>
+      )}
       {stocks && (
         <span className="truncate text-muted-foreground">
           {stocks.name}{" "}
@@ -152,7 +159,7 @@ function Group({ group, range }: { group: MarketGroup; range: Range }) {
           {error}
         </p>
       )}
-      {isPending && <Skeleton className="mt-6 h-80 w-full" />}
+      {isPending && <MarketSkeleton group={group} />}
       {shown && (
         <>
           <div ref={chart} className="scroll-mt-6 pt-4">

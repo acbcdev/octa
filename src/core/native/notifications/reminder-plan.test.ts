@@ -31,6 +31,10 @@ const snap = (
   habitLog,
   assets: [],
   operations: [],
+  saved: [],
+  due: [],
+  goals: [],
+  goalLog: [],
   accounts: [],
   movements: [],
 })

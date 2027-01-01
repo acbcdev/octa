@@ -2,10 +2,14 @@ import { useMemo, useState, type ReactNode } from "react"
 import { useMatch, useNavigate } from "react-router-dom"
 import { route, ROUTES } from "@/routes"
 import {
+  Bookmark,
   Bot,
+  CalendarClock,
   ChartNoAxesColumn,
   Command as CommandIcon,
+  Flag,
   LogOut,
+  LayoutDashboard,
   Maximize2,
   Moon,
   PanelLeft,
@@ -18,7 +22,7 @@ import {
 } from "lucide-react"
 import { useAgentUi } from "@/agent/agent-ui-context"
 import { ItemIcon } from "@/core/components/icon"
-import { notebookJumps, sidebarNotebookGroups } from "@/shell/sidebar-groups"
+import { notebookJumps, useSidebarNotebookGroups } from "@/shell/sidebar-groups"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
 import { useTheme } from "@/core/hooks/use-theme"
 import { mod } from "@/core/lib/utils"
@@ -35,7 +39,6 @@ import {
 } from "@/core/ui/command"
 import { Kbd, KbdGroup } from "@/core/ui/kbd"
 import { useNotebooks } from "@/notebooks/notebooks.api"
-import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { useAllNoteRefs, useCreateNote } from "@/notes/notes.api"
 
 export type PaletteOverlay = "cheat" | "settings" | "habits-list" | "habits-new"
@@ -94,7 +97,7 @@ function usePaletteActions({
   const noteOpen = !!(inNote || inStandaloneNote)
 
   const { data: notebooks = [] } = useNotebooks()
-  const pinnedIds = usePinnedNotebookIds()
+  const groups = useSidebarNotebookGroups(notebooks)
   const { data: notes = [] } = useAllNoteRefs()
   const createNote = useCreateNote()
   const [collapsed, setCollapsed] = useSidebarCollapsed()
@@ -102,8 +105,7 @@ function usePaletteActions({
   const { open: agentOpen, toggle: toggleAgent } = useAgentUi()
 
   return useMemo(() => {
-    const { pinned, active, recent } = sidebarNotebookGroups(notebooks, pinnedIds)
-    const jumps = notebookJumps([...pinned, ...active, ...recent])
+    const jumps = notebookJumps(groups.flatMap((g) => g.notebooks))
     const notebookName = new Map(notebooks.map((c) => [c.id, c.name]))
     const jumpKey = new Map(jumps.map(([n, c]) => [c.id, `G ${n}`]))
 
@@ -130,6 +132,26 @@ function usePaletteActions({
       },
       {
         group: "Acciones",
+        label: "Nueva meta",
+        icon: <Flag />,
+        run: () => navigate(route.home({ newGoal: true })),
+      },
+      {
+        group: "Acciones",
+        label: "Agregar suscripción o fecha",
+        kbd: "S",
+        icon: <CalendarClock />,
+        run: () => navigate(route.home({ newDue: true })),
+      },
+      {
+        group: "Acciones",
+        label: "Guardar para ver luego",
+        kbd: "V",
+        icon: <Bookmark />,
+        run: () => navigate(route.home({ save: true })),
+      },
+      {
+        group: "Acciones",
         label: "Inversiones",
         kbd: "G I",
         hint: store.mode === "local" ? "requiere cuenta" : undefined,
@@ -142,6 +164,12 @@ function usePaletteActions({
         kbd: "G E",
         icon: <Receipt />,
         run: () => navigate(ROUTES.expenses),
+      },
+      {
+        group: "Acciones",
+        label: "Organizar Hoy",
+        icon: <LayoutDashboard />,
+        run: () => navigate(route.home({ arrange: true })),
       },
       ...(notebookId
         ? [
@@ -226,7 +254,7 @@ function usePaletteActions({
     ]
   }, [
     notebooks,
-    pinnedIds,
+    groups,
     notes,
     notebookId,
     noteOpen,

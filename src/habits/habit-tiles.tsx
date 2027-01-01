@@ -163,7 +163,7 @@ export function HabitTiles() {
           </EmptyHeader>
         </Empty>
       ) : view === "lista" ? (
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid gap-2 @2xl:grid-cols-2">
           {sorted.map((e) => (
             <HabitListRow key={e.h.id} {...props(e)} />
           ))}

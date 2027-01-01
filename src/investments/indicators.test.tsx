@@ -272,3 +272,15 @@ test("cambiar el rango cambia el gráfico, la tabla y la comparación, y sigue a
     (await detail.findByText("Codicia extrema", { selector: "dt" })).parentElement,
   ).toHaveTextContent("Codicia extrema9")
 })
+
+test("mientras carga, la forma de la vista ocupa su lugar y se va cuando llegan los datos", async () => {
+  let arrive = (_: MarketSeries[]) => {}
+  market.series = () => new Promise((resolve) => (arrive = resolve))
+  open("/investments/mercado")
+  const region = await screen.findByRole("region", { name: "Mercado" })
+  const blocks = () => region.querySelectorAll("[data-slot=skeleton]").length
+  expect(blocks()).toBeGreaterThan(INDICATORS.general.length)
+  arrive(SERIES)
+  await within(region).findByRole("button", { name: /^S&P 500/ })
+  expect(blocks()).toBe(0)
+})

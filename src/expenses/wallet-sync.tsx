@@ -8,7 +8,7 @@ import { onWalletNotice, removeWalletNotices, walletNotices } from "@/core/nativ
 import { store } from "@/core/store"
 import type { Snapshot } from "@/core/store/types"
 import { money } from "@/expenses/format"
-import { toMovement, type Captured } from "@/expenses/wallet"
+import { isRepost, toMovement, type Captured } from "@/expenses/wallet"
 import { ROUTES } from "@/routes"
 
 // Guarda como Movimientos los pagos que esperan en el teléfono. Lo que no se pudo guardar (sin red) y lo que
@@ -17,7 +17,7 @@ import { ROUTES } from "@/routes"
 // aunque no haya nada nuevo; un guardado que llegó sin respuesta aparece recién como repetido.
 export async function captureWallet(
   snap: Pick<Snapshot, "accounts" | "movements">,
-  settled = new Set<string>(),
+  settled = new Map<string, Captured>(),
 ): Promise<{ added: Captured[]; stale: boolean }> {
   const known = new Set(snap.movements.map((m) => m.capture_key))
   const added: Captured[] = []
@@ -28,9 +28,11 @@ export async function captureWallet(
       if (!known.has(notice.key) && !settled.has(notice.key)) {
         const movement = toMovement(notice, snap)
         if (!movement) continue
-        if (await store.save("movements", movement, { create: true })) added.push(movement)
-        settled.add(notice.key)
-        stale = true
+        if (!isRepost(movement, [...snap.movements, ...settled.values()])) {
+          if (await store.save("movements", movement, { create: true })) added.push(movement)
+          settled.set(notice.key, movement)
+          stale = true
+        }
       }
       done.push(notice.key)
     }
@@ -50,7 +52,7 @@ export function WalletSync() {
   useEffect(() => {
     let running = false
     let again = false
-    const settled = new Set<string>()
+    const settled = new Map<string, Captured>()
     const sync = async () => {
       const snap = qc.getQueryData<Snapshot>(SNAPSHOT_KEY)
       if (!snap || document.visibilityState !== "visible") return

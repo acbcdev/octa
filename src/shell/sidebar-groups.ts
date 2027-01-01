@@ -1,11 +1,20 @@
 import type { Notebook } from "@/core/types/database"
+import { useSidebarPrefs, type Entry, type SidebarGroupId } from "@/core/hooks/use-sidebar-prefs"
+import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 
-// Cada notebook vive en un solo grupo: fijado gana sobre activo, activo sobre reciente — sin eso
-// el mismo notebook aparecería duplicado en dos secciones.
-// Vive acá afuera porque App usa el mismo orden para numerar el atajo G>1..9.
-export function sidebarNotebookGroups(notebooks: Notebook[], pinnedIds: string[]) {
-  const pinned = new Set(pinnedIds)
-  return {
+export type NotebookGroupId = Exclude<SidebarGroupId, "chats">
+
+// Los grupos visibles, en el orden que eligió el usuario. Cada notebook vive en uno solo: fijado
+// gana sobre activo, activo sobre reciente — sin eso aparecería duplicado en dos secciones. Con
+// "Fijado" oculto, los fijados vuelven a su grupo natural en vez de desaparecer.
+export function sidebarNotebookGroups(
+  notebooks: Notebook[],
+  pinnedIds: string[],
+  order: Entry<SidebarGroupId>[],
+) {
+  const visible = order.filter((g) => g.visible).map((g) => g.id)
+  const pinned = new Set(visible.includes("pinned") ? pinnedIds : [])
+  const groups: Record<NotebookGroupId, Notebook[]> = {
     pinned: notebooks.filter((c) => pinned.has(c.id)),
     active: notebooks.filter((c) => c.status === "active" && !pinned.has(c.id)),
     // Mismo criterio que el sort "Recientes" de la lista de Notebooks (started_at desc, ver migración 0009),
@@ -15,6 +24,15 @@ export function sidebarNotebookGroups(notebooks: Notebook[], pinnedIds: string[]
       .toSorted((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))
       .slice(0, 5),
   }
+  return visible.flatMap((id) => (id === "chats" ? [] : [{ id, notebooks: groups[id] }]))
+}
+
+// Un solo lugar junta pins y preferencias: el sidebar, el drawer, el atajo G>1..9 y ⌘K tienen que
+// ver los mismos notebooks en el mismo orden.
+export function useSidebarNotebookGroups(notebooks: Notebook[]) {
+  const pinnedIds = usePinnedNotebookIds()
+  const [{ groups }] = useSidebarPrefs()
+  return sidebarNotebookGroups(notebooks, pinnedIds, groups)
 }
 
 // Qué notebook abre cada dígito del atajo G>1..9, con la regla de ⌘1..9 del browser: 1-8 son

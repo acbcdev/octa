@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
+import { LayoutDashboard } from "lucide-react"
 import { toast } from "sonner"
 import { ReviewCardSkeleton, ReviewSkeleton } from "@/shell/skeletons"
+import { Button } from "@/core/ui/button"
 import { Card } from "@/core/ui/card"
 import { useNotebooks } from "@/notebooks/notebooks.api"
 import { useReviewSession } from "@/review/review-session"
@@ -17,42 +19,83 @@ import { ReviewEmpty } from "@/review/review-empty"
 import { ReadChip, ReviewStats } from "@/review/review-stats"
 import { ReadGoalForm } from "@/review/read-goal-form"
 import { HabitTiles } from "@/habits/habit-tiles"
+import { Saved } from "@/saved/saved"
+import { DueSection } from "@/due/due-section"
+import { Goals } from "@/goals/goals-today"
 import { InvestmentsToday } from "@/investments/today"
+import { resetLayout, useHomeLayout, type WidgetId } from "@/review/home-layout"
+import { WidgetGrid } from "@/review/widget-grid"
 
 // Pantalla Hoy / Repaso (screen 1) — la que abre 2–3×/día. Keyboard-first:
 //   Enter = abrir la nota (adentro, Enter otra vez = leído + siguiente) · ← = volver · → = siguiente.
 // Desde la card de una nota NO se marca leído: ahí solo se ve el preview. Eso vive en el dialog,
 // gateado a haber llegado al final (CONTEXT.md), y desde ahí sí avanza. El footer de la card es
 // navegación y nada más — las mismas ←/→ como botones, que sin teclado son la única salida.
-// Debajo del repaso van la tira de hábitos, Inversiones y la lista de notebooks embebida, como en el
-// diseño.
+// El repaso, la tira de hábitos, Ver luego, Suscripciones y fechas, Metas, Inversiones y la lista de
+// notebooks son widgets: su orden, ancho y visibilidad los elige el usuario con `?arrange=1` (home-layout.ts).
 // El diálogo arrastra el editor (tiptap): se baja recién al abrir una nota.
 const NoteDialog = lazy(() =>
   import("@/review/note-dialog").then((m) => ({ default: m.NoteDialog })),
 )
 
-function useReviewSectionFocus(loading: boolean) {
+function useReviewSectionFocus(loading: boolean, shown: string) {
   const cardRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [listFocused, setListFocused] = useState(false)
   useEffect(() => {
     const card = cardRef.current
     const list = listRef.current
-    if (!card || !list) return
     const visible = new Map<Element, number>()
     // ponytail: thresholds cada 5%, en una lista muy alta el cambio salta con ~100px de retraso
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) visible.set(e.target, e.intersectionRect.height)
-        setListFocused((visible.get(list) ?? 0) > (visible.get(card) ?? 0))
+        const height = (el: Element | null) => (el && visible.get(el)) ?? 0
+        setListFocused(height(list) > height(card))
       },
       { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
     )
-    io.observe(card)
-    io.observe(list)
+    if (card) io.observe(card)
+    if (list) io.observe(list)
     return () => io.disconnect()
-  }, [loading])
+    // `shown`: quitar o volver a mostrar un widget cambia qué hay para observar.
+  }, [loading, shown])
   return { cardRef, listRef, listFocused }
+}
+
+// El parámetro con el que se pide algo de una sección desde cualquier lado (⌘K, `N`).
+const ASKS: [param: string, WidgetId][] = [
+  ["new", "notebooks"],
+  ["save", "guardados"],
+  ["due", "fechas"],
+  ["goal", "metas"],
+]
+
+function useArranging() {
+  const [params, setParams] = useSearchParams()
+  const arranging = params.has("arrange")
+  const asked = ASKS.find(([param]) => params.has(param))?.[1]
+  // La sección borra su parámetro al atenderlo: sin recordarla, una quitada se iría en ese instante.
+  const [revealed, setRevealed] = useState(asked)
+  if (asked && asked !== revealed) setRevealed(asked)
+  if (arranging && revealed) setRevealed(undefined)
+  const { layout, customized } = useHomeLayout()
+  const stopArranging = useCallback(() => setParams({}, { replace: true }), [setParams])
+  useSafeHotkeys("esc", stopArranging, { enabled: arranging }, [stopArranging, arranging])
+
+  // Las miniaturas y las secciones miden distinto: se entra y se sale desde arriba.
+  useEffect(() => {
+    if (!arranging) return
+    const toTop = () => document.querySelector("main")?.scrollTo?.({ top: 0 })
+    toTop()
+    return toTop
+  }, [arranging])
+
+  // Lo pedido se ve aunque su sección esté quitada.
+  const widgets = revealed
+    ? layout.map((w) => (w.id === revealed ? { ...w, hidden: false } : w))
+    : layout
+  return { arranging, stopArranging, setParams, widgets, customized }
 }
 
 export function Review() {
@@ -74,8 +117,17 @@ export function Review() {
   // ←/→/Enter los comparten la cola y la lista de notebooks embebida: los tiene la sección con
   // más px visibles. intersectionRect ya viene recortado por el scroll de <main>.
   const loading = isLoading || forceLoading()
-  const { cardRef, listRef, listFocused } = useReviewSectionFocus(loading)
-  const keysEnabled = !dialogOpen && !listFocused
+  const { arranging, stopArranging, setParams, widgets, customized } = useArranging()
+  const shown = widgets.filter((w) => !w.hidden).map((w) => w.id)
+  const { cardRef, listRef, listFocused } = useReviewSectionFocus(loading, shown.join())
+  // Con Repaso arriba a todo el ancho, la esquina queda libre para el botón del Agente. En otro orden
+  // puede caer ahí un botón de la sección: baja la página para que no se tapen.
+  const page = cn(
+    "fade-in mx-auto max-w-shell px-4 pb-16 max-md:pt-3 sm:px-8",
+    arranging || customized ? "pt-14" : "pt-9",
+  )
+  // Sin la card a la vista, Enter abriría una nota que nadie está viendo.
+  const keysEnabled = !dialogOpen && !listFocused && !arranging && shown.includes("repaso")
 
   // Cada ítem nuevo arranca sin la nota abierta.
   useEffect(() => {
@@ -133,57 +185,106 @@ export function Review() {
 
   if (loading)
     return (
-      <div className="fade-in mx-auto max-w-shell px-4 pt-9 pb-16 max-md:pt-3 sm:px-8">
+      <div className={page}>
         <ReviewSkeleton />
       </div>
     )
   const done = session.done
 
   return (
-    <div className="fade-in mx-auto max-w-shell px-4 pt-9 pb-16 max-md:pt-3 sm:px-8">
-      <ReviewStats days={days} />
-
-      {/* Sin meta todavía (usuario nuevo): se pide acá, donde se usa. Después vive en Ajustes.
-          Con meta, el progreso vive en el ReadChip de la card. */}
-      {!goal && (
-        <Card className="mb-8 flex-row items-center justify-between gap-4 px-5 py-4">
-          <p className="text-sm">¿Cuántas notas querés leer por día?</p>
-          <ReadGoalForm />
-        </Card>
+    <div className={page}>
+      {arranging && (
+        <div className="sticky top-0 z-20 mb-4 flex items-center gap-2 bg-background py-2 max-md:top-bar">
+          <h1 className="text-xl font-semibold tracking-tight max-md:sr-only">Organizar</h1>
+          <div className="ml-auto flex items-center gap-2">
+            {customized && (
+              <Button variant="ghost" onClick={resetLayout} className="max-md:h-11">
+                Restablecer
+              </Button>
+            )}
+            <Button onClick={stopArranging} className="max-md:h-11 max-md:px-5">
+              Listo
+            </Button>
+          </div>
+        </div>
       )}
 
-      {/* `relative`: el target de abrir es un overlay sobre la Card entera (abajo). */}
-      <Card
-        ref={cardRef}
-        className={cn(
-          // La card que importa (ADR 0023): --hero sube por luminancia en dark y por sombra en light.
-          "relative mb-8 rounded-2xl py-5",
-          // Vacío no es "la card que importa": baja a hatch ("lo que falta"), igual que los tiles.
-          done || !item ? "hatch bg-card shadow-card" : "bg-hero shadow-hero",
-        )}
-      >
-        {done || !item ? (
-          <ReviewEmpty count={session.length} readToday={readToday} />
-        ) : session.retry ? (
-          <LoadError onRetry={session.retry} />
-        ) : !noteCard ? (
-          <ReviewCardSkeleton />
-        ) : (
-          <div className="w-full px-5 sm:px-10">
-            <NoteCard
-              note={cardNote}
-              notebook={notebook}
-              position={noteCard.position}
-              stats={readChip}
-              onOpen={() => setDialogOpen(true)}
-              onOpenExpanded={openExpanded}
-              onPrev={prev}
-              onNext={next}
-              isFirst={noteCard.isFirst}
-            />
-          </div>
-        )}
-      </Card>
+      <WidgetGrid
+        widgets={widgets}
+        arranging={arranging}
+        content={{
+          repaso: (
+            <>
+              {/* Cabecera para la barra de mobile: ahí la de ReviewStats no se muestra. */}
+              <div data-section="repaso" />
+              {!arranging && <ReviewStats days={days} />}
+
+              {/* Sin meta todavía (usuario nuevo): se pide acá, donde se usa. Después vive en Ajustes.
+                  Con meta, el progreso vive en el ReadChip de la card. */}
+              {!goal && (
+                <Card className="mb-8 flex-row items-center justify-between gap-4 px-5 py-4">
+                  <p className="text-sm">¿Cuántas notas querés leer por día?</p>
+                  <ReadGoalForm />
+                </Card>
+              )}
+
+              {/* `relative`: el target de abrir es un overlay sobre la Card entera (abajo). */}
+              <Card
+                ref={cardRef}
+                className={cn(
+                  // La card que importa (ADR 0023): --hero sube por luminancia en dark y por sombra en light.
+                  "relative mb-8 rounded-2xl py-5",
+                  // Vacío no es "la card que importa": baja a hatch ("lo que falta"), igual que los tiles.
+                  done || !item ? "hatch bg-card shadow-card" : "bg-hero shadow-hero",
+                )}
+              >
+                {done || !item ? (
+                  <ReviewEmpty count={session.length} readToday={readToday} />
+                ) : session.retry ? (
+                  <LoadError onRetry={session.retry} />
+                ) : !noteCard ? (
+                  <ReviewCardSkeleton />
+                ) : (
+                  <div className="w-full px-5 sm:px-10">
+                    <NoteCard
+                      note={cardNote}
+                      notebook={notebook}
+                      position={noteCard.position}
+                      stats={readChip}
+                      onOpen={() => setDialogOpen(true)}
+                      onOpenExpanded={openExpanded}
+                      onPrev={prev}
+                      onNext={next}
+                      isFirst={noteCard.isFirst}
+                    />
+                  </div>
+                )}
+              </Card>
+            </>
+          ),
+          habitos: <HabitTiles />,
+          guardados: <Saved />,
+          fechas: <DueSection />,
+          metas: <Goals />,
+          inversiones: <InvestmentsToday />,
+          notebooks: (
+            <div ref={listRef}>
+              <Notebooks embed hotkeys={listFocused && !arranging} />
+            </div>
+          ),
+        }}
+      />
+
+      {!arranging && (
+        <Button
+          variant="secondary"
+          onClick={() => setParams({ arrange: "1" })}
+          className="mx-auto mt-4 flex max-md:h-11 max-md:px-5"
+        >
+          <LayoutDashboard />
+          Organizar
+        </Button>
+      )}
 
       {item && openNote && (
         <Suspense fallback={null}>
@@ -203,16 +304,6 @@ export function Review() {
           />
         </Suspense>
       )}
-
-      {/* Los hábitos van entre el repaso y Notebooks: a la vista en la pantalla que ya se abre
-          2–3×/día, sin competirle el lugar a la nota. */}
-      <HabitTiles />
-
-      <InvestmentsToday />
-
-      <div ref={listRef}>
-        <Notebooks embed hotkeys={listFocused} />
-      </div>
     </div>
   )
 }

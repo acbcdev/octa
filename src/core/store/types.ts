@@ -2,6 +2,9 @@ import type {
   Account,
   Asset,
   Database,
+  DueItem,
+  Goal,
+  GoalLog,
   Notebook,
   Grade,
   Habit,
@@ -12,6 +15,7 @@ import type {
   SkillRow,
   NoteKind,
   Operation,
+  SavedItem,
   TiptapDoc,
 } from "@/core/types/database"
 
@@ -64,6 +68,10 @@ export type Snapshot = {
   // Inversiones: vacíos en modo local, que no las soporta.
   assets: Asset[]
   operations: Operation[]
+  saved: SavedItem[]
+  due: DueItem[]
+  goals: Goal[]
+  goalLog: GoalLog[]
   // Gastos.
   accounts: Account[]
   movements: Movement[]
@@ -77,6 +85,10 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   habitLog: [],
   assets: [],
   operations: [],
+  saved: [],
+  due: [],
+  goals: [],
+  goalLog: [],
   accounts: [],
   movements: [],
 }
@@ -143,6 +155,10 @@ export type Writable =
   | "habit_log"
   | "assets"
   | "operations"
+  | "saved_items"
+  | "due_items"
+  | "goals"
+  | "goal_log"
   | "accounts"
   | "movements"
 export type SoftDeletable =
@@ -150,6 +166,10 @@ export type SoftDeletable =
   | "notes"
   | "habits"
   | "operations"
+  | "saved_items"
+  | "due_items"
+  | "goals"
+  | "goal_log"
   | "accounts"
   | "movements"
 
@@ -197,6 +217,27 @@ export type OperationInput = Omit<
   "user_id" | "import_key" | "deleted_at" | "created_at"
 >
 
+export type SavedItemInput = {
+  id?: string
+  text?: string
+  image?: string | null
+  seen_at?: string | null
+}
+
+export type DueItemInput = Partial<
+  Pick<DueItem, "id" | "name" | "day" | "cycle" | "amount" | "currency" | "remind_days">
+>
+
+export type GoalInput = {
+  id?: string
+  name?: string
+  target?: number
+  unit?: string
+  habit_id?: string | null
+  start_day?: string
+  end_day?: string
+}
+export type GoalLogInput = { id?: string; goal_id: string; day: string; amount: number }
 export type AccountInput = Partial<Pick<Account, "id" | "name" | "currency" | "initial" | "cards">>
 // Con `capture_key` (viene de una notificación), guardar dos veces lo mismo no hace nada la segunda.
 export type MovementInput = Partial<Omit<Movement, "user_id" | "deleted_at" | "created_at">>
@@ -209,6 +250,10 @@ export type WriteInput = {
   habit_log: HabitDayInput
   assets: AssetInput
   operations: OperationInput
+  saved_items: SavedItemInput
+  due_items: DueItemInput
+  goals: GoalInput
+  goal_log: GoalLogInput
   accounts: AccountInput
   movements: MovementInput
 }
@@ -223,6 +268,10 @@ export type WriteResult = {
   habit_log: void
   assets: void
   operations: void
+  saved_items: void
+  due_items: void
+  goals: void
+  goal_log: void
   accounts: void
   // false = su `capture_key` ya estaba guardada, aunque el Movimiento se haya borrado.
   movements: boolean

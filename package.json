@@ -14,6 +14,7 @@
     "check:market": "deno check --config supabase/functions/market/deno.json supabase/functions/market/index.ts && deno test --config supabase/functions/market/deno.json supabase/functions/market/market.test.ts",
     "check:standards": "scripts/check-standards.sh",
     "bundle:budget": "scripts/bundle-budget.sh",
+    "sim": "bun scripts/sim.ts",
     "e2e": "playwright test",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt src scripts e2e",

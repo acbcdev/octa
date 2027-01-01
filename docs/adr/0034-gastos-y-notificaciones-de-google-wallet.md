@@ -21,11 +21,15 @@ Android, los pagos hechos con Google Wallet se agregan solos.
 - **Sin duplicados.** `capture_key` es único por usuario, también en los borrados: una notificación
   repetida no revive un Movimiento borrado. Un pago guardado cuya respuesta se perdió vuelve como
   repetido y ahí se recarga el snapshot (fast-check en `src/expenses/wallet-sync.test.tsx`).
+- **Qué es un pago.** Nombra los dígitos de una tarjeta o dice que se pagó. Wallet también avisa
+  promociones y saldos con un monto: ésos se quedan en el teléfono.
+- **Notificación actualizada.** Android le pone otra hora al reconstruirla, así que su clave cambia. La
+  misma notificación, con el mismo monto y a menos de 30 segundos, es el mismo pago.
 - **Tarjetas.** Al elegirle Cuenta a un pago, octa aprende de quién es esa tarjeta
   (`accounts.cards`, últimos 4 dígitos).
 - **MCP y Agente.** No ven Cuentas ni Movimientos.
 
-**Sin verificar:** el texto de la notificación en un teléfono real. El parser busca el monto y la
+**Sin verificar en un teléfono real:** el texto de la notificación y si Wallet la vuelve a publicar. El parser busca el monto y la
 tarjeta, no una frase fija.
 
 ## Considered Options

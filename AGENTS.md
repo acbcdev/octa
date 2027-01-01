@@ -14,6 +14,10 @@ Five canonical triage roles, each label string equal to its name. See `docs/agen
 
 Single-context — one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Testing the app
+
+To see or test a screen, open it in testing mode instead of filling in data by hand: `pnpm dev` and `/?test=demo`. Fixed data, a clock you control and no account. Links, scenarios and headless runs (`pnpm sim`): `docs/testing-mode.md`. A new module adds its data to the `demo` scenario.
+
 pnpm only (never npx); format with oxfmt (`pnpm format`).
 
 UI work: read `docs/design-system.md` and `docs/ui-principles.md` first.

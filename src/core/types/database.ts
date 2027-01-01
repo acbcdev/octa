@@ -14,6 +14,7 @@ export type HabitPeriod = "day" | "week" | "month"
 export type TiptapDoc = { type: "doc"; content?: unknown[] }
 
 export type AssetKind = "stock" | "crypto"
+export type DueCycle = "week" | "month" | "quarter" | "semester" | "year"
 export type Currency = "USD" | "USDT" | "USDC" | "COP"
 // Una fila lista para `import_operations` (migraciones 0019 y 0020): Activo y Operación juntos.
 // En depósitos y retiros `kind`, `symbol` y `name` van en null.
@@ -202,6 +203,54 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["habit_log"]["Insert"]>
         Relationships: []
       }
+      // Metas (migración 0026). `unit`: 'count', 'time' (segundos) o una moneda ISO.
+      goals: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          target: number
+          unit: string
+          habit_id: string | null // con hábito, el avance sale de su log y no de goal_log
+          start_day: string
+          end_day: string
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          name: string
+          target: number
+          unit: string
+          habit_id?: string | null
+          start_day: string
+          end_day: string
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["goals"]["Insert"]>
+        Relationships: []
+      }
+      // Avances cargados a mano. Negativo = retiro.
+      goal_log: {
+        Row: {
+          id: string
+          user_id: string
+          goal_id: string
+          day: string
+          amount: number
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string
+          goal_id: string
+          day: string
+          amount: number
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["goal_log"]["Insert"]>
+        Relationships: []
+      }
       // Overrides de built-ins (misma `name`) y skills del usuario (ADR 0028). Hard delete: sin deleted_at.
       skills: {
         Row: {
@@ -221,6 +270,54 @@ export type Database = {
           created_at?: string
         }
         Update: Partial<Database["public"]["Tables"]["skills"]["Insert"]>
+        Relationships: []
+      }
+      // Guardados de "Ver luego" (migración 0023). Siempre hay `text` o `image`.
+      saved_items: {
+        Row: {
+          id: string
+          user_id: string
+          text: string // link, texto, o el pie de la imagen
+          image: string | null // URL de la imagen subida
+          seen_at: string | null // null = pendiente
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          text?: string
+          image?: string | null
+          seen_at?: string | null
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["saved_items"]["Insert"]>
+        Relationships: []
+      }
+      // Suscripciones y fechas (migración 0025). Con `cycle` es una Suscripción y lleva monto y moneda.
+      due_items: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          day: string // un día de cobro, o el día en que vence (dayKey)
+          cycle: DueCycle | null // null = Fecha, no se repite sola
+          amount: number | null
+          currency: string | null // ISO 4217
+          remind_days: number | null // días antes; null = sin aviso
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          name: string
+          day: string
+          cycle?: DueCycle | null
+          amount?: number | null
+          currency?: string | null
+          remind_days?: number | null
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["due_items"]["Insert"]>
         Relationships: []
       }
       // Inversiones (migración 0018). Un cliente OAuth no puede escribir de `price` a `company`.
@@ -409,8 +506,12 @@ export type Note = Database["public"]["Tables"]["notes"]["Row"]
 export type ReadLog = Database["public"]["Tables"]["read_log"]["Row"]
 export type Habit = Database["public"]["Tables"]["habits"]["Row"]
 export type SkillRow = Database["public"]["Tables"]["skills"]["Row"]
+export type SavedItem = Database["public"]["Tables"]["saved_items"]["Row"]
+export type DueItem = Database["public"]["Tables"]["due_items"]["Row"]
 export type Asset = Database["public"]["Tables"]["assets"]["Row"]
 export type Operation = Database["public"]["Tables"]["operations"]["Row"]
+export type Goal = Database["public"]["Tables"]["goals"]["Row"]
+export type GoalLog = Database["public"]["Tables"]["goal_log"]["Row"]
 export type Account = Database["public"]["Tables"]["accounts"]["Row"]
 export type Movement = Database["public"]["Tables"]["movements"]["Row"]
 export type HabitLog = Database["public"]["Tables"]["habit_log"]["Row"]

@@ -43,10 +43,13 @@ export function MovementForm({
   const remove = useDeleteMovement()
   const [confirming, setConfirming] = useState(false)
   const [form, setForm] = useState(() => {
-    const last = movements.toSorted((a, b) => b.created_at.localeCompare(a.created_at))[0]
+    const live = (id: string | null | undefined) => accounts.find((a) => a.id === id)
+    const last = movements
+      .toSorted((a, b) => b.created_at.localeCompare(a.created_at))
+      .find((m) => live(m.account_id))
     const account = movement
       ? accountOf(movement, accounts)
-      : accounts.find((a) => a.id === (accountId ?? last?.account_id))
+      : (live(accountId ?? last?.account_id) ?? accounts[0])
     return {
       type: movement?.type ?? ("expense" as Movement["type"]),
       amount: movement ? amountText(movement.amount) : "",
@@ -88,7 +91,8 @@ export function MovementForm({
     save.mutate({
       id: movement?.id ?? crypto.randomUUID(),
       create: !movement,
-      card,
+      // Sólo elegir otra Cuenta enseña de quién es la tarjeta; editar lo demás no la mueve.
+      card: form.account === movement?.account_id ? null : card,
       type: form.type,
       day: form.day,
       amount,

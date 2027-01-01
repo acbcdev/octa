@@ -38,6 +38,10 @@ const snapshot: Snapshot = {
   habitLog: [],
   assets: [],
   operations: [],
+  saved: [],
+  due: [],
+  goals: [],
+  goalLog: [],
   accounts: [],
   movements: [],
 }
@@ -181,5 +185,46 @@ describe("syncDailyReminders", () => {
     expect(pluginMocks.cancel).not.toHaveBeenCalled()
     expect(pluginMocks.createChannel).not.toHaveBeenCalled()
     expect(pluginMocks.schedule).not.toHaveBeenCalled()
+  })
+})
+
+describe("syncDueReminders", () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.clearAllMocks()
+    pluginMocks.checkPermissions.mockResolvedValue({ display: "granted" })
+    setNative(true)
+  })
+  afterEach(() => setNative(false))
+
+  it("replaces only its own IDs, and keeps what was scheduled while there is no snapshot", async () => {
+    const { syncDueReminders } = await import("./reminder-scheduler")
+    const now = new Date(2027, 0, 1, 10, 0)
+    await syncDueReminders(undefined, now)
+    expect(pluginMocks.cancel).not.toHaveBeenCalled()
+
+    const passport = {
+      id: "d",
+      user_id: "u",
+      name: "Pasaporte",
+      day: "2027-03-01",
+      cycle: null,
+      amount: null,
+      currency: null,
+      remind_days: 30,
+      deleted_at: null,
+      created_at: "2027-01-01T00:00:00Z",
+    }
+    await syncDueReminders({ ...snapshot, due: [passport] }, now)
+    const ids = pluginMocks.cancel.mock.calls[0][0].notifications.map((n: { id: number }) => n.id)
+    expect([Math.min(...ids), Math.max(...ids)]).toEqual([3000, 3059])
+    expect(pluginMocks.schedule.mock.calls[0][0].notifications).toEqual([
+      expect.objectContaining({ id: 3000, title: "Pasaporte", body: "Vence en 30 días." }),
+    ])
+
+    // Deleted: its pending notification goes away.
+    await syncDueReminders(snapshot, now)
+    expect(pluginMocks.cancel).toHaveBeenCalledTimes(2)
+    expect(pluginMocks.schedule).toHaveBeenCalledTimes(1)
   })
 })

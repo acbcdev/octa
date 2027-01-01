@@ -78,6 +78,19 @@ test("lo que no se pudo guardar y lo que no es un pago siguen en el teléfono", 
   expect(waiting.map((n) => n.key)).toEqual(["promo"])
 })
 
+test("si Wallet vuelve a publicar el pago a los segundos, no entra dos veces", async () => {
+  const at = Date.now()
+  const settled: Parameters<typeof captureWallet>[1] = new Map()
+  waiting = [pay(`0|w|7|${at}`)]
+  expect((await captureWallet(NOTHING, settled)).added).toHaveLength(1)
+  waiting = [pay(`0|w|7|${at + 3000}`)]
+  expect((await captureWallet(NOTHING, settled)).added).toEqual([])
+  expect(waiting).toEqual([])
+  waiting = [pay(`0|w|7|${at + 6000}`)]
+  expect((await captureWallet(await appStore.snapshot())).added).toEqual([])
+  expect((await appStore.snapshot()).movements).toHaveLength(1)
+})
+
 function Count() {
   const { data } = useSnapshot((s) => s.movements.length)
   return <output>{data}</output>

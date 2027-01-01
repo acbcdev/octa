@@ -131,3 +131,34 @@ test("la categoría de siempre se pone sola al escribir el mismo comercio", asyn
   fireEvent.blur(screen.getByRole("textbox", { name: "Descripción" }))
   expect(screen.getByRole("textbox", { name: "Categoría" })).toHaveValue("Mercado")
 })
+
+test("editar la categoría de un pago viejo no le quita la tarjeta a su cuenta de ahora", async () => {
+  const { store } = renderApp(<Expenses />, {
+    accounts: [account({ id: "a", name: "Banco" }), account({ id: "b", cards: ["1234"] })],
+    movements: [movement({ day: today, description: "Pan", account_id: "a", card: "1234" })],
+  })
+  fireEvent.click(await screen.findByRole("button", { name: /^Pan/ }))
+  await screen.findByRole("dialog")
+  type("Categoría", "Comida")
+  click("Guardar")
+  await waitFor(async () =>
+    expect((await store.snapshot()).movements[0]).toMatchObject({ category: "Comida" }),
+  )
+  // El aprendizaje de tarjetas se guarda después del Movimiento.
+  await new Promise((r) => setTimeout(r, 20))
+  expect((await store.snapshot()).accounts.map((a) => a.cards)).toEqual([[], ["1234"]])
+})
+
+test("el primer gasto sale de la primera cuenta", async () => {
+  const { store } = renderApp(<Expenses />, {
+    accounts: [account({ id: "a", name: "Banco" }), account({ id: "b", name: "Efectivo" })],
+  })
+  await screen.findByRole("button", { name: /^Banco/ })
+  click(/^Movimiento/)
+  await screen.findByRole("dialog")
+  type("Monto", "10")
+  click("Guardar")
+  await waitFor(async () =>
+    expect((await store.snapshot()).movements.map((m) => m.account_id)).toEqual(["a"]),
+  )
+})

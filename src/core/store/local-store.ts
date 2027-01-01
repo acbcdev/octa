@@ -1,6 +1,9 @@
 import { hasSupabaseEnv } from "@/core/lib/supabase"
 import { setStorageMode } from "@/core/store/mode"
 import type {
+  DueItem,
+  Goal,
+  GoalLog,
   Account,
   Movement,
   Notebook,
@@ -8,6 +11,7 @@ import type {
   HabitLog,
   Note,
   ReadLog,
+  SavedItem,
   SkillRow,
 } from "@/core/types/database"
 import type {
@@ -50,6 +54,10 @@ type Tables = {
   habits: Habit
   habit_log: HabitLog
   skills: SkillRow
+  saved_items: SavedItem
+  due_items: DueItem
+  goals: Goal
+  goal_log: GoalLog
   accounts: Account
   movements: Movement
 }
@@ -121,6 +129,10 @@ const DEFAULTS = {
     days: null,
     tracks: null,
   },
+  saved_items: { text: "", image: null, seen_at: null },
+  due_items: { cycle: null, amount: null, currency: null, remind_days: null },
+  goals: { habit_id: null },
+  goal_log: {},
   accounts: { initial: 0, cards: [] },
   movements: {
     account_id: null,
@@ -322,6 +334,10 @@ export function localStore(): Store {
         })),
         assets: [],
         operations: [],
+        saved: live(read("saved_items")),
+        due: live(read("due_items")),
+        goals: live(read("goals")),
+        goalLog: live(read("goal_log")),
         accounts: live(read("accounts")),
         movements: live(read("movements")),
       }
@@ -370,7 +386,16 @@ export function localStore(): Store {
         return undefined as WriteResult[E]
       }
 
-      const table = entity as "notebooks" | "notes" | "habits" | "accounts" | "movements"
+      const table = entity as
+        | "notebooks"
+        | "notes"
+        | "habits"
+        | "saved_items"
+        | "due_items"
+        | "goals"
+        | "goal_log"
+        | "accounts"
+        | "movements"
       const rows = read(table)
 
       if (id && !opts?.create) {

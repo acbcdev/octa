@@ -46,7 +46,8 @@ class WalletListenerService : NotificationListenerService() {
         // The expanded text is the complete one.
         val text = read(Notification.EXTRA_BIG_TEXT).ifEmpty { read(Notification.EXTRA_TEXT) }
         if (title.isEmpty() && text.isEmpty()) return
-        // `when` stays the same if Wallet updates the notification; the post time does not.
+        // The time the notification was built, unless Wallet sets another. An updated one can carry a new
+        // time, so the web also compares the payments (isRepost in src/expenses/wallet.ts).
         val at = if (notification.`when` > 0) notification.`when` else sbn.postTime
         if (WalletNotices.add(this, WalletNotices.notice(sbn.key, title, text, at))) {
             WalletNotificationsPlugin.notifyNotice()

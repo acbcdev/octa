@@ -14,7 +14,7 @@ import {
   type Cur,
 } from "@/investments/format"
 import { CostChart } from "@/investments/cost-chart"
-import { Excluded } from "@/investments/overview"
+import { Excluded } from "@/investments/shared"
 import type { Portfolio } from "@/investments/portfolio"
 import type { Money, Statement } from "@/investments/position"
 import { colombiaDay, TRM_SOURCE, type Trm } from "@/investments/trm"
