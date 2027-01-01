@@ -2,8 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { TooltipProvider } from "@/core/ui/tooltip"
+import { shortDay, timeText } from "@/investments/format"
 import { Investments } from "@/investments/investments"
-import { asset, buy, db, market } from "@/test/investments"
+import { asset, buy, db, market, shown } from "@/test/investments"
 import { renderApp } from "@/test/harness"
 import { stubTrm, trm } from "@/test/trm"
 
@@ -93,12 +94,12 @@ test("la cabecera muestra la hora de los precios, y el botón pide todo y trae l
   open()
 
   const button = await refreshButton()
-  expect(button).toHaveTextContent("10 mar., 2:42 p.m.")
+  expect(button).toHaveTextContent(shown(timeText(AT)))
   // Al abrir pide sólo lo viejo.
   expect(asked).toEqual([false])
 
   fireEvent.click(button)
-  await waitFor(() => expect(button).toHaveTextContent("11 mar., 9:05 a.m."))
+  await waitFor(() => expect(button).toHaveTextContent(shown(timeText(LATER))))
   expect(asked).toEqual([false, true])
   const nav = await list()
   expect(within(nav).getByRole("button", { name: /Apple/ })).toHaveTextContent("+$200,00")
@@ -118,10 +119,10 @@ test("la hora de los precios se ve una sola vez, en la cabecera", async () => {
   open("/investments/a")
 
   const apple = await screen.findByRole("region", { name: "Apple" })
-  expect(await refreshButton()).toHaveTextContent("10 mar., 2:42 p.m.")
+  expect(await refreshButton()).toHaveTextContent(shown(timeText(AT)))
   expect(document.body.textContent!.match(/\d?\d:\d\d/g)).toEqual(["2:42"])
   // La de cada uno queda al pasar el mouse, con su fuente.
-  expect(within(apple).getByTitle("Alpaca · 10 mar., 2:42 p.m.")).toHaveTextContent("$110,00")
+  expect(within(apple).getByTitle(`Alpaca · ${shown(timeText(AT))}`)).toHaveTextContent("$110,00")
   // La TRM es del día: sin fecha si es la de hoy.
   expect(await within(apple).findByTitle("Superfinanciera")).toHaveTextContent(
     /^TRM COP\$3\.700,5$/,
@@ -154,7 +155,7 @@ test("si la fuente falla, queda el precio anterior con su hora y se ve el error"
   const unchanged = async () => {
     expect(apple).toHaveTextContent("$110,00")
     expect(within(apple).getByRole("row", { name: /Ganancia/ })).toHaveTextContent("+$100,00")
-    expect(await refreshButton()).toHaveTextContent("10 mar., 2:42 p.m.")
+    expect(await refreshButton()).toHaveTextContent(shown(timeText(AT)))
   }
   await unchanged()
 
@@ -196,10 +197,10 @@ test("si las dos fuentes de la TRM fallan, sigue la última buena, con su día y
 
   expect(await screen.findByRole("alert")).toHaveTextContent("No se actualizó: TRM.")
   const again = screen.getByRole("region", { name: "Apple" })
-  expect(again).toHaveTextContent("TRM COP$3.700 del 9 mar.")
+  expect(again).toHaveTextContent(`TRM COP$3.700 del ${shown(shortDay("2026-03-09T12:00"))}`)
   expect(within(again).getByRole("row", { name: /Valor/ })).toHaveTextContent("COP$4.070.000")
   // La TRM es el dato más viejo.
-  expect(await refreshButton()).toHaveTextContent("9 mar.")
+  expect(await refreshButton()).toHaveTextContent(shown(shortDay("2026-03-09T12:00")))
 
   // Una compra necesita la tasa de su día: la guardada no sirve.
   fireEvent.click(screen.getByRole("button", { name: "Operación" }))
@@ -212,7 +213,7 @@ test("si las dos fuentes de la TRM fallan, sigue la última buena, con su día y
   fireEvent.click(await refreshButton())
   await within(again).findByText("TRM COP$3.800")
   expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-  expect(await refreshButton()).toHaveTextContent("10 mar., 2:42 p.m.")
+  expect(await refreshButton()).toHaveTextContent(shown(timeText(AT)))
 })
 
 test("sin TRM ni guardada, las cifras en COP quedan vacías, nunca en cero", async () => {

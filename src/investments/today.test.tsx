@@ -3,10 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { store } from "@/core/store"
+import { shortDay, timeText } from "@/investments/format"
 import { Investments } from "@/investments/investments"
 import { InvestmentsToday } from "@/investments/today"
 import { Review } from "@/review/review"
-import { asset, buy, db, dividend, market, sell } from "@/test/investments"
+import { asset, buy, db, dividend, market, sell, shown } from "@/test/investments"
 import { renderApp } from "@/test/harness"
 import { stubTrm, trm } from "@/test/trm"
 
@@ -452,9 +453,9 @@ test("la cabecera muestra la hora de los precios, y el botón pide todo y trae l
   open()
 
   const button = await refreshButton()
-  expect(button).toHaveTextContent("10 mar., 2:42 p.m.")
+  expect(button).toHaveTextContent(shown(timeText(AT)))
   fireEvent.click(button)
-  await waitFor(() => expect(button).toHaveTextContent("11 mar., 9:05 a.m."))
+  await waitFor(() => expect(button).toHaveTextContent(shown(timeText(LATER))))
   expect(asked.at(-1)).toBe(true)
   // 6 acciones a $10 más, con la TRM a 3.700.
   expect(value(await summary(), "Ganancia")).toHaveTextContent("+$340,00")
@@ -472,7 +473,8 @@ test("si la actualización falla, la cabecera alerta y muestra la fecha de los �
   open()
 
   const button = await refreshButton()
-  expect(button.textContent).toBe("Actualizar precios12:05 a.m.")
+  expect(button.textContent).toBe(`Actualizar precios${timeText(at)}`)
+  expect(button.textContent).not.toContain(shortDay(at))
   expect(within(await section()).queryByRole("alert")).not.toBeInTheDocument()
 
   market.refresh = async () => ({ updated: 0, failed: ["Apple"] })
@@ -509,7 +511,7 @@ test("si la actualización falla, la cabecera alerta y muestra la fecha de los �
   await waitFor(async () =>
     expect(within(await section()).queryByRole("alert")).not.toBeInTheDocument(),
   )
-  expect(button.textContent).toBe("Actualizar precios12:05 a.m.")
+  expect(button.textContent).toBe(`Actualizar precios${timeText(at)}`)
 })
 
 test("un Activo con historial incompleto queda fuera del total y se nombra al lado", async () => {
@@ -594,7 +596,7 @@ test("no muestra el cambio del día: la sección es sólo esto", async () => {
   await summary()
   expect((await section()).textContent).toBe(
     "Inversiones1 activo" +
-      "Actualizar precios10 mar., 2:42 p.m.Todos" +
+      `Actualizar precios${timeText(AT)}Todos` +
       "Valor$660,00COP$2.442.000" +
       "Ganancia+$280,00+28%+COP$858.000" +
       "ListaDispersiónMapa" +
