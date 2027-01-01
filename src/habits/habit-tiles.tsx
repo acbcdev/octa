@@ -340,7 +340,9 @@ function StatusLabel({ h, total, model }: { h: Habit; total: number; model: Habi
 function HabitTileInfo({ h, total, model }: { h: Habit; total: number; model: HabitTileModel }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="block truncate text-base font-medium">{h.name}</span>
+      <span className="line-clamp-3 text-base leading-snug font-medium wrap-break-word">
+        {h.name}
+      </span>
       <span
         className={cn(
           "flex h-3.5 items-center font-mono text-xs leading-none tabular-nums empty:hidden",

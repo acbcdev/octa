@@ -85,7 +85,7 @@ export function HeroStage({ complianceDays }: { complianceDays: ComplianceDay[] 
 
   return (
     <div className="mt-10 overflow-hidden rounded-2xl bg-sunken ring-1 ring-border shadow-card dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]">
-      <div className="grid md:grid-cols-[200px_1fr]">
+      <div className="grid grid-cols-1 md:grid-cols-[200px_1fr]">
         <aside className="hidden flex-col justify-between border-r border-sidebar-border bg-sidebar p-4 md:flex">
           <div className="space-y-4">
             <div className="flex items-center gap-2 px-2 py-1 text-sm font-semibold">

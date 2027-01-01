@@ -90,7 +90,7 @@ function Account() {
   const empty = !!data && assets.length === 0 && data.cashFlows.length === 0
   return (
     <div ref={measure} className={PAGE}>
-      <header className="mb-6 flex min-h-9 items-center gap-2 max-md:mb-4 max-md:flex-wrap">
+      <header className="mb-6 flex min-h-9 flex-wrap items-center gap-2 max-md:mb-4">
         <h1 className={cn(TITLE, "mr-auto")}>Inversiones</h1>
         {assets.length > 0 && (
           <Button
@@ -109,7 +109,7 @@ function Account() {
           </Button>
         )}
         {data && !empty && (
-          <>
+          <div className="ml-auto flex items-center gap-2">
             <ImportFile />
             <Button
               variant="secondary"
@@ -120,7 +120,7 @@ function Account() {
               <Plus />
               <span className="max-md:hidden">Agregar activo</span>
             </Button>
-          </>
+          </div>
         )}
       </header>
       {marketError && (
