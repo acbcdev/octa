@@ -57,7 +57,7 @@ test("el detalle muestra los dos métodos, su promedio, el margen y el Chequeo G
   expect(row("Precio")).toHaveTextContent("50% por encima")
 
   const graham = within(apple).getByRole("region", { name: "Chequeo Graham" })
-  expect(graham).toHaveTextContent("Chequeo Graham2 de 5")
+  expect(graham).toHaveTextContent("Chequeo Graham1 de 5")
   const check = (title: string) => {
     const item = row(title)
     return [within(item).queryByRole("img")?.getAttribute("aria-label"), item.textContent]
@@ -98,6 +98,22 @@ test("la etiqueta del portafolio y la del detalle son la misma", async () => {
     const value = within(await detail(name)).getByRole("region", { name: "Valor razonable" })
     expect(value.querySelector("[aria-current]")).toHaveTextContent(label)
   }
+})
+
+test("si los métodos no coinciden no hay etiqueta, y cada uno muestra la suya", async () => {
+  // Por ganancias vale 40 y por caja libre 80.
+  const data = company(Array(10).fill(4), (_, i) => (i < 7 ? {} : { cfo: 900 }))
+  db.assets = [priced(45, { id: "a", name: "Apple", company: data })]
+  open("/investments/a")
+
+  const value = within(await detail("Apple")).getByRole("region", { name: "Valor razonable" })
+  expect(value.querySelector("[aria-current]")).toBeNull()
+  expect(row("Por ganancias")).toHaveTextContent("$40,00 · Justa")
+  expect(row("Por caja libre")).toHaveTextContent("$80,00 · Barata")
+  const nav = screen.getByRole("navigation", { name: "Activos" })
+  expect(within(nav).getByRole("button", { name: /Apple/ })).not.toHaveTextContent(
+    /Barata|Justa|Cara/,
+  )
 })
 
 test("una crypto muestra Posición y Operaciones, sin valoración", async () => {

@@ -46,6 +46,17 @@ type Complete = Holding & { position: Extract<Position, { incomplete: false }> }
 const isComplete = (h: Holding): h is Complete => !h.position.incomplete
 // Se tiene, o le falta historia y no se sabe cuánto.
 export const held = ({ position: p }: Holding) => p.incomplete || p.quantity > 0
+
+// Qué parte del valor es cada Activo, en %, por id. Sin precio o sin nada en la mano no tiene; el
+// efectivo no cuenta. La TRM es la misma para todos: da igual en qué moneda se mida.
+export function weights(holdings: Holding[]): Map<string, number> {
+  const known = holdings.flatMap(({ asset, position: p }) =>
+    !p.incomplete && p.value && p.value.usd > 0 ? [[asset.id, p.value.usd] as const] : [],
+  )
+  const whole = known.reduce((sum, [, usd]) => sum + usd, 0)
+  return new Map(known.map(([id, usd]) => [id, (usd / whole) * 100]))
+}
+
 // Sin ganancia conocida va al final (`??` y no `||`: una ganancia de cero es un dato).
 const gainCop = ({ position: p }: Holding) =>
   (p.incomplete ? null : p.total?.cop) ?? Number.MIN_SAFE_INTEGER

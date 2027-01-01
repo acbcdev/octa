@@ -88,7 +88,7 @@ test("una empresa que cumple las cinco condiciones de Graham, cada una con su n�
     positive: [true, 10],
     growth: [true, expect.closeTo(1 / 3)],
     liquidity: [true, 3],
-    dividend: [true, expect.closeTo(1 / 15)],
+    dividend: [true, 10],
     // P/E 15 ÷ 4 = 3,75 y P/B 15 ÷ 10 = 1,5.
     multiple: [true, 5.625],
   })
@@ -124,7 +124,30 @@ test("activos corrientes de al menos el doble que los pasivos, y sin balance no 
 
 test("no pagar dividendos es una falla, no un dato que falta", () => {
   const data = company(TEN, () => ({ paysDividend: false, dividend: null }))
-  expect(graham(data).dividend).toEqual([false, null])
+  expect(graham(data).dividend).toEqual([false, 0])
+})
+
+test("dividendos: un año sin pagar entre los últimos 10 falla; faltando años, sin dato", () => {
+  const skip = (year: number) => (y: { end: string }) =>
+    y.end.startsWith(`${year}`) ? { paysDividend: false, dividend: null } : {}
+  const dividend = (eps: number[], year: number) => graham(company(eps, skip(year))).dividend
+  // Hoy paga, pero en 2020 no.
+  expect(dividend(TEN, 2020)).toEqual([false, 9])
+  // El de hace 11 años ya no cuenta.
+  expect(dividend([3, ...TEN], 2015)).toEqual([true, 10])
+  expect(dividend(TEN.slice(1), 1900)).toEqual([null, null])
+  expect(at(15, company(TEN)).graham[3].yield).toBeCloseTo(1 / 15)
+})
+
+test("si cada método da una etiqueta distinta, no hay etiqueta", () => {
+  // Con la caja libre creciendo más rápido que las ganancias, los métodos se separan.
+  const flat = company([4, 4, 4, 4, 4, 4, 4, 4, 4, 4], (_, i) => (i < 7 ? {} : { cfo: 900 }))
+  expect(at(70, flat)).toMatchObject({ earnings: 40, cashFlow: 80, fair: 60 })
+  // 70 es cara por ganancias y justa por caja libre; 45 es justa y barata.
+  expect(at(70, flat).margin).toMatchObject({ verdict: null })
+  expect(at(45, flat).margin).toMatchObject({ verdict: null })
+  expect(at(30, flat).margin).toMatchObject({ verdict: "Barata" })
+  expect(at(100, flat).margin).toMatchObject({ verdict: "Cara" })
 })
 
 test("P/E × P/B hasta 22,5; con pérdidas o patrimonio negativo falla", () => {

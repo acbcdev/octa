@@ -9,6 +9,8 @@ export type Year = {
   fcf: number | null
   // Cuántas veces cubren los activos corrientes a los pasivos corrientes.
   liquidity: number | null
+  // Acciones diluidas, en acciones de hoy.
+  shares: number | null
   // Valor en libros por acción.
   book: number | null
   netIncome: number | null
@@ -32,6 +34,7 @@ export function annualSeries({ years }: Company, splits: Split[]): Year[] {
         y.assetsCurrent !== null && y.liabilitiesCurrent
           ? y.assetsCurrent / y.liabilitiesCurrent
           : null,
+      shares,
       book: shares && y.equity !== null ? y.equity / shares : null,
       netIncome: y.netIncome,
       dividend: perShare(y.dividend),
@@ -51,8 +54,10 @@ export type Check = {
   pass: boolean | null
   // El número detrás de la condición; null si no lo hay.
   value: number | null
-  // En "positive", sobre cuántos años se contó.
+  // En "positive" y "dividend", sobre cuántos años se contó.
   of?: number
+  // En "dividend", el del último año ÷ el precio.
+  yield?: number | null
 }
 
 // Como la nombran la pantalla y el MCP.
@@ -60,7 +65,7 @@ export const CHECK_TITLES: Record<Check["id"], string> = {
   positive: "Ganancias 10 años seguidos",
   growth: "Ganancias +33% en 10 años",
   liquidity: "Activos corrientes ≥ 2× pasivos",
-  dividend: "Paga dividendos",
+  dividend: "Dividendos 10 años seguidos",
   multiple: "P/E × P/B ≤ 22,5",
 }
 
@@ -71,16 +76,15 @@ export type Appraisal = {
   cashFlow?: number | null
   fair: number | null
   // Margen de seguridad: cuánto está el precio por encima (+) o por debajo (−) del Valor razonable,
-  // y la etiqueta que le toca.
-  margin: { ratio: number; verdict: Verdict } | null
+  // y la etiqueta que le toca. `verdict: null` = cada método da una distinta: su promedio no dice nada.
+  margin: { ratio: number; verdict: Verdict | null } | null
   graham: Check[]
 }
 
 // Barata si el precio está 20% o más por debajo del Valor razonable; Cara si está 20% o más por encima.
-function marginOf(price: number, fair: number) {
+export function verdictOf(price: number, fair: number): Verdict {
   const times = price / fair
-  const verdict: Verdict = times <= 0.8 ? "Barata" : times >= 1.2 ? "Cara" : "Justa"
-  return { ratio: times - 1, verdict }
+  return times <= 0.8 ? "Barata" : times >= 1.2 ? "Cara" : "Justa"
 }
 
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
@@ -92,9 +96,9 @@ function median(values: number[]) {
 }
 
 // Los `n` años que terminan en `years[i]`, si están todos y son seguidos.
-function consecutiveYears(years: Year[], i: number, n: number) {
+export function consecutiveYears<Y extends { end: string }>(years: Y[], i: number, n: number) {
   const last = years.slice(Math.max(0, i - n + 1), i + 1)
-  const oneYear = (from: Year, to: Year) => {
+  const oneYear = (from: Y, to: Y) => {
     const days = (Date.parse(to.end) - Date.parse(from.end)) / 86_400_000
     return days >= 340 && days <= 390
   }
@@ -123,7 +127,7 @@ function byMethod(years: Year[], of: PerShare) {
 }
 
 // Bancos y aseguradoras, por su código de industria: su caja libre no dice nada.
-function financial(sic: string | null) {
+export function financial(sic: string | null) {
   const code = Number(sic)
   return (code >= 6020 && code <= 6199) || code === 6211 || (code >= 6300 && code <= 6399)
 }
@@ -138,7 +142,7 @@ function graham(years: Year[], price: number): Check[] {
     value,
   })
 
-  // Un año en pérdidas basta para fallar; para cumplir tienen que estar los 10.
+  // Un año malo basta para fallar; para cumplir tienen que estar los 10.
   const recent = years.slice(-10)
   const lost = recent.some((y) => y.netIncome !== null && y.netIncome <= 0)
   const gained = recent.filter((y) => (y.netIncome ?? 0) > 0).length
@@ -159,7 +163,18 @@ function graham(years: Year[], price: number): Check[] {
         ? check("growth", false)
         : check("growth", now * 3 >= before * 4, now / before - 1)
 
-  const { liquidity, dividend, paysDividend, book } = latest
+  const paid = recent.filter((y) => y.paysDividend).length
+  const skipped = paid < recent.length
+  const dividends: Check =
+    skipped || decade
+      ? {
+          ...check("dividend", !skipped, paid),
+          of: recent.length,
+          yield: latest.paysDividend && latest.dividend !== null ? latest.dividend / price : null,
+        }
+      : check("dividend", null)
+
+  const { liquidity, book } = latest
   // Con pérdidas o patrimonio negativo falla: dos negativos darían un producto que pasa.
   const product =
     now !== null && book !== null && now > 0 && book > 0 ? (price / now) * (price / book) : null
@@ -172,7 +187,7 @@ function graham(years: Year[], price: number): Check[] {
     positive,
     growth,
     check("liquidity", liquidity === null ? null : liquidity >= 2, liquidity),
-    check("dividend", paysDividend, paysDividend && dividend !== null ? dividend / price : null),
+    dividends,
     multiple,
   ]
 }
@@ -186,15 +201,25 @@ export function appraise({
 }: Pick<Asset, "price" | "splits" | "company">): Appraisal | null {
   if (price === null || !company?.years.length) return null
   const years = annualSeries(company, splits)
-  const value = (fair: number | null) => ({
-    fair,
-    margin: fair === null ? null : marginOf(price, fair),
-  })
+  // `methods`: los números que promedia `fair`. Sólo hay etiqueta si todos dan la misma.
+  const value = (fair: number | null, methods: number[]) => {
+    if (fair === null) return { fair, margin: null }
+    const [verdict, ...others] = methods.map((method) => verdictOf(price, method))
+    const agree = others.every((other) => other === verdict)
+    return { fair, margin: { ratio: price / fair - 1, verdict: agree ? verdict : null } }
+  }
 
   const checks = graham(years, price)
   const earnings = byMethod(years, (y) => y.eps)
-  if (financial(company.sic)) return { earnings, ...value(earnings), graham: checks }
+  if (financial(company.sic)) {
+    return { earnings, ...value(earnings, earnings === null ? [] : [earnings]), graham: checks }
+  }
   const cashFlow = byMethod(years, (y) => y.fcf)
   const both = earnings !== null && cashFlow !== null
-  return { earnings, cashFlow, ...value(both ? (earnings + cashFlow) / 2 : null), graham: checks }
+  return {
+    earnings,
+    cashFlow,
+    ...(both ? value((earnings + cashFlow) / 2, [earnings, cashFlow]) : value(null, [])),
+    graham: checks,
+  }
 }

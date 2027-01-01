@@ -2,11 +2,13 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { SNAPSHOT_KEY, useSnapshot } from "@/core/lib/snapshot"
 import { store } from "@/core/store"
 import type { MarketGroup } from "@/core/store/types"
+import type { Asset } from "@/core/types/database"
 import { INDICATORS } from "@/investments/indicators"
 import { STALE_MS } from "@/investments/market"
 import { colombiaDay, todayTrm, type Trm } from "@/investments/trm"
 
 const MARKET_KEY = ["market"]
+const DRAWDOWN_STALE_MS = 6 * 60 * 60_000
 
 // La última TRM buena, para cuando las dos fuentes fallan.
 const TRM_KEY = "octa:trm"
@@ -84,6 +86,16 @@ export function useMarket() {
       : null
 
   return { refresh, refreshing: isFetching || trm.isFetching, error }
+}
+
+// La mayor caída del Activo que se mira: no queda en el Snapshot. Sólo cambia si hay un cierre nuevo.
+export function useDrawdown({ symbol, kind }: Pick<Asset, "symbol" | "kind">) {
+  return useQuery({
+    queryKey: ["drawdown", kind, symbol],
+    queryFn: () => store.assetDrawdown({ symbol, kind }),
+    staleTime: DRAWDOWN_STALE_MS,
+    retry: false,
+  })
 }
 
 const SERIES_KEY = ["market-series"]

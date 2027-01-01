@@ -163,7 +163,7 @@ function yearText({ end, eps, fcf, book, dividend, paysDividend, netIncome, liqu
 function appraisalLines({ margin, graham }: Appraisal, asset: Asset) {
   return [
     `Calculado con el precio de ${asset.price_source} consultado ${asset.price_at}`,
-    `Etiqueta: ${margin?.verdict ?? "no calculable"}`,
+    `Etiqueta: ${margin ? (margin.verdict ?? "sin etiqueta: los dos métodos no coinciden") : "no calculable"}`,
     `Chequeo Graham: ${graham.filter((c) => c.pass).length} de ${graham.length}`,
     ...graham.map((c) => `- ${CHECK_TITLES[c.id]}: ${CHECK_RESULTS[`${c.pass}`]}`),
   ]

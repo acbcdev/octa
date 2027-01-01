@@ -898,7 +898,7 @@ Deno.test("get_company: annual results, the label and each Graham condition, wit
   )
   assert.match(
     text,
-    /\nChequeo Graham: 3 de 5\n- Ganancias 10 años seguidos: cumple\n- Ganancias \+33% en 10 años: sin dato\n- Activos corrientes ≥ 2× pasivos: cumple\n- Paga dividendos: cumple\n- P\/E × P\/B ≤ 22,5: falla\n/,
+    /\nChequeo Graham: 3 de 5\n- Ganancias 10 años seguidos: cumple\n- Ganancias \+33% en 10 años: sin dato\n- Activos corrientes ≥ 2× pasivos: cumple\n- Dividendos 10 años seguidos: cumple\n- P\/E × P\/B ≤ 22,5: falla\n/,
   )
   assert.match(
     text,

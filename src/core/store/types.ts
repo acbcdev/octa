@@ -81,6 +81,16 @@ export type MarketRefresh = { updated: number; failed: string[] }
 export type AssetMatch = Pick<Asset, "symbol" | "name" | "kind">
 export type AssetQuote = Pick<Asset, "symbol" | "kind"> & { price: number; change: number }
 
+// La mayor caída de un Activo desde un máximo hasta el cierre más bajo que le siguió.
+export type Drawdown = {
+  // En %, de 0 a 100.
+  drop: number
+  from: string
+  to: string
+  // El primer cierre que se miró.
+  since: string
+}
+
 // Indicadores del mercado general que trae la función `market`: un cierre por día, del más viejo al
 // más nuevo, unos seis años.
 export type MarketSeries = {
@@ -276,6 +286,8 @@ export type Store = {
   // no tiene cotización no vuelve.
   searchAssets(query: string): Promise<AssetMatch[]>
   quoteAssets(assets: Pick<Asset, "symbol" | "kind">[]): Promise<AssetQuote[]>
+  // null = no hay historia que mirar.
+  assetDrawdown(asset: Pick<Asset, "symbol" | "kind">): Promise<Drawdown | null>
   // El mercado general. La serie que no se pudo traer no vuelve.
   marketSeries(group: MarketGroup): Promise<MarketSeries[]>
 

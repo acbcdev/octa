@@ -51,6 +51,8 @@ export type FiscalYear = {
   equity: number | null
   assetsCurrent: number | null
   liabilitiesCurrent: number | null
+  // Deuda de largo plazo, con la parte que vence en el año. Las filas traídas antes no la tienen.
+  debt?: number | null
   // Cierre sin ajustar del mes en que termina el año fiscal. Es dato de mercado de Alpaca: no puede
   // salir por MCP (docs/adr/0033-edge-function-market.md).
   close: { month: string; price: number } | null

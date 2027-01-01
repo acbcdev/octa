@@ -7,6 +7,7 @@ import { COMPANY_STALE_MS, STALE_MS } from "@/investments/market"
 import { bearerToken, type VerifiedUser } from "../_shared/auth.ts"
 import { companyData, type CompanySources } from "./edgar.ts"
 import {
+  assetDrawdown,
   cryptoQuote,
   dayQuotes,
   isMarketGroup,
@@ -108,8 +109,15 @@ export function createMarketHandler(deps: MarketDeps): (req: Request) => Promise
     }
     if (Array.isArray(body?.quotes))
       return json(await dayQuotes(body.quotes.filter(quotable).slice(0, 12), deps))
-    if (isMarketGroup(body?.series))
-      return json(await marketSeries(body.series, deps.now(), deps))
+    if (quotable(body?.drawdown)) {
+      try {
+        const found = await assetDrawdown(body.drawdown, deps)
+        return json(found ? [found] : [])
+      } catch {
+        return json({ error: "No se pudo traer la historia" }, 502)
+      }
+    }
+    if (isMarketGroup(body?.series)) return json(await marketSeries(body.series, deps.now(), deps))
     const force = body?.force === true
     return json(await refresh(deps.openSession(jwt), force, deps))
   }

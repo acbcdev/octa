@@ -1,8 +1,15 @@
 // Alpaca (acciones: último precio y splits, ticket 01) y Binance (crypto). Cada función devuelve el
 // dato completo o tira: nunca un precio sin sus splits.
-import type { AssetMatch, AssetQuote, MarketGroup, MarketSeries } from "@/core/store/types"
+import type {
+  AssetMatch,
+  AssetQuote,
+  Drawdown,
+  MarketGroup,
+  MarketSeries,
+} from "@/core/store/types"
 import type { Asset, Split } from "@/core/types/database"
 import { assetSymbol } from "@/investments/import"
+import { deepestDrop, type Close } from "@/investments/risk"
 
 export type Quote = Pick<Asset, "price" | "price_currency" | "price_source"> & { splits?: Split[] }
 
@@ -10,6 +17,8 @@ export type Sources = { fetch: typeof fetch; alpaca: { key: string; secret: stri
 
 const ALPACA = "https://data.alpaca.markets"
 const DAY = 86_400_000
+
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 // YYYY-MM-DD del instante en esa zona horaria.
 const dayIn = (timeZone: string, date: Date) =>
@@ -79,23 +88,33 @@ const alpacaTicker = (symbol: string) => symbol.replace("-", ".")
 
 // Cierres mensuales sin ajustar desde 2016, por mes "YYYY-MM": el ajuste por split se hace al derivar.
 export async function monthlyCloses(symbol: string, sources: Sources) {
+  const closes = await stockCloses(symbol, { timeframe: "1Month", adjustment: "raw" }, sources)
+  return new Map(closes.map(([day, close]) => [day.slice(0, 7), close]))
+}
+
+const SINCE = "2016-01-01"
+
+async function stockCloses(
+  symbol: string,
+  options: { timeframe: "1Month" | "1Day"; adjustment: "raw" | "split" },
+  sources: Sources,
+): Promise<Close[]> {
   type Bars = { bars: Record<string, { t: string; c: number }[] | undefined> }
   const ticker = alpacaTicker(symbol)
   const range = new URLSearchParams({
     symbols: ticker,
-    timeframe: "1Month",
-    start: "2016-01-01",
-    adjustment: "raw",
+    ...options,
+    start: SINCE,
     limit: "10000",
   })
-  const closes = new Map<string, number>()
+  const closes: Close[] = []
   for (;;) {
     const page = await getJson<Bars & { next_page_token: string | null }>(
       sources,
       `${ALPACA}/v2/stocks/bars?${range}`,
       alpacaHeaders(sources),
     )
-    for (const bar of page.bars[ticker] ?? []) closes.set(bar.t.slice(0, 7), bar.c)
+    for (const bar of page.bars[ticker] ?? []) closes.push([bar.t.slice(0, 10), bar.c])
     if (!page.next_page_token) return closes
     range.set("page_token", page.next_page_token)
   }
@@ -121,7 +140,8 @@ export async function stockQuote(symbol: string, now: Date, sources: Sources): P
 }
 
 // El host de sólo datos de mercado: api.binance.com rechaza pedidos desde algunas regiones.
-const BINANCE = "https://data-api.binance.vision/api/v3/ticker"
+const BINANCE_API = "https://data-api.binance.vision/api/v3"
+const BINANCE = `${BINANCE_API}/ticker`
 
 export async function cryptoQuote(symbol: string, sources: Sources): Promise<Quote> {
   // Contadas 1:1 como USD (spec): contra USDT no hay par que consultar.
@@ -136,6 +156,41 @@ export async function cryptoQuote(symbol: string, sources: Sources): Promise<Quo
     price_currency: "USDT",
     price_source: "Binance",
   }
+}
+
+const STABLE = new Set(["USDT", "USDC"])
+// Binance da hasta 1.000 velas por pedido.
+const CANDLES = 1000
+
+// Un cierre por día. La última vela es la de hoy (UTC), todavía abierta: su cierre es el precio de ahora.
+async function cryptoCloses(pair: string, from: string, sources: Sources): Promise<Close[]> {
+  const closes: Close[] = []
+  let start = Date.parse(from)
+  for (;;) {
+    const page = await getJson<[openTime: number, ...prices: string[]][]>(
+      sources,
+      `${BINANCE_API}/klines?symbol=${encodeURIComponent(pair)}&interval=1d&limit=${CANDLES}&startTime=${start}`,
+    )
+    for (const candle of page) closes.push([utcDay(candle[0]), positive(candle[4], "Binance")])
+    if (page.length < CANDLES) return closes
+    start = page.at(-1)![0] + DAY
+  }
+}
+
+// La mayor caída por cierres diarios, desde 2016 o desde que cotiza. No se guarda: se pide al abrir el
+// Activo.
+export async function assetDrawdown(
+  { symbol, kind }: Pick<Asset, "symbol" | "kind">,
+  sources: Sources,
+): Promise<Drawdown | null> {
+  if (kind === "stock")
+    return deepestDrop(
+      await stockCloses(symbol, { timeframe: "1Day", adjustment: "split" }, sources),
+    )
+  // Contadas 1:1 como USD: no hay par que mirar.
+  return STABLE.has(symbol)
+    ? null
+    : deepestDrop(await cryptoCloses(`${symbol}USDT`, SINCE, sources))
 }
 
 // Bolsas de EE. UU. como las nombra Yahoo; fuera queda lo OTC, que Alpaca no cotiza.
@@ -213,8 +268,6 @@ export async function dayQuotes(
 
 // Seis años: se dibujan hasta cinco, y el máximo de cada día mira los doce meses anteriores.
 const SERIES_DAYS = 2192
-// Lo máximo que da Binance por pedido.
-const CANDLES = 1000
 
 // Series públicas de FRED (Reserva Federal de St. Louis), sin key: cierres, con un día o más de atraso.
 const FRED = {
@@ -244,10 +297,7 @@ const FRED = {
 
 async function fredSeries(id: keyof typeof FRED, from: string, sources: Sources) {
   const params = new URLSearchParams({ id: FRED[id], cosd: from })
-  const response = await get(
-    sources,
-    `https://fred.stlouisfed.org/graph/fredgraph.csv?${params}`,
-  )
+  const response = await get(sources, `https://fred.stlouisfed.org/graph/fredgraph.csv?${params}`)
   const points = (await response.text()).split("\n").flatMap((line): [string, number][] => {
     const [day, text = ""] = line.trim().split(",")
     const value = Number(text)
@@ -261,24 +311,8 @@ async function fredSeries(id: keyof typeof FRED, from: string, sources: Sources)
 // El oro es PAXG: un token canjeable por una onza.
 const PAIRS = { btc: "BTCUSDT", eth: "ETHUSDT", sol: "SOLUSDT", gold: "PAXGUSDT" } as const
 
-const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-
-// La última vela es la de hoy (UTC), todavía abierta: su cierre es el precio de ahora.
 async function binanceSeries(id: keyof typeof PAIRS, from: string, sources: Sources) {
-  type Candle = [openTime: number, ...prices: string[]]
-  const candles: Candle[] = []
-  let start = Date.parse(from)
-  for (;;) {
-    const page = await getJson<Candle[]>(
-      sources,
-      `https://data-api.binance.vision/api/v3/klines?symbol=${PAIRS[id]}&interval=1d&limit=${CANDLES}&startTime=${start}`,
-    )
-    candles.push(...page)
-    if (page.length < CANDLES) break
-    start = page.at(-1)![0] + DAY
-  }
-  const points = candles.map((c): [string, number] => [utcDay(c[0]), positive(c[4], "Binance")])
-  return { id, points }
+  return { id, points: await cryptoCloses(PAIRS[id], from, sources) }
 }
 
 // Índice de miedo y codicia de cripto, de 0 a 100. Público, sin key; exige nombrar la fuente.

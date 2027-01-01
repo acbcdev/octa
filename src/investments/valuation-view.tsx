@@ -7,6 +7,7 @@ import {
   annualSeries,
   appraise,
   CHECK_TITLES,
+  verdictOf,
   type Appraisal,
   type Check,
   type Verdict,
@@ -17,13 +18,7 @@ const ZONES: Verdict[] = ["Barata", "Justa", "Cara"]
 const NONE = "No calculable"
 
 // Tres zonas iguales (ADR 0023): el marcador va de 0,4 a 1,6 veces el Valor razonable.
-function Gauge({
-  margin: { ratio, verdict },
-  small,
-}: {
-  margin: NonNullable<Appraisal["margin"]>
-  small?: boolean
-}) {
+function Gauge({ ratio, verdict, small }: { ratio: number; verdict: Verdict; small?: boolean }) {
   const left = Math.min(98, Math.max(2, ((ratio + 0.6) / 1.2) * 100))
   return (
     <span
@@ -57,10 +52,11 @@ function Gauge({
 // La etiqueta de la lista, con el indicador en chico. Sale de la misma cuenta que el detalle.
 export function VerdictTag({ asset }: { asset: Asset }) {
   const margin = appraise(asset)?.margin
-  if (!margin) return null
+  // Si los dos métodos no coinciden, el detalle muestra qué dice cada uno.
+  if (!margin?.verdict) return null
   return (
     <span className="flex shrink-0 items-center gap-2 self-center text-xs font-normal text-muted-foreground">
-      <Gauge margin={margin} small />
+      <Gauge ratio={margin.ratio} verdict={margin.verdict} small />
       {margin.verdict}
     </span>
   )
@@ -73,7 +69,7 @@ export function Valuation({ asset }: { asset: Asset }) {
   return (
     <div className="@container">
       <div className="grid gap-8 @xl:grid-cols-2">
-        <FairValue appraisal={appraisal} />
+        <FairValue appraisal={appraisal} price={asset.price!} />
         <Graham checks={appraisal.graham} />
       </div>
       {asset.company && (
@@ -86,17 +82,21 @@ export function Valuation({ asset }: { asset: Asset }) {
   )
 }
 
-function FairValue({ appraisal }: { appraisal: Appraisal }) {
+function FairValue({ appraisal, price }: { appraisal: Appraisal; price: number }) {
   const headingId = useId()
   const { fair, margin, earnings, cashFlow } = appraisal
   const perShare = (value: number | null) => (value === null ? NONE : money(value, "usd"))
+  const split = margin?.verdict === null
+  // Sin una etiqueta en común, la de cada método va con su número.
+  const method = (value: number | null) =>
+    split && value !== null ? `${perShare(value)} · ${verdictOf(price, value)}` : perShare(value)
   return (
     <section aria-labelledby={headingId}>
       <Title id={headingId} text="Valor razonable" value={perShare(fair)} />
-      {margin && (
+      {margin?.verdict && (
         <>
           <div className="mt-4">
-            <Gauge margin={margin} />
+            <Gauge ratio={margin.ratio} verdict={margin.verdict} />
           </div>
           <div className="mt-1 grid grid-cols-3 text-center text-xs">
             {ZONES.map((zone) => (
@@ -118,18 +118,18 @@ function FairValue({ appraisal }: { appraisal: Appraisal }) {
             value={`${share(Math.abs(margin.ratio), 1)} ${margin.ratio > 0 ? "por encima" : "por debajo"}`}
           />
         )}
-        <Metric title="Por ganancias" value={perShare(earnings)} />
-        {cashFlow !== undefined && <Metric title="Por caja libre" value={perShare(cashFlow)} />}
+        <Metric title="Por ganancias" value={method(earnings)} />
+        {cashFlow !== undefined && <Metric title="Por caja libre" value={method(cashFlow)} />}
       </dl>
     </section>
   )
 }
 
-const CHECK_VALUES: Record<Check["id"], (value: number, of?: number) => string> = {
-  positive: (n, of) => `${n} de ${of}`,
+const CHECK_VALUES: Record<Check["id"], (value: number, check: Check) => string> = {
+  positive: (n, { of }) => `${n} de ${of}`,
   growth: (n) => percent(n, 1),
   liquidity: (n) => `${rate(n)}×`,
-  dividend: (n) => `${rate(n * 100)}%`,
+  dividend: (n, { of, yield: y }) => `${y ? `${rate(y * 100)}% · ` : ""}${n} de ${of}`,
   multiple: rate,
 }
 
@@ -146,7 +146,8 @@ function Graham({ checks }: { checks: Check[] }) {
     <section aria-labelledby={headingId}>
       <Title id={headingId} text="Chequeo Graham" value={`${passed} de ${checks.length}`} />
       <ul className="mt-3 text-sm">
-        {checks.map(({ id, pass, value, of }) => {
+        {checks.map((check) => {
+          const { id, pass, value } = check
           const { label, Icon, tone } = RESULTS[`${pass}`]
           return (
             <li key={id} className="flex min-h-8 items-center gap-2">
@@ -157,7 +158,7 @@ function Graham({ checks }: { checks: Check[] }) {
               />
               <span className="min-w-0 flex-1">{CHECK_TITLES[id]}</span>
               <span className="mono shrink-0 text-right">
-                {pass === null ? "sin dato" : value !== null && CHECK_VALUES[id](value, of)}
+                {pass === null ? "sin dato" : value !== null && CHECK_VALUES[id](value, check)}
               </span>
             </li>
           )
@@ -167,16 +168,16 @@ function Graham({ checks }: { checks: Check[] }) {
   )
 }
 
-function Title({ id, text, value }: { id: string; text: string; value: string }) {
+export function Title({ id, text, value }: { id: string; text: string; value?: string }) {
   return (
     <h3 className="flex items-baseline justify-between gap-3 text-sm font-semibold">
       <span id={id}>{text}</span>
-      <span className="font-mono text-xs">{value}</span>
+      {value && <span className="font-mono text-xs">{value}</span>}
     </h3>
   )
 }
 
-function Metric({ title, value }: { title: string; value: string }) {
+export function Metric({ title, value }: { title: string; value: string }) {
   return (
     <div className="flex min-h-8 items-center justify-between gap-3">
       <dt className="text-muted-foreground">{title}</dt>

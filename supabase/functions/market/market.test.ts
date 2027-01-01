@@ -54,6 +54,8 @@ const CIKS: Record<string, number> = { AAPL: 320193 }
 const FACTS: Record<string, Facts> = { AAPL: apple.facts["us-gaap"] }
 const SIC: Record<string, string> = { AAPL: "3571" }
 
+const DAY_MS = 86_400_000
+
 // Un cierre mensual por mes desde 2016, distinto en cada uno para saber cuál se tomó.
 const BARS = Array.from({ length: 12 * 11 }, (_, i) => {
   const month = new Date(Date.UTC(2016, i, 1))
@@ -170,9 +172,18 @@ function world({
     now: () => NOW,
   }
   // `reply` suplanta a las fuentes en una prueba que no usa las de arriba.
-  const call = (jwt?: string, body: unknown = { force: false }, reply?: (request: Request) => Response) =>
+  const call = (
+    jwt?: string,
+    body: unknown = { force: false },
+    reply?: (request: Request) => Response,
+  ) =>
     createMarketHandler(
-      reply ? { ...deps, fetch: async (i, init) => (await deps.fetch(i, init), reply(new Request(i, init))) } : deps,
+      reply
+        ? {
+            ...deps,
+            fetch: async (i, init) => (await deps.fetch(i, init), reply(new Request(i, init))),
+          }
+        : deps,
     )(
       new Request("https://project.supabase.co/functions/v1/market", {
         method: "POST",
@@ -545,6 +556,79 @@ Deno.test("market: cotiza con el cambio del día y omite lo que no llega o no es
   assert.ok(requests.every((r) => !r.url.includes("sip")))
 })
 
+Deno.test("market: la mayor caída junta todas las páginas y no toca la base", async () => {
+  const { call, requests, saved } = world()
+  const first = Date.parse("2017-08-17")
+  // 1.500 días: hacen falta dos pedidos. Sube a 200, cae a 50 en el segundo y se recupera.
+  const candles = (request: Request) => {
+    const start = Number(new URL(request.url).searchParams.get("startTime"))
+    const from = Math.max(0, (start - first) / DAY_MS)
+    return Response.json(
+      Array.from({ length: Math.min(1000, 1500 - from) }, (_, i) => {
+        const close = from + i === 900 ? "200" : from + i === 1100 ? "50" : "100"
+        return [first + (from + i) * DAY_MS, "1", "1", "1", close]
+      }),
+    )
+  }
+  const ask = async (symbol: string, kind: string, reply?: typeof candles) =>
+    await (await call("good", { drawdown: { symbol, kind } }, reply)).json()
+
+  // Las velas son diarias: 900 y 1.100 días después de la primera.
+  assert.deepEqual(await ask("BTC", "crypto", candles), [
+    { drop: 75, from: "2020-02-03", to: "2020-08-21", since: "2017-08-17" },
+  ])
+  assert.deepEqual(await ask("USDT", "crypto"), [])
+
+  // Los cierres de prueba sólo suben.
+  const [found] = await ask("AAPL", "stock")
+  assert.deepEqual([found.drop, found.since], [0, "2016-01-01"])
+  const [daily] = bars(requests)
+  assert.ok(daily.url.includes("timeframe=1Day") && daily.url.includes("adjustment=split"))
+  assert.deepEqual(saved, {})
+})
+
+Deno.test("market: si falla la historia lo dice en vez de dar una caída a medias", async () => {
+  const { call } = world({ down: ["klines"] })
+  assert.equal((await call("good", { drawdown: { symbol: "BTC", kind: "crypto" } })).status, 502)
+})
+
+Deno.test("market: la deuda es el total o la suma de sus partes, y las acciones en millones se corrigen", async () => {
+  const ends = ["2024-12-31", "2025-12-31"]
+  const usd = (val: number) => ({ units: tenK(ends, val) })
+  const { call, saved } = world({
+    assets: [stock("a", "TOTAL", ago(1), null), stock("b", "PARTS", ago(1), null)],
+    companies: {
+      TOTAL: {
+        facts: {
+          NetIncomeLoss: usd(8_000_000_000),
+          EarningsPerShareDiluted: { units: { "USD/shares": tenK(ends, 10).USD } },
+          // McDonald's presenta 716,4 por 716,4 millones.
+          WeightedAverageNumberOfDilutedSharesOutstanding: {
+            units: { shares: tenK(ends, 800).USD },
+          },
+          LongTermDebt: usd(90),
+          LongTermDebtNoncurrent: usd(70),
+        },
+        sic: "5812",
+      },
+      PARTS: {
+        facts: {
+          NetIncomeLoss: usd(1),
+          LongTermDebtNoncurrent: usd(70),
+          LongTermDebtCurrent: usd(5),
+        },
+        sic: "5812",
+      },
+    },
+  })
+
+  await call("good")
+
+  const last = (id: string) => companyOf(saved, id).years.at(-1)!
+  assert.deepEqual([last("a").debt, last("a").shares!.val], [90, 800_000_000])
+  assert.equal(last("b").debt, 75)
+})
+
 Deno.test("market: el mercado general trae un cierre por día y omite la serie que falla", async () => {
   const { call, requests, saved } = world({ down: ["id=VIXCLS"] })
   const response = await call("good", { series: "general" })
@@ -583,21 +667,20 @@ Deno.test("market: sectores y cripto son vistas aparte; la codicia va del día m
 })
 
 Deno.test("market: una serie larga de Binance se pide por partes, sin repetir ni saltar un día", async () => {
-  const DAY = 86_400_000
   const today = Date.UTC(2026, 2, 11)
   const { call } = world()
   const candles = (request: Request) => {
     const url = new URL(request.url)
     if (!url.host.includes("binance")) return new Response("", { status: 503 })
     const start = Number(url.searchParams.get("startTime"))
-    const days = Math.min(1000, Math.floor((today - start) / DAY) + 1)
+    const days = Math.min(1000, Math.floor((today - start) / DAY_MS) + 1)
     return Response.json(
-      Array.from({ length: days }, (_, i) => [start + i * DAY, "1", "1", "1", "1"]),
+      Array.from({ length: days }, (_, i) => [start + i * DAY_MS, "1", "1", "1", "1"]),
     )
   }
   const [btc] = await (await call("good", { series: "crypto" }, candles)).json()
   const days = btc.points.map(([day]: [string, number]) => Date.parse(day))
   assert.equal(days.at(-1), today)
   assert.ok(days.length > 2000)
-  assert.ok(days.every((day: number, i: number) => i === 0 || day - days[i - 1] === DAY))
+  assert.ok(days.every((day: number, i: number) => i === 0 || day - days[i - 1] === DAY_MS))
 })

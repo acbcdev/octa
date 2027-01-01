@@ -4,6 +4,7 @@ import type { Note } from "@/core/types/database"
 import type {
   AssetMatch,
   AssetQuote,
+  Drawdown,
   MarketSeries,
   MarketRefresh,
   OAuthClient,
@@ -276,6 +277,11 @@ export function supabaseStore(): Store {
 
     quoteAssets: (assets) =>
       marketList<AssetQuote>({ quotes: assets.map(({ symbol, kind }) => ({ symbol, kind })) }),
+
+    async assetDrawdown({ symbol, kind }) {
+      const [found] = await marketList<Drawdown>({ drawdown: { symbol, kind } })
+      return found ?? null
+    },
 
     marketSeries: (group) => marketList<MarketSeries>({ series: group }),
 

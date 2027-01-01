@@ -404,6 +404,9 @@ export function localStore(): Store {
     async quoteAssets() {
       return []
     },
+    async assetDrawdown() {
+      return null
+    },
     async marketSeries() {
       return []
     },

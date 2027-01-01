@@ -52,7 +52,7 @@ octa expone exactamente **11 tools** (6 de lectura y 5 de escritura).
 | `read_note` | `id` (req) | Nota completa por `id`: título, notebook y cuerpo entero en Markdown (sin truncar). |
 | `get_habits` | `{}` | Lista hábitos con `tipo`, `metrica`, `meta`, `periodo`, progreso de hoy (`hoy`), `racha` y si `cumple`. |
 | `get_portfolio` | `{}` | Por Activo: Posición, costo, ganancia vendida y dividendos en USD y COP, y las razones anotadas. De las crypto, además precio, valor y ganancia sin vender. |
-| `get_company` | `symbol` (req) | Una acción: resultados anuales de la SEC, etiqueta Barata / Justa / Cara y cada condición del Chequeo Graham (cumple, falla o sin dato). |
+| `get_company` | `symbol` (req) | Una acción: resultados anuales de la SEC, etiqueta Barata / Justa / Cara (sin etiqueta si los dos métodos no coinciden) y cada condición del Chequeo Graham (cumple, falla o sin dato). |
 
 ### Escritura (requieren confirmación previa)
 
