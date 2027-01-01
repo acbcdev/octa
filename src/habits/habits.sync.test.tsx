@@ -25,7 +25,7 @@ async function play(steps: { do: string; n: number }[]) {
   const net = slowNetwork()
   let amount = 0
   let failed = 0
-  const empty = { notebooks: [], notes: [], reads: [], assets: [], operations: [] }
+  const empty = { notebooks: [], notes: [], reads: [], assets: [], operations: [], saved: [] }
   const read = (): Snapshot => ({
     ...empty,
     habits: [h],
