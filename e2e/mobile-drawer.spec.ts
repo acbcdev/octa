@@ -114,3 +114,20 @@ test("el drawer del Agente se puede cerrar sin configurar proveedor", async ({ p
   await agent.getByRole("button", { name: "Cerrar", exact: true }).tap()
   await expect(agent).toBeHidden()
 })
+
+test("los botones de la barra inferior tienen el mismo ancho y los íconos a la misma altura", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("bita-storage", "local"))
+  await page.goto("/")
+  const dock = page.getByRole("navigation", { name: "Navegación" })
+  await expect(dock.getByRole("button", { name: "Agente" })).toBeVisible()
+  const items = await dock.evaluate((nav) =>
+    [...nav.children].map((item) => {
+      const icon = item.querySelector("svg")!.getBoundingClientRect()
+      return [item.getBoundingClientRect().width, icon.top, icon.width].map(Math.round).join()
+    }),
+  )
+  expect(items).toHaveLength(4)
+  expect(new Set(items).size).toBe(1)
+})
