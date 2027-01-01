@@ -161,8 +161,10 @@ export function MobileDock({
       className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/85 pr-safe-0 pb-safe-0 pl-safe-0 backdrop-blur in-data-[editing]:hidden md:hidden"
     >
       {/* El menú vive en el dock y no arriba-izq: es la esquina más lejos del pulgar. */}
-      <SidebarTrigger className={DOCK_ITEM} aria-label="Abrir menú">
+      {/* border-0: el borde de Button le suma 2px y desempareja las columnas. */}
+      <SidebarTrigger className={cn(DOCK_ITEM, "border-0")} aria-label="Abrir menú">
         <Menu className="size-5" />
+        Menú
       </SidebarTrigger>
       <Link
         to="/"
