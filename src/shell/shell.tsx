@@ -44,7 +44,10 @@ type Overlay = "palette" | PaletteOverlay | { kind: "habit-zoom"; habitId: strin
 export function Shell({ user }: { user: AuthUser }) {
   // Un solo modal a la vez. El Agente NO entra: es un panel persistente que convive con los modales
   // (⌘K o Ajustes con el panel abierto no lo cierran).
-  const [overlay, setOverlay] = useState<Overlay>(null)
+  const [overlay, setOverlay] = useState<Overlay>(
+    // Un enlace del modo de prueba puede abrir un overlay directo (`&open=settings`).
+    () => (import.meta.env.DEV && globalThis.octa?.overlay) || null,
+  )
   const openSettings = useCallback(() => setOverlay("settings"), [])
   const openZoom = useCallback((habitId: string) => setOverlay({ kind: "habit-zoom", habitId }), [])
   const openHabits = useCallback(

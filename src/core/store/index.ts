@@ -9,4 +9,7 @@ export type { Store, StorageMode } from "@/core/store/types"
 // El adapter se elige UNA vez, al arrancar. No es un Context ni un hook: no cambia durante la
 // sesión (cambiar de modo recarga — ver `mode.ts`), así que un Provider sólo agregaría ceremonia.
 // Los tests mockean este módulo con un objeto plano.
-export const store: Store = storageMode() === "local" ? localStore() : supabaseStore()
+// `octa` = la base de datos del modo de prueba (docs/testing-mode.md); el build de producción no la mira.
+export const store: Store =
+  (import.meta.env.DEV && globalThis.octa?.store) ||
+  (storageMode() === "local" ? localStore() : supabaseStore())
