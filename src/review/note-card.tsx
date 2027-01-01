@@ -71,7 +71,7 @@ export function NoteCard({
             <Kbd aria-hidden>Enter</Kbd>
             Abrir
           </Button>
-          <Button variant="ghost" onClick={onOpenExpanded}>
+          <Button variant="ghost" onClick={onOpenExpanded} className="@max-xl:hidden">
             <KbdGroup aria-hidden>
               <Kbd>{MOD}</Kbd>+<Kbd>Enter</Kbd>
             </KbdGroup>

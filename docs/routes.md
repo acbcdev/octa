@@ -17,13 +17,14 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 
 | Path | Component | Archivo | Notas |
 |---|---|---|---|
-| `/` | `<Review />` | `src/review/review.tsx` | **Hoy**: header (racha + cumplimiento diario), tira de hábitos, Ver luego (`src/saved/saved.tsx`, `?save=1` enfoca su campo), sección de Inversiones (`src/investments/today.tsx`), card de Repaso one-by-one y lista de notebooks (`?new=1` abre creación) |
+| `/` | `<Review />` | `src/review/review.tsx` | **Hoy**: header (racha + cumplimiento diario), tira de hábitos, Ver luego (`src/saved/saved.tsx`, `?save=1` enfoca su campo), Suscripciones y fechas (`src/due/due-section.tsx`, `?due=1` abre el alta), Metas (`src/goals/goals-today.tsx`, `?goal=new` abre el alta), sección de Inversiones (`src/investments/today.tsx`), card de Repaso one-by-one y lista de notebooks (`?new=1` abre creación, `?arrange=1` organiza las secciones como widgets) |
 | `/notebook/:id` | `<Notebook />` | `src/notebooks/notebook.tsx` | Notebook + índice de notas + pestaña del Agente (lazy) |
 | `/notebook/:id/:noteId` | `<Notebook />` | `src/notebooks/notebook.tsx` | Misma pantalla con nota abierta (`?focus=1` entra en focus mode) |
 | `/note/:id` | `<Note />` | `src/notes/note.tsx` | Solo notas sin notebook (`notebook_id` null, lazy). Con notebook, usar `/notebook/:id/:noteId` |
 | `/chat/:id` | `<ChatRoute />` | `src/agent/agent-sidebar.tsx` | Hilo del Agente con URL propia |
 | `/investments` | `<Investments />` | `src/investments/investments.tsx` | **Inversiones** (lazy, ADR 0032): lista de Activos y, al lado, el detalle de "Todo". Si no caben juntos (mobile, ventana angosta, panel del Agente), van por separado. En modo local solo avisa que requiere cuenta |
 | `/investments/:assetId` | `<Investments />` | `src/investments/investments.tsx` | Misma pantalla con un Activo abierto (`todo` = el portafolio entero, `mercado` = el Mercado general) |
+| `/expenses` | `<Expenses />` | `src/expenses/expenses.tsx` | **Gastos** (lazy, ADR 0034): total del mes, Cuentas y Movimientos |
 | `/habits` | `<HabitsLink />` | `src/shell/shell-routes.tsx` | Destino de widgets Android: abre `HabitsDialog` sobre `/` y reemplaza a `/` |
 | `*` | `<Navigate to="/" replace />` | `src/shell/shell-routes.tsx` | Cualquier ruta desconocida dentro del Shell redirige a `/` |
 

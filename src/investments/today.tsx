@@ -21,7 +21,7 @@ import {
 } from "@/investments/format"
 import { useInvestments } from "@/investments/investments.api"
 import { useMarket } from "@/investments/market.api"
-import { Excluded, FOCUS } from "@/investments/overview"
+import { Excluded, FOCUS } from "@/investments/shared"
 import { held, weights, type Holding, type Portfolio } from "@/investments/portfolio"
 import { keepKeys, TodayList } from "@/investments/today-list"
 import { TodayMap } from "@/investments/today-map"

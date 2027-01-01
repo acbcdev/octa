@@ -8,6 +8,7 @@ import {
   Keyboard,
   KeyRound,
   Palette,
+  PanelLeft,
   Plug,
   SlidersHorizontal,
   Timer,
@@ -19,6 +20,7 @@ import { HabitsPage } from "@/settings/habits"
 import { ModelPage, ProvidersPage, SkillsPage } from "@/settings/agent"
 import { McpConnectionsPage } from "@/settings/mcp-connections"
 import { ExportPage, StoragePage } from "@/settings/data"
+import { SidebarPage } from "@/settings/sidebar"
 import { AboutPage, ShortcutsPage } from "@/settings/system"
 
 // Ajustes como Drialog y no como ruta: un overlay no reabre el límite de pantallas (ui-principles),
@@ -31,6 +33,7 @@ const group = "mt-4 px-3 pb-1 text-xs font-medium text-muted-foreground/70 max-m
 
 export type SettingsPage =
   | "appearance"
+  | "sidebar"
   | "habits"
   | "providers"
   | "model"
@@ -62,6 +65,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState<SettingsPage>("appearance")
   const pages: Record<SettingsPage, ReactNode> = {
     appearance: <AppearancePage />,
+    sidebar: <SidebarPage />,
     habits: <HabitsPage />,
     providers: <ProvidersPage />,
     model: <ModelPage go={setPage} />,
@@ -93,6 +97,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
           <T.List className="flex shrink-0 gap-1 overflow-x-auto p-1 max-md:mb-2 max-md:pb-2 md:w-52 md:flex-col md:overflow-y-auto md:border-r md:pr-3">
             <Item value="appearance" icon={<Palette />}>
               Apariencia
+            </Item>
+            <Item value="sidebar" icon={<PanelLeft />}>
+              Sidebar
             </Item>
             <Item value="habits" icon={<Timer />}>
               Hábitos

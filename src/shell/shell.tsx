@@ -6,7 +6,7 @@ import { CommandPalette, type PaletteOverlay } from "@/shell/command-palette"
 import { Cheatsheet } from "@/shell/cheatsheet"
 import { Logo, Sidebar } from "@/shell/sidebar"
 import { MobileBar, MobileDock } from "@/shell/mobile-chrome"
-import { notebookJumps, sidebarNotebookGroups } from "@/shell/sidebar-groups"
+import { notebookJumps, useSidebarNotebookGroups } from "@/shell/sidebar-groups"
 import { ShellRoutes } from "@/shell/shell-routes"
 import { SidebarProvider, SidebarTrigger } from "@/core/ui/sidebar"
 import { Toaster } from "@/core/ui/sonner"
@@ -16,13 +16,13 @@ import { closeTopOverlay } from "@/core/lib/overlay-stack"
 import { forceLoading } from "@/core/lib/sample"
 import { LoadError } from "@/core/components/load-error"
 import { useNotebooks } from "@/notebooks/notebooks.api"
-import { usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
 import { store } from "@/core/store"
 import type { AuthUser } from "@/core/store/types"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { useLatest } from "@/core/hooks/use-latest"
 import { useFocusMode } from "@/core/hooks/use-focus-mode"
 import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
+import { sidebarVars, useSidebarPrefs } from "@/core/hooks/use-sidebar-prefs"
 import { useTheme } from "@/core/hooks/use-theme"
 import "@/core/hooks/use-radius"
 import { HabitsDialog } from "@/habits/habits-dialog"
@@ -86,7 +86,6 @@ function ShellContent({
   // not exist". One check here covers them all.
   const loadFailed =
     snapshot.data === undefined && (snapshot.isError || snapshot.fetchStatus === "paused")
-  const pinnedIds = usePinnedNotebookIds()
   const inChat = !!useMatch(ROUTES.chat)
   const notebookId = useMatch(ROUTES.notebookWildcard)?.params.id
 
@@ -94,6 +93,7 @@ function ShellContent({
   const { setOpen: setAgentOpen } = useAgentUi()
   const scroller = useRef<HTMLElement>(null)
   const [collapsed, setCollapsed] = useSidebarCollapsed()
+  const [prefs] = useSidebarPrefs()
   const [dark] = useTheme()
 
   // Un módulo, un seam: URL ?focus=1, Fullscreen API y Esc viven adentro. Shell sólo lee `focus`
@@ -104,22 +104,18 @@ function ShellContent({
   useNativeBackNavigation(focus, exit)
 
   // G luego 1..9 salta a un notebook del sidebar, en el mismo orden que se ve ahí.
-  const { pinned, active, recent } = sidebarNotebookGroups(notebooks, pinnedIds)
-  const jumps = notebookJumps([...pinned, ...active, ...recent])
+  const jumps = notebookJumps(useSidebarNotebookGroups(notebooks).flatMap((g) => g.notebooks))
   const showAgentSidebar = !focus && !notebookId && !inChat
-  const collapsedDesktop = collapsed && !focus
+  // Colapsado a íconos el sidebar sigue en pantalla: no hace falta el trigger flotante.
+  const collapsedDesktop = collapsed && !focus && prefs.closed === "hidden"
+  const inset = prefs.style === "inset" && !focus
 
   return (
     <SidebarProvider
       open={!collapsed}
       onOpenChange={(open) => setCollapsed(!open)}
       className="h-dvh min-h-0 overflow-hidden"
-      style={
-        {
-          "--sidebar-width": "clamp(13.5rem, 18vw, 260px)",
-          "--sidebar-width-icon": "56px",
-        } as React.CSSProperties
-      }
+      style={sidebarVars(prefs) as React.CSSProperties}
     >
       {!focus && (
         <Sidebar
@@ -133,7 +129,7 @@ function ShellContent({
       )}
       <main
         ref={scroller}
-        className={`relative min-w-0 flex-1 overflow-y-auto ${collapsedDesktop ? "md:px-11" : ""} ${focus ? "[--sticky-top:calc(0.5rem+env(safe-area-inset-top))] max-md:pt-safe-0 max-md:pb-safe-0" : "[--sticky-top:calc(var(--spacing-bar)+0.5rem)] max-md:pb-dock"} ${inChat ? "flex flex-col" : ""}`}
+        className={`relative min-w-0 flex-1 overflow-y-auto ${inset ? `bg-background md:my-2 md:mr-2 md:rounded-xl md:shadow-sm ${collapsedDesktop ? "md:ml-2" : ""}` : ""} ${collapsedDesktop ? "md:px-11" : ""} ${focus ? "[--sticky-top:calc(0.5rem+env(safe-area-inset-top))] max-md:pt-safe-0 max-md:pb-safe-0" : "[--sticky-top:calc(var(--spacing-bar)+0.5rem)] max-md:pb-dock"} ${inChat ? "flex flex-col" : ""}`}
       >
         {/* Mobile: MobileBar (sticky, en flujo: no pisa el h1 porque ocupa su propio alto) es el
           acceso al Sidebar. Desktop colapsado (offcanvas): el trigger de acá, fixed en la esquina
@@ -252,10 +248,16 @@ function useShellHotkeys(toggleOverlay: (overlay: NonNullable<Overlay>) => void)
     sequenceTimeoutMs: 900,
     preventDefault: true,
   })
+  // Con E y no con otra G: dos letras iguales seguidas se confunden con un doble toque.
+  useSafeHotkeys("g>e", () => navigate(ROUTES.expenses), {
+    sequenceTimeoutMs: 900,
+    preventDefault: true,
+  })
   // En el home la N la maneja la lista embebida (abre el form sin navegar); en Inversiones, agrega
-  // un Activo.
+  // un Activo, y en Gastos, un Movimiento.
   useSafeHotkeys("n", () => navigate(route.home({ newNotebook: true })), {
-    enabled: pathname !== ROUTES.home && !isInvestmentsPath(pathname),
+    enabled:
+      pathname !== ROUTES.home && pathname !== ROUTES.expenses && !isInvestmentsPath(pathname),
     preventDefault: true,
   })
   // ⌘, es la tecla de "preferencias" en macOS y la que todo el mundo prueba primero.

@@ -75,7 +75,7 @@ export function Saved() {
       <SavedComposer onSaved={() => setTab("pending")} />
 
       {items.length > 0 && (
-        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
           {shown.map((item) => (
             <li key={item.id} className="min-w-0">
               <SavedCard

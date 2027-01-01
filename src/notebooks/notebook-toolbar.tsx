@@ -70,8 +70,8 @@ export function NotebookToolbar({
   onNew: () => void
 }) {
   return (
-    <div className="mb-5 flex items-center gap-2 max-md:flex-wrap">
-      <label className="chip group flex min-w-0 flex-1 items-center gap-2 max-md:h-10 max-md:basis-full px-3 focus-within:ring-border-strong sm:w-60 sm:flex-none">
+    <div className="mb-5 flex items-center gap-2 max-md:flex-wrap @max-3xl:flex-wrap">
+      <label className="chip group flex min-w-0 flex-1 items-center gap-2 max-md:h-10 max-md:basis-full px-3 focus-within:ring-border-strong sm:w-60 sm:flex-none @max-3xl:flex-1 @max-3xl:basis-full">
         <Search className="size-3.5 shrink-0 text-muted-foreground" />
         <input
           ref={searchRef}
@@ -127,7 +127,7 @@ export function NotebookToolbar({
         className="max-md:ml-auto max-md:h-10 max-md:px-4"
       >
         <Plus />
-        Nuevo<span className="max-md:hidden"> notebook</span>
+        Nuevo<span className="max-md:hidden @max-3xl:hidden"> notebook</span>
       </Button>
     </div>
   )

@@ -1,7 +1,6 @@
 import { Card } from "@/core/ui/card"
 import type { Note, Notebook } from "@/core/types/database"
 import { NoteCard } from "@/review/note-card"
-import { useSidebarCollapsed } from "@/core/hooks/use-sidebar-collapsed"
 import { useTheme } from "@/core/hooks/use-theme"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { useCurrency } from "@/investments/currency"
@@ -59,7 +58,6 @@ function Preview() {
 
 export function AppearancePage() {
   const [dark, toggleTheme] = useTheme()
-  const [collapsed, setCollapsed] = useSidebarCollapsed()
   const [currency, , setCurrency] = useCurrency()
   return (
     <Page title="Apariencia">
@@ -74,19 +72,6 @@ export function AppearancePage() {
         </Row>
         <Row label="Radio de borde" stack>
           <RadiusPicker />
-        </Row>
-      </Group>
-      <Group title="Interfaz">
-        <Row label="Sidebar al abrir" desc="Estado inicial; ⌘B lo alterna igual.">
-          <ToggleGroup
-            type="single"
-            value={collapsed ? "1" : "0"}
-            onValueChange={(v) => v && setCollapsed(v === "1")}
-            aria-label="Sidebar al abrir"
-          >
-            <ToggleGroupItem value="0">Abierto</ToggleGroupItem>
-            <ToggleGroupItem value="1">Colapsado</ToggleGroupItem>
-          </ToggleGroup>
         </Row>
       </Group>
       <Group title="Inversiones">

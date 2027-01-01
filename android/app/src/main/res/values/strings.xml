@@ -12,4 +12,5 @@
     <string name="widget_review_description">Notas leídas hoy y racha de lectura</string>
     <string name="widget_notebooks_label">Notebooks</string>
     <string name="widget_notebooks_description">Notebooks activos recientes</string>
+    <string name="wallet_listener_label">Octa: pagos de Google Wallet</string>
 </resources>
