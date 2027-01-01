@@ -220,3 +220,17 @@ test("la comparación parte de hace un año, da lo mismo que la tabla y deja afu
   fireEvent.click(detail.getByRole("button", { name: /^VIX/ }))
   expect(detail.queryByRole("img", { name: /caída/ })).not.toBeInTheDocument()
 })
+
+test("cuenta los días de miedo y de codicia del último año, sin perder ninguno", async () => {
+  // Un día por cada borde de las cinco clases.
+  const edges = [0, 25, 26, 46, 47, 54, 55, 75, 76, 100]
+  market.series = async (group) =>
+    group === "crypto" ? [{ id: "greed", points: daily(edges) }] : SERIES
+  open("/investments/mercado")
+  await choose("Cripto")
+  const detail = await panel()
+  for (const name of ["Codicia extrema", "Codicia", "Neutral", "Miedo", "Miedo extremo"])
+    expect((await detail.findByText(name, { selector: "dt" })).parentElement).toHaveTextContent(
+      `${name}2`,
+    )
+})

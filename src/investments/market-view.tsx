@@ -10,6 +10,7 @@ import {
   ChangeBar,
   CompareChart,
   DropChart,
+  GreedDays,
   GreedScale,
   Sparkline,
   YearChart,
@@ -148,6 +149,12 @@ function Group({ group }: { group: MarketGroup }) {
             </p>
             {shown.id === "greed" && <GreedScale value={shown.value} />}
             <YearChart key={shown.id} reading={shown} />
+            {shown.id === "greed" && (
+              <>
+                <h3 className="mt-5 text-sm text-muted-foreground">Días del último año</h3>
+                <GreedDays reading={shown} />
+              </>
+            )}
             {shown.risk && (
               <>
                 <h3 className="mt-5 text-sm text-muted-foreground">Caída desde el máximo</h3>

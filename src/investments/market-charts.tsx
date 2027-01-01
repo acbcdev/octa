@@ -22,16 +22,18 @@ const path = (points: [x: number, y: number][]) =>
   points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("")
 const wholePercent = (n: number) => (n < 0 ? `−${share(-n, 100)}` : share(n, 100))
 
-export function YearChart({ reading: { name, year, day, value, text } }: { reading: Reading }) {
+export function YearChart({ reading: { id, name, year, day, value, text } }: { reading: Reading }) {
   const [ref, size] = useSize<HTMLDivElement>()
   const [pointer, handlers] = usePointer()
   const averages = year.filter((p) => p.average !== null)
   const values = [...year.map((p) => p.value), ...averages.map((p) => p.average!)]
-  const lo = Math.min(...values)
-  const hi = Math.max(...values)
+  // La codicia va siempre de 0 a 100: la mitad de arriba es codicia y la de abajo, miedo.
+  const greed = id === "greed"
+  const lo = greed ? 0 : Math.min(...values)
+  const hi = greed ? 100 : Math.max(...values)
   const from = at(year[0].day)
   const to = at(day)
-  const ticks = ticksOf(lo, hi)
+  const ticks = greed ? [0, 50, 100] : ticksOf(lo, hi)
   // En el eje alcanza con el número redondo.
   const tick = (n: number) => text(n).replace(/,00(?=%?$)/, "")
   const start = axisWidth(ticks, tick)
@@ -59,6 +61,24 @@ export function YearChart({ reading: { name, year, day, value, text } }: { readi
       {size && (
         <svg width={size.w} height={height} className="absolute inset-0 overflow-visible">
           <GridY ticks={ticks} y={y} left={start} right={end} cur={tick} />
+          {greed && (
+            <>
+              <rect
+                x={start}
+                width={end - start}
+                y={y(100)}
+                height={y(50) - y(100)}
+                className="fill-foreground/5"
+              />
+              <EndLabels
+                x={end}
+                labels={[
+                  { text: "Codicia", y: y(75) },
+                  { text: "Miedo", y: y(25) },
+                ]}
+              />
+            </>
+          )}
           <path
             d={line(averages.map((p) => [p.day, p.average!]))}
             className="fill-none stroke-muted-foreground"
@@ -329,5 +349,30 @@ export function GreedScale({ value }: { value: number }) {
         <span>Codicia</span>
       </div>
     </div>
+  )
+}
+
+// Miedo contra codicia: cuántos días del último año pasó en cada clase.
+export function GreedDays({ reading: { year } }: { reading: Reading }) {
+  const counts = GREED.map(([top, title], i) => ({
+    title,
+    days: year.filter((p) => p.value <= top && p.value > (GREED[i - 1]?.[0] ?? -1)).length,
+  }))
+  const most = Math.max(...counts.map((c) => c.days))
+  return (
+    <dl className="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-2 text-sm">
+      {counts.toReversed().map(({ title, days }) => (
+        <div key={title} className="contents">
+          <dt className="text-muted-foreground">{title}</dt>
+          <dd aria-hidden>
+            <span
+              className="block h-1.5 rounded-xs bg-foreground"
+              style={{ width: `${(days / most) * 100}%` }}
+            />
+          </dd>
+          <dd className="text-right font-mono tabular-nums">{days}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
