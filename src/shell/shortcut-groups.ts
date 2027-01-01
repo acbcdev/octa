@@ -24,6 +24,7 @@ export const GROUPS: [string, [string, string][]][] = [
       ["Enter", "Abrir la nota / marcar leída"],
       [mod("Enter"), "Expandir la nota"],
       ["V", "Guardar para ver luego"],
+      ["S", "Agregar suscripción o fecha"],
       ["H luego 1-9", "Registrar el hábito N de la tira"],
     ],
   ],

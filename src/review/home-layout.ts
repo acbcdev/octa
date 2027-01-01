@@ -8,6 +8,7 @@ export const WIDGETS = {
   repaso: "Repaso",
   habitos: "Hábitos",
   guardados: "Ver luego",
+  fechas: "Suscripciones y fechas",
   inversiones: "Inversiones",
   notebooks: "Notebooks",
 } as const

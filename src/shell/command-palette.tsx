@@ -4,6 +4,7 @@ import { route, ROUTES } from "@/routes"
 import {
   Bookmark,
   Bot,
+  CalendarClock,
   ChartNoAxesColumn,
   Command as CommandIcon,
   LogOut,
@@ -124,6 +125,13 @@ function usePaletteActions({
         hint: "gestionar",
         icon: <Target />,
         run: () => onOverlay("habits-list"),
+      },
+      {
+        group: "Acciones",
+        label: "Agregar suscripción o fecha",
+        kbd: "S",
+        icon: <CalendarClock />,
+        run: () => navigate(route.home({ newDue: true })),
       },
       {
         group: "Acciones",

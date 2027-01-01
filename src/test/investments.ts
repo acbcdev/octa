@@ -141,6 +141,7 @@ export const db = {
   assets: [] as Asset[],
   operations: [] as Operation[],
   saved: [],
+  due: [],
 }
 
 type Row = { id: string; deleted_at: string | null }

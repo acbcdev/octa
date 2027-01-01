@@ -32,6 +32,7 @@ const snap = (
   assets: [],
   operations: [],
   saved: [],
+  due: [],
 })
 
 describe("planNotifications", () => {

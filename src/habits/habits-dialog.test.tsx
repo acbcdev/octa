@@ -26,6 +26,7 @@ vi.mock("@/core/store", () => ({
       assets: [],
       operations: [],
       saved: [],
+      due: [],
     }),
     save,
     softDelete,

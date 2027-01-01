@@ -1,6 +1,7 @@
 import { hasSupabaseEnv } from "@/core/lib/supabase"
 import { setStorageMode } from "@/core/store/mode"
 import type {
+  DueItem,
   Notebook,
   Habit,
   HabitLog,
@@ -50,6 +51,7 @@ type Tables = {
   habit_log: HabitLog
   skills: SkillRow
   saved_items: SavedItem
+  due_items: DueItem
 }
 
 function read<K extends keyof Tables>(table: K): Tables[K][] {
@@ -120,6 +122,7 @@ const DEFAULTS = {
     tracks: null,
   },
   saved_items: { text: "", image: null, seen_at: null },
+  due_items: { cycle: null, amount: null, currency: null, remind_days: null },
 } as const
 
 // Renombre Course → Notebook (migración 0012, ADR 0014): la clave de localStorage y el campo
@@ -311,6 +314,7 @@ export function localStore(): Store {
         assets: [],
         operations: [],
         saved: live(read("saved_items")),
+        due: live(read("due_items")),
       }
     },
 
@@ -357,7 +361,7 @@ export function localStore(): Store {
         return undefined as WriteResult[E]
       }
 
-      const table = entity as "notebooks" | "notes" | "habits" | "saved_items"
+      const table = entity as "notebooks" | "notes" | "habits" | "saved_items" | "due_items"
       const rows = read(table)
 
       if (id && !opts?.create) {

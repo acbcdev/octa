@@ -12,6 +12,8 @@ type Sample = {
   investments: number
   // Guardados pendientes de Ver luego.
   saved: number
+  // Suscripciones y fechas.
+  due: number
   sidebar: Record<"pinned" | "active" | "recent" | "chats", SidebarGroup>
 }
 
@@ -21,6 +23,7 @@ const DEFAULTS: Sample = {
   notebooks: 6,
   investments: 0,
   saved: 0,
+  due: 0,
   sidebar: {
     pinned: { rows: 0, open: true },
     active: { rows: 4, open: true },

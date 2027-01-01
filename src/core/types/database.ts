@@ -14,6 +14,7 @@ export type HabitPeriod = "day" | "week" | "month"
 export type TiptapDoc = { type: "doc"; content?: unknown[] }
 
 export type AssetKind = "stock" | "crypto"
+export type DueCycle = "week" | "month" | "quarter" | "semester" | "year"
 export type Currency = "USD" | "USDT" | "USDC" | "COP"
 // Una fila lista para `import_operations` (migraciones 0019 y 0020): Activo y Operación juntos.
 // En depósitos y retiros `kind`, `symbol` y `name` van en null.
@@ -244,6 +245,33 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["saved_items"]["Insert"]>
         Relationships: []
       }
+      // Suscripciones y fechas (migración 0025). Con `cycle` es una Suscripción y lleva monto y moneda.
+      due_items: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          day: string // un día de cobro, o el día en que vence (dayKey)
+          cycle: DueCycle | null // null = Fecha, no se repite sola
+          amount: number | null
+          currency: string | null // ISO 4217
+          remind_days: number | null // días antes; null = sin aviso
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          name: string
+          day: string
+          cycle?: DueCycle | null
+          amount?: number | null
+          currency?: string | null
+          remind_days?: number | null
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["due_items"]["Insert"]>
+        Relationships: []
+      }
       // Inversiones (migración 0018). Un cliente OAuth no puede escribir de `price` a `company`.
       assets: {
         Row: {
@@ -369,6 +397,7 @@ export type ReadLog = Database["public"]["Tables"]["read_log"]["Row"]
 export type Habit = Database["public"]["Tables"]["habits"]["Row"]
 export type SkillRow = Database["public"]["Tables"]["skills"]["Row"]
 export type SavedItem = Database["public"]["Tables"]["saved_items"]["Row"]
+export type DueItem = Database["public"]["Tables"]["due_items"]["Row"]
 export type Asset = Database["public"]["Tables"]["assets"]["Row"]
 export type Operation = Database["public"]["Tables"]["operations"]["Row"]
 export type HabitLog = Database["public"]["Tables"]["habit_log"]["Row"]

@@ -278,3 +278,11 @@ test("buscar y cotizar rechazan la respuesta de una función market sin desplega
   await expect(store.assetDrawdown({ symbol: "AAPL", kind: "stock" })).rejects.toThrow()
   await expect(store.marketSeries("general")).rejects.toThrow("desactualizada")
 })
+
+test("sin la migración de Suscripciones y fechas el resto carga igual; otro error no se tapa", async () => {
+  tables.notebooks = [{ id: "n" }]
+  failing.due_items = Object.assign(new Error("no existe"), { code: "PGRST205" })
+  await expect(store.snapshot()).resolves.toMatchObject({ notebooks: [{ id: "n" }], due: [] })
+  failing.due_items = new Error("sin red")
+  await expect(store.snapshot()).rejects.toThrow("sin red")
+})

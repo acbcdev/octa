@@ -45,6 +45,17 @@ async function marketList<T>(body: object): Promise<T[]> {
   return data
 }
 
+// PGRST205 = la tabla no existe: la app se publicó antes de correr su migración. El módulo nuevo queda
+// vacío y el resto funciona igual.
+async function untilMigrated<T>(rows: Promise<T[]>): Promise<T[]> {
+  try {
+    return await rows
+  } catch (error) {
+    if ((error as { code?: string }).code === "PGRST205") return []
+    throw error
+  }
+}
+
 export function supabaseStore(): Store {
   return {
     mode: "supabase",
@@ -147,7 +158,7 @@ export function supabaseStore(): Store {
     // propio waterfall de React Query.
     async snapshot(): Promise<Snapshot> {
       const supabase = getSupabase()
-      const [notebooks, notes, reads, habits, habitLog, assets, saved, operations] =
+      const [notebooks, notes, reads, habits, habitLog, assets, operations, saved, due] =
         await Promise.all([
           supabase.from("notebooks").select("*").is("deleted_at", null),
           // Sin `content`: es el 99% del peso y sólo lo necesita la nota abierta.
@@ -161,25 +172,32 @@ export function supabaseStore(): Store {
           supabase.from("assets").select("*").is("deleted_at", null),
           allRows((from, to) =>
             supabase
-              .from("saved_items")
-              .select("*")
-              .is("deleted_at", null)
-              .order("id")
-              .range(from, to),
-          ).catch((error) => {
-            // PGRST205 = la tabla no existe: la app se publicó antes de correr la migración 0023. Sin Ver
-            // luego el resto funciona igual.
-            if (error.code === "PGRST205") return []
-            throw error
-          }),
-          allRows((from, to) =>
-            supabase
               .from("operations")
               .select("*")
               .is("deleted_at", null)
               // Sin un orden único, dos páginas pueden repetir o saltear filas.
               .order("id")
               .range(from, to),
+          ),
+          untilMigrated(
+            allRows((from, to) =>
+              supabase
+                .from("saved_items")
+                .select("*")
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to),
+            ),
+          ),
+          untilMigrated(
+            allRows((from, to) =>
+              supabase
+                .from("due_items")
+                .select("*")
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to),
+            ),
           ),
         ])
       const failed = [notebooks, notes, reads, habits, habitLog, assets].find((r) => r.error)
@@ -193,6 +211,7 @@ export function supabaseStore(): Store {
         assets: assets.data ?? [],
         operations,
         saved,
+        due,
       }
     },
 

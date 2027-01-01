@@ -35,12 +35,12 @@ const open = async () => {
 
 test("las flechas mueven un widget, conservan el foco y el orden queda al salir", async () => {
   await open()
-  const grip = screen.getByRole("button", { name: "Mover Notebooks, 5 de 5" })
+  const grip = screen.getByRole("button", { name: "Mover Notebooks, 6 de 6" })
   grip.focus()
-  for (let i = 0; i < 3; i++) fireEvent.keyDown(grip, { key: "ArrowUp" })
-  expect(screen.getByRole("button", { name: "Mover Notebooks, 2 de 5" })).toHaveFocus()
+  for (let i = 0; i < 4; i++) fireEvent.keyDown(grip, { key: "ArrowUp" })
+  expect(screen.getByRole("button", { name: "Mover Notebooks, 2 de 6" })).toHaveFocus()
   fireEvent.click(screen.getByRole("button", { name: "Listo" }))
-  expect(order()).toEqual(["repaso", "notebooks", "habitos", "guardados", "inversiones"])
+  expect(order()).toEqual(["repaso", "notebooks", "habitos", "guardados", "fechas", "inversiones"])
   expect(screen.queryByRole("button", { name: /^Mover/ })).toBeNull()
 })
 
@@ -48,9 +48,9 @@ test("quitar, volver a mostrar y restablecer", async () => {
   await open()
   expect(screen.queryByRole("button", { name: "Restablecer" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "Quitar Hábitos" }))
-  expect(order()).toEqual(["repaso", "guardados", "inversiones", "notebooks"])
+  expect(order()).toEqual(["repaso", "guardados", "fechas", "inversiones", "notebooks"])
   fireEvent.click(screen.getByRole("button", { name: "Mostrar Hábitos" }))
-  expect(order()).toEqual(["repaso", "habitos", "guardados", "inversiones", "notebooks"])
+  expect(order()).toEqual(["repaso", "habitos", "guardados", "fechas", "inversiones", "notebooks"])
   fireEvent.click(screen.getByRole("button", { name: "Medio ancho: Hábitos" }))
   expect(screen.getByRole("button", { name: "Ancho completo: Hábitos" })).toBeInTheDocument()
   fireEvent.click(screen.getByRole("button", { name: "Restablecer" }))

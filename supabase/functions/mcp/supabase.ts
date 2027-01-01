@@ -43,6 +43,7 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
         assets: [],
         operations: [],
         saved: [],
+        due: [],
       }
     },
     async note(id: string) {

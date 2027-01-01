@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { moveWidget, parseLayout } from "@/review/home-layout"
 
 const ids = (raw: string | null) => parseLayout(raw).map((w) => w.id)
-const DEFAULT = ["repaso", "habitos", "guardados", "inversiones", "notebooks"]
+const DEFAULT = ["repaso", "habitos", "guardados", "fechas", "inversiones", "notebooks"]
 
 describe("parseLayout", () => {
   it("sin nada guardado, o con algo ilegible, es el orden por defecto", () => {
@@ -23,7 +23,14 @@ describe("parseLayout", () => {
 
   it("una sección que no estaba guardada entra detrás de la que la precede por defecto", () => {
     const saved = '[{"id":"notebooks"},{"id":"habitos"},{"id":"repaso"}]'
-    expect(ids(saved)).toEqual(["notebooks", "habitos", "guardados", "inversiones", "repaso"])
+    expect(ids(saved)).toEqual([
+      "notebooks",
+      "habitos",
+      "guardados",
+      "fechas",
+      "inversiones",
+      "repaso",
+    ])
   })
 })
 
@@ -35,6 +42,7 @@ describe("moveWidget", () => {
     expect(move("repaso", "inversiones")).toEqual([
       "habitos",
       "guardados",
+      "fechas",
       "inversiones",
       "repaso",
       "notebooks",
@@ -44,6 +52,7 @@ describe("moveWidget", () => {
       "notebooks",
       "habitos",
       "guardados",
+      "fechas",
       "inversiones",
     ])
   })

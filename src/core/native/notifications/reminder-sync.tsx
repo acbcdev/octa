@@ -3,15 +3,17 @@ import { useQueryClient } from "@tanstack/react-query"
 import { SNAPSHOT_KEY } from "@/core/lib/snapshot"
 import type { Snapshot } from "@/core/store/types"
 import { REMINDER_SETTINGS_KEY } from "./reminder-plan"
-import { syncDailyReminders } from "./reminder-scheduler"
+import { syncDailyReminders, syncDueReminders } from "./reminder-scheduler"
 
-// Side-effect host: keeps Android daily reminders aligned with the snapshot, settings, and app visibility.
+// Side-effect host: keeps Android reminders (daily, and subscriptions and dates) aligned with the snapshot, settings, and app visibility.
 export function ReminderSync() {
   const qc = useQueryClient()
 
   useEffect(() => {
     const sync = () => {
-      void syncDailyReminders(qc.getQueryData<Snapshot>(SNAPSHOT_KEY))
+      const snapshot = qc.getQueryData<Snapshot>(SNAPSHOT_KEY)
+      void syncDailyReminders(snapshot)
+      void syncDueReminders(snapshot)
     }
 
     sync()
