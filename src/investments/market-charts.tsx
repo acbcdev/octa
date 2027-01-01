@@ -22,16 +22,20 @@ const path = (points: [x: number, y: number][]) =>
   points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("")
 const wholePercent = (n: number) => (n < 0 ? `−${share(-n, 100)}` : share(n, 100))
 
-export function YearChart({ reading: { id, name, year, day, value, text } }: { reading: Reading }) {
+export function HistoryChart({
+  reading: { id, name, range, days, day, value, text },
+}: {
+  reading: Reading
+}) {
   const [ref, size] = useSize<HTMLDivElement>()
   const [pointer, handlers] = usePointer()
-  const averages = year.filter((p) => p.average !== null)
-  const values = [...year.map((p) => p.value), ...averages.map((p) => p.average!)]
+  const averages = days.filter((p) => p.average !== null)
+  const values = [...days.map((p) => p.value), ...averages.map((p) => p.average!)]
   // La codicia va siempre de 0 a 100: la mitad de arriba es codicia y la de abajo, miedo.
   const greed = id === "greed"
   const lo = greed ? 0 : Math.min(...values)
   const hi = greed ? 100 : Math.max(...values)
-  const from = at(year[0].day)
+  const from = at(days[0].day)
   const to = at(day)
   const ticks = greed ? [0, 50, 100] : ticksOf(lo, hi)
   // En el eje alcanza con el número redondo.
@@ -45,14 +49,14 @@ export function YearChart({ reading: { id, name, year, day, value, text } }: { r
 
   const left = pointer && Math.min(end, Math.max(start, pointer.x))
   const hovered =
-    left === null ? undefined : (year.findLast((p) => x(at(p.day)) <= left + 0.5) ?? year[0])
-  const average = year.at(-1)!.average
+    left === null ? undefined : (days.findLast((p) => x(at(p.day)) <= left + 0.5) ?? days[0])
+  const average = days.at(-1)!.average
 
   return (
     <div
       ref={ref}
       role="img"
-      aria-label={`${name}, último año: ${text(value)} el ${dayText(day)}${
+      aria-label={`${name}, ${range.title}: ${text(value)} el ${dayText(day)}${
         average === null ? "" : `, promedio de 200 días ${text(average)}`
       }`}
       className="relative mt-3 h-44"
@@ -84,7 +88,7 @@ export function YearChart({ reading: { id, name, year, day, value, text } }: { r
             className="fill-none stroke-muted-foreground"
           />
           <path
-            d={line(year.map((p) => [p.day, p.value]))}
+            d={line(days.map((p) => [p.day, p.value]))}
             strokeLinejoin="round"
             className="fill-none stroke-foreground stroke-2"
           />
@@ -128,23 +132,23 @@ export function YearChart({ reading: { id, name, year, day, value, text } }: { r
 }
 
 // Cuánto cayó desde su máximo, día a día, con los cortes de corrección y mercado bajista.
-export function DropChart({ reading: { name, year, day } }: { reading: Reading }) {
+export function DropChart({ reading: { name, days, day } }: { reading: Reading }) {
   const [ref, size] = useSize<HTMLDivElement>()
   const [pointer, handlers] = usePointer()
-  const worst = Math.min(BEAR, ...year.map((p) => p.drop))
+  const worst = Math.min(BEAR, ...days.map((p) => p.drop))
   const ticks = [0, CORRECTION, BEAR]
-  const from = at(year[0].day)
+  const from = at(days[0].day)
   const to = at(day)
   const start = axisWidth(ticks, wholePercent)
   const end = Math.max(start, (size?.w ?? 0) - GUTTER)
   const height = size?.h ?? 0
   const x = scaleX(from, to, start, end)
   const y = scaleY(worst, 0, height)
-  const line = path(year.map((p) => [x(at(p.day)), y(p.drop)]))
+  const line = path(days.map((p) => [x(at(p.day)), y(p.drop)]))
   const left = pointer && Math.min(end, Math.max(start, pointer.x))
   const hovered =
-    left === null ? undefined : (year.findLast((p) => x(at(p.day)) <= left + 0.5) ?? year[0])
-  const now = year.at(-1)!.drop
+    left === null ? undefined : (days.findLast((p) => x(at(p.day)) <= left + 0.5) ?? days[0])
+  const now = days.at(-1)!.drop
 
   return (
     <div
@@ -184,7 +188,7 @@ export function DropChart({ reading: { name, year, day } }: { reading: Reading }
   )
 }
 
-// Todos desde el mismo punto de partida, hace un año. El miedo y las tasas no entran: no son precios.
+// Todos desde el mismo punto de partida, el comienzo del rango. El miedo y las tasas no entran: no son precios.
 export function CompareChart({ readings, picked }: { readings: Reading[]; picked: string }) {
   const [ref, size] = useSize<HTMLDivElement>()
   const [pointer, handlers] = usePointer()
@@ -193,7 +197,7 @@ export function CompareChart({ readings, picked }: { readings: Reading[]; picked
     .map((r) => ({
       id: r.id,
       name: r.name,
-      points: r.year.map((p) => ({
+      points: r.days.map((p) => ({
         time: at(p.day),
         day: p.day,
         value: (p.value / r.base - 1) * 100,
@@ -245,7 +249,7 @@ export function CompareChart({ readings, picked }: { readings: Reading[]; picked
     <div
       ref={ref}
       role="img"
-      aria-label={`Comparación en un año: ${lines.map((l) => `${l.name} ${change(l.now)}`).join(", ")}`}
+      aria-label={`Comparación en ${readings[0].range.title}: ${lines.map((l) => `${l.name} ${change(l.now)}`).join(", ")}`}
       className="relative mt-3 h-60"
       {...handlers}
     >
@@ -291,16 +295,16 @@ export function CompareChart({ readings, picked }: { readings: Reading[]; picked
   )
 }
 
-// El último año en el renglón del indicador. Sin ejes: la forma, no las cifras.
-export function Sparkline({ reading: { year } }: { reading: Reading }) {
-  const values = year.map((p) => p.value)
+// El rango en el renglón del indicador. Sin ejes: la forma, no las cifras.
+export function Sparkline({ reading: { days } }: { reading: Reading }) {
+  const values = days.map((p) => p.value)
   const lo = Math.min(...values)
   const hi = Math.max(...values)
-  const x = scaleX(at(year[0].day), at(year.at(-1)!.day), 0, 100)
+  const x = scaleX(at(days[0].day), at(days.at(-1)!.day), 0, 100)
   return (
     <svg viewBox="0 0 100 16" preserveAspectRatio="none" className="h-4 w-full">
       <path
-        d={path(year.map((p) => [x(at(p.day)), 15 - ((p.value - lo) / (hi - lo || 1)) * 14]))}
+        d={path(days.map((p) => [x(at(p.day)), 15 - ((p.value - lo) / (hi - lo || 1)) * 14]))}
         vectorEffect="non-scaling-stroke"
         className="fill-none stroke-muted-foreground"
       />
@@ -352,25 +356,25 @@ export function GreedScale({ value }: { value: number }) {
   )
 }
 
-// Miedo contra codicia: cuántos días del último año pasó en cada clase.
-export function GreedDays({ reading: { year } }: { reading: Reading }) {
+// Miedo contra codicia: cuántos días del rango pasó en cada clase.
+export function GreedDays({ reading: { days } }: { reading: Reading }) {
   const counts = GREED.map(([top, title], i) => ({
     title,
-    days: year.filter((p) => p.value <= top && p.value > (GREED[i - 1]?.[0] ?? -1)).length,
+    count: days.filter((p) => p.value <= top && p.value > (GREED[i - 1]?.[0] ?? -1)).length,
   }))
-  const most = Math.max(...counts.map((c) => c.days))
+  const most = Math.max(...counts.map((c) => c.count))
   return (
     <dl className="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-2 text-sm">
-      {counts.toReversed().map(({ title, days }) => (
+      {counts.toReversed().map(({ title, count }) => (
         <div key={title} className="contents">
           <dt className="text-muted-foreground">{title}</dt>
           <dd aria-hidden>
             <span
               className="block h-1.5 rounded-xs bg-foreground"
-              style={{ width: `${(days / most) * 100}%` }}
+              style={{ width: `${(count / most) * 100}%` }}
             />
           </dd>
-          <dd className="text-right font-mono tabular-nums">{days}</dd>
+          <dd className="text-right font-mono tabular-nums">{count}</dd>
         </div>
       ))}
     </dl>

@@ -5,7 +5,7 @@ import type { MarketGroup } from "@/core/store/types"
 import { Skeleton } from "@/core/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { change, dayText, tone } from "@/investments/format"
-import { readAll, type Reading } from "@/investments/indicators"
+import { RANGES, readAll, YEAR, type Range, type Reading } from "@/investments/indicators"
 import {
   ChangeBar,
   CompareChart,
@@ -13,12 +13,12 @@ import {
   GreedDays,
   GreedScale,
   Sparkline,
-  YearChart,
+  HistoryChart,
 } from "@/investments/market-charts"
 import { useMarketSeries } from "@/investments/market.api"
 
 const FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-// Nombre, valor, último día y un año.
+// Nombre, valor, último día y el rango.
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)_auto_4.5rem_4.5rem] items-center gap-x-3"
 
 const GROUPS: [MarketGroup, string][] = [
@@ -26,15 +26,11 @@ const GROUPS: [MarketGroup, string][] = [
   ["sectors", "Sectores"],
   ["crypto", "Cripto"],
 ]
-const PERIODS = [
-  ["change", "Último día"],
-  ["yearChange", "1 año"],
-] as const
-type Period = (typeof PERIODS)[number][0]
+type Period = "change" | "rangeChange"
 
-function useReadings(group: MarketGroup) {
+function useReadings(group: MarketGroup, range: Range = YEAR) {
   const { series, ...rest } = useMarketSeries(group)
-  return { readings: useMemo(() => readAll(group, series), [group, series]), ...rest }
+  return { readings: useMemo(() => readAll(group, series, range), [group, series, range]), ...rest }
 }
 
 // El cambio lleva color sólo donde subir es ganar.
@@ -82,10 +78,11 @@ export function MarketButton({
   )
 }
 
-// Una vista por vez: los indicadores, y el último año del que se elija.
+// Una vista por vez: los indicadores, y el gráfico del que se elija. El rango vale para todo.
 export function Market() {
   const headingId = useId()
   const [group, setGroup] = useState<MarketGroup>("general")
+  const [range, setRange] = useState<Range>(YEAR)
 
   return (
     <section aria-labelledby={headingId}>
@@ -107,15 +104,32 @@ export function Market() {
           ))}
         </ToggleGroup>
       </div>
-      <Group key={group} group={group} />
+      <ToggleGroup
+        type="single"
+        value={range.short}
+        onValueChange={(next) => next && setRange(RANGES.find((r) => r.short === next)!)}
+        aria-label="Rango"
+        className="mt-3 -ml-2.5 bg-transparent px-0 shadow-none ring-0"
+      >
+        {RANGES.map(({ short, title }) => (
+          <ToggleGroupItem key={short} value={short} aria-label={title} className="max-md:h-9">
+            {short}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <Group key={group} group={group} range={range} />
     </section>
   )
 }
 
-function Group({ group }: { group: MarketGroup }) {
-  const { readings, isPending, error } = useReadings(group)
+function Group({ group, range }: { group: MarketGroup; range: Range }) {
+  const { readings, isPending, error } = useReadings(group, range)
   const [picked, setPicked] = useState<Reading["id"] | null>(null)
-  const [sort, setSort] = useState<Period>("yearChange")
+  const [sort, setSort] = useState<Period>("rangeChange")
+  const periods: [Period, string][] = [
+    ["change", "Último día"],
+    ["rangeChange", range.title],
+  ]
   const chart = useRef<HTMLDivElement>(null)
   // Los sectores se comparan entre sí: arriba el que más subió.
   const ranked = group === "sectors"
@@ -148,10 +162,10 @@ function Group({ group }: { group: MarketGroup }) {
               <span className="mono-dim shrink-0 text-sm">{dayText(shown.day)}</span>
             </p>
             {shown.id === "greed" && <GreedScale value={shown.value} />}
-            <YearChart key={shown.id} reading={shown} />
+            <HistoryChart key={shown.id} reading={shown} />
             {shown.id === "greed" && (
               <>
-                <h3 className="mt-5 text-sm text-muted-foreground">Días del último año</h3>
+                <h3 className="mt-5 text-sm text-muted-foreground">Días en cada nivel</h3>
                 <GreedDays reading={shown} />
               </>
             )}
@@ -163,7 +177,7 @@ function Group({ group }: { group: MarketGroup }) {
             )}
           </div>
           <div className={cn(COLUMNS, "mt-6 pb-1 text-right text-sm text-muted-foreground")}>
-            {PERIODS.map(([key, title], i) =>
+            {periods.map(([key, title], i) =>
               ranked ? (
                 <button
                   key={key}
@@ -209,7 +223,7 @@ function Group({ group }: { group: MarketGroup }) {
                     {r.name}
                   </span>
                   {!ranked && <span>{r.text(r.value)}</span>}
-                  {PERIODS.map(([key, title]) => (
+                  {periods.map(([key, title]) => (
                     <span key={key}>
                       <span className="sr-only">{title} </span>
                       <Change reading={r} of={key} />

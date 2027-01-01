@@ -211,8 +211,10 @@ export async function dayQuotes(
   return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
 }
 
-// Dos años: el promedio de 200 días necesita casi uno antes del que se dibuja.
-const SERIES_DAYS = 730
+// Seis años: se dibujan hasta cinco, y el máximo de cada día mira los doce meses anteriores.
+const SERIES_DAYS = 2192
+// Lo máximo que da Binance por pedido.
+const CANDLES = 1000
 
 // Series públicas de FRED (Reserva Federal de St. Louis), sin key: cierres, con un día o más de atraso.
 const FRED = {
@@ -262,11 +264,19 @@ const PAIRS = { btc: "BTCUSDT", eth: "ETHUSDT", sol: "SOLUSDT", gold: "PAXGUSDT"
 const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 // La última vela es la de hoy (UTC), todavía abierta: su cierre es el precio de ahora.
-async function binanceSeries(id: keyof typeof PAIRS, sources: Sources) {
-  const candles = await getJson<[openTime: number, ...prices: string[]][]>(
-    sources,
-    `https://data-api.binance.vision/api/v3/klines?symbol=${PAIRS[id]}&interval=1d&limit=${SERIES_DAYS}`,
-  )
+async function binanceSeries(id: keyof typeof PAIRS, from: string, sources: Sources) {
+  type Candle = [openTime: number, ...prices: string[]]
+  const candles: Candle[] = []
+  let start = Date.parse(from)
+  for (;;) {
+    const page = await getJson<Candle[]>(
+      sources,
+      `https://data-api.binance.vision/api/v3/klines?symbol=${PAIRS[id]}&interval=1d&limit=${CANDLES}&startTime=${start}`,
+    )
+    candles.push(...page)
+    if (page.length < CANDLES) break
+    start = page.at(-1)![0] + DAY
+  }
   const points = candles.map((c): [string, number] => [utcDay(c[0]), positive(c[4], "Binance")])
   return { id, points }
 }
@@ -318,7 +328,7 @@ export async function marketSeries(
     GROUPS[group].map((id): Promise<MarketSeries> => {
       if (id === "greed") return greedSeries(sources)
       return id in PAIRS
-        ? binanceSeries(id as keyof typeof PAIRS, sources)
+        ? binanceSeries(id as keyof typeof PAIRS, from, sources)
         : fredSeries(id as keyof typeof FRED, from, sources)
     }),
   )

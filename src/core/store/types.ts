@@ -82,7 +82,7 @@ export type AssetMatch = Pick<Asset, "symbol" | "name" | "kind">
 export type AssetQuote = Pick<Asset, "symbol" | "kind"> & { price: number; change: number }
 
 // Indicadores del mercado general que trae la función `market`: un cierre por día, del más viejo al
-// más nuevo, unos dos años.
+// más nuevo, unos seis años.
 export type MarketSeries = {
   id:
     | "sp500"

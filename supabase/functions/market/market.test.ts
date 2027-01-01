@@ -170,9 +170,9 @@ function world({
     now: () => NOW,
   }
   // `reply` suplanta a las fuentes en una prueba que no usa las de arriba.
-  const call = (jwt?: string, body: unknown = { force: false }, reply?: () => Response) =>
+  const call = (jwt?: string, body: unknown = { force: false }, reply?: (request: Request) => Response) =>
     createMarketHandler(
-      reply ? { ...deps, fetch: async (i, init) => (await deps.fetch(i, init), reply()) } : deps,
+      reply ? { ...deps, fetch: async (i, init) => (await deps.fetch(i, init), reply(new Request(i, init))) } : deps,
     )(
       new Request("https://project.supabase.co/functions/v1/market", {
         method: "POST",
@@ -580,4 +580,24 @@ Deno.test("market: sectores y cripto son vistas aparte; la codicia va del día m
     coins.map((c: { id: string }) => c.id),
     ["btc", "eth", "sol"],
   )
+})
+
+Deno.test("market: una serie larga de Binance se pide por partes, sin repetir ni saltar un día", async () => {
+  const DAY = 86_400_000
+  const today = Date.UTC(2026, 2, 11)
+  const { call } = world()
+  const candles = (request: Request) => {
+    const url = new URL(request.url)
+    if (!url.host.includes("binance")) return new Response("", { status: 503 })
+    const start = Number(url.searchParams.get("startTime"))
+    const days = Math.min(1000, Math.floor((today - start) / DAY) + 1)
+    return Response.json(
+      Array.from({ length: days }, (_, i) => [start + i * DAY, "1", "1", "1", "1"]),
+    )
+  }
+  const [btc] = await (await call("good", { series: "crypto" }, candles)).json()
+  const days = btc.points.map(([day]: [string, number]) => Date.parse(day))
+  assert.equal(days.at(-1), today)
+  assert.ok(days.length > 2000)
+  assert.ok(days.every((day: number, i: number) => i === 0 || day - days[i - 1] === DAY))
 })

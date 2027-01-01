@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react"
 import { Route, Routes } from "react-router-dom"
 import type { MarketSeries } from "@/core/store/types"
 import { change } from "@/investments/format"
-import { INDICATORS, read } from "@/investments/indicators"
+import { INDICATORS, RANGES, read } from "@/investments/indicators"
 import { Investments } from "@/investments/investments"
 import { renderApp } from "@/test/harness"
 import { asset, buy, db, market } from "@/test/investments"
@@ -34,14 +34,14 @@ test("compara con el cierre anterior, con hace un año y con el promedio de 200 
   // Hace 400 días valía 50; los últimos 199 días 100, y hoy 110.
   const r = reading("sp500", [...flat(200, 50), ...flat(199, 100), 110])
   expect(r.change).toBeCloseTo(10)
-  expect(r.yearChange).toBeCloseTo(120)
-  expect(r.year).toHaveLength(366)
-  expect(r.year.at(-1)).toEqual({ day: "2026-03-10", value: 110, average: 100.05, drop: 0 })
+  expect(r.rangeChange).toBeCloseTo(120)
+  expect(r.days).toHaveLength(366)
+  expect(r.days.at(-1)).toEqual({ day: "2026-03-10", value: 110, average: 100.05, drop: 0 })
 })
 
 test("sin un año de historia no inventa el cambio ni el promedio", () => {
   const r = reading("btc", [100, 90])
-  expect([r.yearChange, r.year.at(-1)!.average]).toEqual([null, null])
+  expect([r.rangeChange, r.days.at(-1)!.average]).toEqual([null, null])
   expect(reading("btc", [100]).change).toBeNull()
   expect(read(INDICATORS.general[0], [])).toBeNull()
 })
@@ -136,12 +136,12 @@ test("el color es sólo de lo que se gana o se pierde", async () => {
 test("elegir un indicador dibuja su último año", async () => {
   open("/investments/mercado")
   const detail = await panel()
-  expect(await detail.findByRole("img", { name: /último año/ })).toHaveAccessibleName(
-    /^S&P 500, último año: 6\.060,00 el .*, promedio de 200 días 6\.000,30$/,
+  expect(await detail.findByRole("img", { name: /, 1 año:/ })).toHaveAccessibleName(
+    /^S&P 500, 1 año: 6\.060,00 el .*, promedio de 200 días 6\.000,30$/,
   )
   fireEvent.click(detail.getByRole("button", { name: /^Oro/ }))
-  expect(detail.getByRole("img", { name: /último año/ })).toHaveAccessibleName(
-    /^Oro, último año: \$4\.000,00/,
+  expect(detail.getByRole("img", { name: /, 1 año:/ })).toHaveAccessibleName(
+    /^Oro, 1 año: \$4\.000,00/,
   )
 })
 
@@ -204,8 +204,8 @@ test("la codicia de cripto cambia en puntos y nombra su fuente", async () => {
 
 test("la caída del gráfico es la que da la etiqueta, y cada día mira sus doce meses", () => {
   const r = reading("sp500", [200, ...flat(366, 100), 85])
-  expect(r.year[0].drop).toBe(-50)
-  expect(r.year.at(-1)!.drop).toBe(-15)
+  expect(r.days[0].drop).toBe(-50)
+  expect(r.days.at(-1)!.drop).toBe(-15)
   expect(r.note).toBe("Corrección")
 })
 
@@ -233,4 +233,42 @@ test("cuenta los días de miedo y de codicia del último año, sin perder ningun
     expect((await detail.findByText(name, { selector: "dt" })).parentElement).toHaveTextContent(
       `${name}2`,
     )
+})
+
+test("cada rango mide desde su comienzo, y la etiqueta sigue mirando doce meses", () => {
+  // 31 de marzo menos un mes: febrero no tiene 31.
+  const points: MarketSeries["points"] = [
+    ["2021-03-31", 50],
+    ["2025-09-30", 200],
+    ["2026-02-27", 80],
+    ["2026-03-02", 90],
+    ["2026-03-31", 100],
+  ]
+  const at = (i: number) => read(INDICATORS.general[0], points, RANGES[i])!
+  expect(RANGES.map((_, i) => at(i).rangeChange)).toEqual([25, -50, -50, 100, 100])
+  expect(at(0).days.map((p) => p.day)).toEqual(["2026-03-02", "2026-03-31"])
+  expect(at(0).note).toBe("Mercado bajista")
+})
+
+test("cambiar el rango cambia el gráfico, la tabla y la comparación, y sigue al cambiar de vista", async () => {
+  market.series = async (group) =>
+    group === "general"
+      ? [
+          { id: "sp500", points: daily([...flat(400, 50), ...flat(60, 100), 110]) },
+          { id: "nasdaq", points: daily([...flat(400, 50), ...flat(60, 100), 120]) },
+        ]
+      : [{ id: "greed", points: daily([...flat(100, 80), ...flat(20, 10)]) }]
+  open("/investments/mercado")
+  const detail = await panel()
+  expect(await detail.findByRole("button", { name: /^S&P 500/ })).toHaveTextContent("1 año +120%")
+  await choose("1 mes")
+  expect(detail.getByRole("button", { name: /^S&P 500/ })).toHaveTextContent("1 mes +10%")
+  expect(detail.getByRole("img", { name: /^S&P 500, 1 mes:/ })).toBeInTheDocument()
+  expect(detail.getByRole("img", { name: /^Comparación/ })).toHaveAccessibleName(
+    "Comparación en 1 mes: Nasdaq +20%, S&P 500 +10%",
+  )
+  await choose("Cripto")
+  expect(
+    (await detail.findByText("Codicia extrema", { selector: "dt" })).parentElement,
+  ).toHaveTextContent("Codicia extrema9")
 })
