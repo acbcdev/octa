@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from "react"
 import {
-  ChartNoAxesColumn,
   Check,
   ChevronsUpDown,
   HardDrive,
@@ -9,7 +8,6 @@ import {
   MoreHorizontal,
   Pin,
   PinOff,
-  Plus,
   RotateCcw,
   Settings as SettingsIcon,
   Sun,
@@ -19,7 +17,9 @@ import { route, ROUTES } from "@/routes"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { store } from "@/core/store"
 import { Logo } from "@/shell/sidebar"
-import { sidebarNotebookGroups } from "@/shell/sidebar-groups"
+import { useSidebarPrefs, type SidebarItemId } from "@/core/hooks/use-sidebar-prefs"
+import { GROUP, inDrawer, ITEM } from "@/shell/sidebar-entries"
+import { useSidebarNotebookGroups } from "@/shell/sidebar-groups"
 import { ItemIcon } from "@/core/components/icon"
 import { toggleNotebookDone, useUpdateNotebook } from "@/notebooks/notebooks.api"
 import { togglePinnedNotebook, usePinnedNotebookIds } from "@/notebooks/pinned-notebooks"
@@ -36,6 +36,11 @@ import {
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu"
 import type { Notebook } from "@/core/types/database"
+
+const LINK: Partial<Record<SidebarItemId, string>> = {
+  new: route.home({ newNotebook: true }),
+  investments: ROUTES.investments,
+}
 
 // Drawer del sidebar en mobile (prototipo mobile-drawer, variante "Detalle" + footer "Perfil").
 // Se abre desde el ≡ del dock (openMobile). Filas de 2 líneas: nombre completo + fuente · notas.
@@ -60,18 +65,14 @@ export function MobileDrawer({
   useOverlayBackHandler(openMobile, () => setOpenMobile(false))
 
   const pinnedIds = usePinnedNotebookIds()
-  const { pinned, active, recent } = sidebarNotebookGroups(notebooks, pinnedIds)
+  const [prefs] = useSidebarPrefs()
+  const groups = useSidebarNotebookGroups(notebooks)
   const { data: notes = [] } = useAllNoteRefs()
   const counts = useMemo(() => {
     const m = new Map<string, number>()
     for (const n of notes) if (n.notebook_id) m.set(n.notebook_id, (m.get(n.notebook_id) ?? 0) + 1)
     return m
   }, [notes])
-  const groups: [string, Notebook[], boolean][] = [
-    ["Fijado", pinned, true],
-    ["Activos", active, false],
-    ["Recientes", recent, false],
-  ]
   const local = store.mode === "local"
 
   return (
@@ -93,34 +94,39 @@ export function MobileDrawer({
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-2 pb-4">
-            <Link
-              to={route.home({ newNotebook: true })}
-              className="flex h-11 items-center gap-3 rounded-pill px-3 text-base text-muted-foreground active:bg-muted"
-            >
-              <Plus className="size-5" />
-              Nuevo notebook
-            </Link>
-            <NavLink
-              to={ROUTES.investments}
-              className="flex h-11 shrink-0 items-center gap-3 rounded-pill px-3 text-base text-muted-foreground active:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
-            >
-              <ChartNoAxesColumn className="size-5" />
-              Inversiones
-              {local && <Badge className="ml-auto">Requiere cuenta</Badge>}
-            </NavLink>
+            {prefs.items
+              .filter((i) => i.visible && inDrawer(i))
+              .map(({ id }) => {
+                const { label, icon: Icon } = ITEM[id]
+                return (
+                  <NavLink
+                    key={id}
+                    to={LINK[id] ?? ROUTES.home}
+                    // "Nuevo notebook" es una acción sobre el home, no el lugar donde estás.
+                    aria-current={id === "new" ? false : undefined}
+                    className="flex h-11 shrink-0 items-center gap-3 rounded-pill px-3 text-base text-muted-foreground active:bg-muted aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
+                  >
+                    <Icon className="size-5" />
+                    {label}
+                    {id === "investments" && local && (
+                      <Badge className="ml-auto">Requiere cuenta</Badge>
+                    )}
+                  </NavLink>
+                )
+              })}
             {groups.map(
-              ([label, list, isPinned]) =>
+              ({ id, notebooks: list }) =>
                 list.length > 0 && (
-                  <section key={label} className="mt-2">
+                  <section key={id} className="mt-2">
                     <div className="flex h-8 items-end px-3 pb-1 text-xs font-medium text-muted-foreground">
-                      {label}
+                      {GROUP[id].label}
                       <span className="ml-auto font-mono tracking-normal">{list.length}</span>
                     </div>
                     {list.map((n) => (
                       <Row
                         key={n.id}
                         notebook={n}
-                        pinned={isPinned}
+                        pinned={pinnedIds.includes(n.id)}
                         notes={counts.get(n.id) ?? 0}
                       />
                     ))}
