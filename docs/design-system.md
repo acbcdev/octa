@@ -33,8 +33,8 @@ y el concepto de hábitos), el modo light "dark invertido" (ilegible).
 | track | `#2d2d31` | `#e4e4df` |
 | hatch | `#222225` (2px) | `#f0f0ec` (1.5px) |
 | bloque hábito | = hero | `#e9e9e4` |
-| ink / ink-2 / muted | `#f2f2f2` / `#c9cacc` / `#8a8c90` | `#111113` / `#2b2c2f` / `#5c5e63` |
-| signal (verde) | `#35c26b` | `#15803d` |
+| ink / ink-2 / muted | `#f2f2f2` / `#c9cacc` / `#8e9094` | `#111113` / `#2b2c2f` / `#5c5e63` |
+| signal (verde) | `#35c26b` | `#147a3a` |
 | bad → `--destructive` | `#f07a70` | `#c2362b` |
 | primary / ink | `#f2f2f2` / `#0b0b0c` | `#111113` / `#fff` |
 | estado notebook active·paused·done | `--signal` · `--warning` `#d5a75f` · `--muted-foreground` | `--signal` · `--warning` `#c9962b` · `--muted-foreground` |

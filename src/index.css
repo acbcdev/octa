@@ -196,7 +196,7 @@
   --hatch: #f0f0ec;
   --hatch-w: 1.5px;
   --habit-block: #e9e9e4;
-  --signal: #15803d;
+  --signal: #147a3a;
   --warning: #c9962b;
 
   /* Paleta del editor (bubble, historia 4): bicolor por tema — letra y fondo calibrados por
@@ -248,7 +248,7 @@
   --secondary: #27272a;
   --secondary-foreground: #f2f2f2;
   --muted: #27272a;
-  --muted-foreground: #8a8c90;
+  --muted-foreground: #8e9094;
   --accent: #27272a;
   --accent-foreground: #f2f2f2;
   --destructive: #f07a70;
@@ -722,7 +722,7 @@
   --code-comment: #6e6e6e;
   --code-keyword: #d1005e;
   --code-string: #007a33;
-  --code-entity: #8250df;
+  --code-entity: #7b46da;
   --code-type: #0550ae;
 }
 .dark .tiptap-host {
