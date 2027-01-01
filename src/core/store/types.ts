@@ -10,6 +10,7 @@ import type {
   SkillRow,
   NoteKind,
   Operation,
+  SavedItem,
   TiptapDoc,
 } from "@/core/types/database"
 
@@ -62,6 +63,7 @@ export type Snapshot = {
   // Inversiones: vacíos en modo local, que no las soporta.
   assets: Asset[]
   operations: Operation[]
+  saved: SavedItem[]
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = {
@@ -72,6 +74,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   habitLog: [],
   assets: [],
   operations: [],
+  saved: [],
 }
 
 // Lo que respondió la función `market` (ADR 0033): cuántos datos guardó y cuáles no pudo traer.
@@ -136,7 +139,8 @@ export type Writable =
   | "habit_log"
   | "assets"
   | "operations"
-export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations"
+  | "saved_items"
+export type SoftDeletable = "notebooks" | "notes" | "habits" | "operations" | "saved_items"
 
 export type NotebookInput = {
   id?: string
@@ -182,6 +186,13 @@ export type OperationInput = Omit<
   "user_id" | "import_key" | "deleted_at" | "created_at"
 >
 
+export type SavedItemInput = {
+  id?: string
+  text?: string
+  image?: string | null
+  seen_at?: string | null
+}
+
 export type WriteInput = {
   notebooks: NotebookInput
   notes: NoteInput
@@ -190,6 +201,7 @@ export type WriteInput = {
   habit_log: HabitDayInput
   assets: AssetInput
   operations: OperationInput
+  saved_items: SavedItemInput
 }
 
 // Sólo `notes` devuelve la fila: el editor navega a la nota recién creada sin volver a pedirla
@@ -202,6 +214,7 @@ export type WriteResult = {
   habit_log: void
   assets: void
   operations: void
+  saved_items: void
 }
 
 export type SkillInput = { id?: string; name: string; description: string; prompt: string }

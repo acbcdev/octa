@@ -228,6 +228,14 @@ test("snapshot falla si no puede leer las Operaciones, en vez de devolverlas vac
   await expect(store.snapshot()).rejects.toThrow("sin red")
 })
 
+test("sin la migración de Ver luego el resto carga igual; cualquier otro error no se tapa", async () => {
+  tables.notebooks = [{ id: "n" }]
+  failing.saved_items = Object.assign(new Error("no existe"), { code: "PGRST205" })
+  await expect(store.snapshot()).resolves.toMatchObject({ notebooks: [{ id: "n" }], saved: [] })
+  failing.saved_items = new Error("sin red")
+  await expect(store.snapshot()).rejects.toThrow("sin red")
+})
+
 test("importOperations guarda el lote en una sola llamada y propaga su error", async () => {
   const batch = [{ symbol: "AAPL", import_key: "k" } as ImportedOperation]
   rpc.mockResolvedValue({ data: ["k"], error: null })
