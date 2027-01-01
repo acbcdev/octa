@@ -223,6 +223,27 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["skills"]["Insert"]>
         Relationships: []
       }
+      // Guardados de "Ver luego" (migración 0023). Siempre hay `text` o `image`.
+      saved_items: {
+        Row: {
+          id: string
+          user_id: string
+          text: string // link, texto, o el pie de la imagen
+          image: string | null // URL de la imagen subida
+          seen_at: string | null // null = pendiente
+        } & Timestamps
+        Insert: {
+          id?: string
+          user_id?: string // DB default auth.uid()
+          text?: string
+          image?: string | null
+          seen_at?: string | null
+          deleted_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["saved_items"]["Insert"]>
+        Relationships: []
+      }
       // Inversiones (migración 0018). Un cliente OAuth no puede escribir de `price` a `company`.
       assets: {
         Row: {
@@ -347,6 +368,7 @@ export type Note = Database["public"]["Tables"]["notes"]["Row"]
 export type ReadLog = Database["public"]["Tables"]["read_log"]["Row"]
 export type Habit = Database["public"]["Tables"]["habits"]["Row"]
 export type SkillRow = Database["public"]["Tables"]["skills"]["Row"]
+export type SavedItem = Database["public"]["Tables"]["saved_items"]["Row"]
 export type Asset = Database["public"]["Tables"]["assets"]["Row"]
 export type Operation = Database["public"]["Tables"]["operations"]["Row"]
 export type HabitLog = Database["public"]["Tables"]["habit_log"]["Row"]
