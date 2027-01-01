@@ -1,7 +1,8 @@
 import { NotebookEmpty } from "@/notebooks/notebook-empty"
 import { ItemIcon } from "@/core/components/icon"
 import { NotebookRowActions } from "@/notebooks/notebook-row-actions"
-import { STATUS, STATUS_DOT } from "@/notebooks/notebook-status"
+import { linkInClickable, STATUS, STATUS_DOT } from "@/notebooks/notebook-status"
+import { route } from "@/routes"
 import { Card } from "@/core/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/core/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip"
@@ -73,11 +74,19 @@ export function NotebookTable({
                 <TableCell className="px-6">
                   <span className="flex min-w-0 items-center gap-3">
                     <ItemIcon icon={c.icon} className="text-muted-foreground" />
-                    <span className="truncate font-medium">{c.name}</span>
+                    <a
+                      href={route.notebook(c.id)}
+                      onClick={linkInClickable}
+                      className="truncate rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      {c.name}
+                    </a>
                     {c.status !== "done" && (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span
+                            role="img"
+                            aria-label={STATUS[c.status].label}
                             className={`size-1.5 shrink-0 rounded-dot ${STATUS_DOT[c.status]}`}
                           />
                         </TooltipTrigger>
