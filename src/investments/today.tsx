@@ -2,7 +2,8 @@ import { useCurrency } from "@/investments/currency"
 import { useEffect, useId, useState } from "react"
 import { Link } from "react-router-dom"
 import { ROUTES, route } from "@/routes"
-import { CircleAlert, RotateCw } from "lucide-react"
+import { ChartNoAxesColumn, CircleAlert, Plus, RotateCw } from "lucide-react"
+import { SectionEmpty } from "@/core/components/section-empty"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { cn } from "@/core/lib/utils"
 import { store } from "@/core/store"
@@ -59,7 +60,7 @@ function Section() {
   const market = useMarket()
   useSaveSample(!!data, { investments: data?.holdings.length ?? 0 })
   if (!data || forceLoading()) return <InvestmentsSkeleton />
-  if (data.holdings.length === 0) return null
+  if (data.holdings.length === 0) return <NoHoldings headingId={headingId} />
   const count = data.holdings.length
   const { holdings, watched, total, excluded, trm } = data
   const assets = [...holdings.map((h) => h.asset), ...watched]
@@ -111,6 +112,26 @@ function Section() {
         </div>
       </div>
       <Summary holdings={holdings} total={total} excluded={excluded} />
+    </section>
+  )
+}
+
+// Sin nada invertido. La pantalla Inversiones es la que ofrece importar o agregar a mano.
+function NoHoldings({ headingId }: { headingId: string }) {
+  return (
+    <section aria-labelledby={headingId} className="mb-8">
+      <div data-section="inversiones" className="mb-4 flex items-center gap-3">
+        <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+          Inversiones
+        </h2>
+        <Button variant="secondary" asChild className="ml-auto max-md:h-10 max-md:px-4">
+          <Link to={ROUTES.investments}>
+            <Plus />
+            Agregar
+          </Link>
+        </Button>
+      </div>
+      <SectionEmpty icon={<ChartNoAxesColumn />} title="Sin inversiones." />
     </section>
   )
 }

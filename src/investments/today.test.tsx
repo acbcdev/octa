@@ -57,10 +57,12 @@ const absent = async () => {
   expect(document.querySelector("[data-slot=skeleton]")).toBeNull()
 }
 
-test("sin Operaciones no aparece, aunque se sigan Activos", async () => {
+test("sin Operaciones lo dice y lleva a Inversiones, aunque se sigan Activos", async () => {
   db.assets = [asset({ id: "c", name: "Costco" })]
   open()
-  await absent()
+  const region = within(await section())
+  expect(region.getByText("Sin inversiones.")).toBeInTheDocument()
+  expect(region.getByRole("link", { name: "Agregar" })).toHaveAttribute("href", "/investments")
 })
 
 test("en modo local no aparece", async () => {
@@ -553,7 +555,7 @@ test("mientras carga muestra un skeleton con la forma de la sección", async () 
   // Y en el skeleton de todo Hoy.
   expect(loading(<Review />)).not.toBeNull()
   cleanup()
-  // Quien no tiene Inversiones no ve un hueco que después desaparece.
+  // Quien no tiene Inversiones ve el hueco del estado vacío, no el de un portafolio.
   localStorage.removeItem("octa:sample")
   expect(loading(<InvestmentsToday />)).toBeNull()
   pending.mockRestore()

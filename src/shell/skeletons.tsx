@@ -1,3 +1,4 @@
+import { SectionEmptySkeleton } from "@/core/components/section-empty"
 import { Card } from "@/core/ui/card"
 import { Skeleton } from "@/core/ui/skeleton"
 import { readSample } from "@/core/lib/sample"
@@ -85,6 +86,7 @@ export function HabitsSkeleton() {
           <Skeleton className="h-8 w-[85px] rounded-pill max-md:h-10 max-md:w-[91px]" />
         </div>
       </div>
+      {count === 0 && <SectionEmptySkeleton />}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
         {Array.from({ length: Math.min(count, 6) }, (_, i) => (
           // Mismo bloque que HabitTile vacío: hatch + card de 140px, así la tira no salta al cargar.
@@ -178,6 +180,7 @@ export function SavedSkeleton() {
         <Skeleton className="h-5 w-[92px]" />
       </div>
       <Skeleton className="h-12 w-full rounded-xl" />
+      {count === 0 && <SectionEmptySkeleton className="mt-3" />}
       {count > 0 && (
         <div className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
           {Array.from({ length: count }, (_, i) => (
@@ -198,6 +201,7 @@ export function DueSkeleton() {
         <Skeleton className="h-5 w-[210px]" />
         <Skeleton className="ml-auto h-8 w-[100px] rounded-pill max-md:h-10" />
       </div>
+      {count === 0 && <SectionEmptySkeleton />}
       {count > 0 && (
         <Card className="gap-0 p-2">
           {Array.from({ length: Math.min(count, DUE_SHOWN) }, (_, i) => (
@@ -225,6 +229,7 @@ export function GoalsSkeleton() {
         <Skeleton className="h-5 w-[64px]" />
         <Skeleton className="ml-auto h-8 w-[85px] rounded-pill max-md:h-10 max-md:w-[91px]" />
       </div>
+      {count === 0 && <SectionEmptySkeleton />}
       {count > 0 && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
           {Array.from({ length: count }, (_, i) => (
@@ -237,10 +242,19 @@ export function GoalsSkeleton() {
 }
 
 // La sección de Inversiones: cabecera, la cuenta, dos filas de Activos y el desglose.
-// Sólo si la última carga la tenía: quien no invirtió no ve un hueco que después desaparece.
 export function InvestmentsSkeleton() {
   const count = readSample().investments
-  if (count === 0 || store.mode === "local") return null
+  if (store.mode === "local") return null
+  if (count === 0)
+    return (
+      <div className="mb-8">
+        <div className="mb-4 flex h-8 items-center gap-3 max-md:h-10">
+          <Skeleton className="h-5 w-[110px]" />
+          <Skeleton className="ml-auto h-8 w-[100px] rounded-pill max-md:h-10" />
+        </div>
+        <SectionEmptySkeleton />
+      </div>
+    )
   return (
     <div data-slot="investments-skeleton" className="@container mb-8">
       <div className="mb-4 flex h-8 items-center gap-3">

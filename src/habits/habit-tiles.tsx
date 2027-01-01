@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { ViewPill } from "@/core/components/view-pill"
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
+import { SectionEmpty } from "@/core/components/section-empty"
 import { HabitDots, HabitTileActions } from "@/habits/habit-tile-actions"
 import { habitTileState, type HabitTileModel } from "@/habits/habit-tile-state"
 import { ItemIcon, parseIcon, stripIconTint } from "@/core/components/icon"
@@ -154,14 +154,7 @@ export function HabitTiles() {
       {/* Tarjetas: grid auto-fill 310px (3 por fila en desktop), plegado a 2 filas. Lista: el tile
           comprimido a una fila, 2 columnas — 8 hábitos entran sin plegar. */}
       {entries.length === 0 ? (
-        <Empty className="hatch rounded-xl bg-card py-10 shadow-card">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Target />
-            </EmptyMedia>
-            <EmptyTitle>Sin hábitos.</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
+        <SectionEmpty icon={<Target />} title="Sin hábitos." />
       ) : view === "lista" ? (
         <div className="grid gap-2 @2xl:grid-cols-2">
           {sorted.map((e) => (

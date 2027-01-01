@@ -1,7 +1,8 @@
 import { lazy, Suspense, useId, useState, type KeyboardEvent } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Plus } from "lucide-react"
+import { Flag, Plus } from "lucide-react"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
+import { SectionEmpty } from "@/core/components/section-empty"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { Button } from "@/core/ui/button"
 import { Drialog, DrialogContent, DrialogTitle } from "@/core/ui/drialog"
@@ -79,7 +80,12 @@ export function Goals() {
         </div>
       </div>
 
-      {items.length > 0 && (
+      {items.length === 0 ? (
+        <SectionEmpty
+          icon={<Flag />}
+          title={data.ended.length > 0 ? "Sin metas en curso." : "Sin metas."}
+        />
+      ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
           {items.map((entry) => (
             <li key={entry.goal.id} className="min-w-0">
