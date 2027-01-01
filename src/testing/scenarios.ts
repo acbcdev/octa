@@ -3,7 +3,8 @@ import { PROVIDER_KEY, type AgentSettings } from "@/core/agent/provider"
 import { dayKey } from "@/core/lib/day-key"
 import { markdownToDoc } from "@/core/lib/tiptap-markdown"
 import { LOCAL_STORE_PREFIX } from "@/core/store/local-store"
-import type { Habit, HabitLog, Note, Notebook, ReadLog } from "@/core/types/database"
+import type { Habit, HabitLog, Movement, Note, Notebook, ReadLog } from "@/core/types/database"
+import { account, movement } from "@/test/expenses"
 import { asset, buy, company, deposit, dividend, sell } from "@/test/investments"
 import type { Rng } from "@/testing/random"
 import { USER_KEY } from "@/testing/test-store"
@@ -208,6 +209,49 @@ function investments({ now }: Seed) {
   ])
 }
 
+// Un mes cerrado y los primeros días de éste. `m-7` llegó de Google Wallet sin una cuenta con esa tarjeta.
+function expenses({ now }: Seed) {
+  const at = iso(now, DAYS)
+  const on = (ago: number, id: string) => ({ id, day: day(now, ago), created_at: iso(now, ago) })
+  put("accounts", [
+    account({ id: "c-banco", name: "Banco", initial: 1_500_000, cards: ["1234"], created_at: at }),
+    account({ id: "c-efectivo", name: "Efectivo", initial: 80_000, created_at: at }),
+    account({ id: "c-dolares", name: "Dólares", currency: "USD", initial: 200, created_at: at }),
+  ])
+  put(
+    "movements",
+    [
+      { ...on(30, "m-1"), type: "income", amount: 4_200_000, description: "Sueldo" },
+      { ...on(28, "m-2"), amount: 1_450_000, category: "Casa", description: "Arriendo" },
+      { ...on(20, "m-3"), type: "transfer", amount: 200_000, to_account_id: "c-efectivo" },
+      { ...on(9, "m-4"), amount: 21_900, category: "Transporte", account_id: "c-efectivo" },
+      {
+        ...on(1, "m-5"),
+        amount: 126_400,
+        category: "Mercado",
+        description: "Éxito",
+        card: "1234",
+        capture_key: "wallet-1",
+      },
+      {
+        ...on(0, "m-6"),
+        amount: 12.99,
+        currency: "USD",
+        account_id: "c-dolares",
+        category: "Ocio",
+      },
+      {
+        ...on(0, "m-7"),
+        amount: 38_500,
+        account_id: null,
+        description: "Juan Valdez",
+        card: "9876",
+        capture_key: "wallet-2",
+      },
+    ].map((m) => movement({ account_id: "c-banco", ...(m as Partial<Movement>) })),
+  )
+}
+
 // El Agente con un chat guardado. Su Proveedor apunta al puerto de Ollama: sólo contesta si hay uno.
 function agent({ now }: Seed) {
   const at = now.getTime() - 3_600_000
@@ -269,11 +313,12 @@ export const SCENARIOS = {
     build() {},
   },
   demo: {
-    description: "Notebooks, notas, 60 días de hábitos y repasos, Inversiones y un chat.",
+    description: "Notebooks, notas, 60 días de hábitos y repasos, Inversiones, Gastos y un chat.",
     path: "/",
     build(seed) {
       library(seed)
       investments(seed)
+      expenses(seed)
       agent(seed)
     },
   },
