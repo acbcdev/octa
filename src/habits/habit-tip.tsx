@@ -23,7 +23,7 @@ export function HabitTip({ x, y, tip }: { x: number; y: number; tip: TipData }) 
       style={{ top: y - 6 }}
     >
       <span className="flex origin-bottom animate-in flex-col gap-0.5 rounded-lg bg-foreground px-3 py-2 whitespace-nowrap text-background shadow-md duration-150 ease-out fade-in-0 zoom-in-95 motion-reduce:animate-none">
-        <span className="font-mono text-2xs tracking-wide uppercase opacity-60">{tip.label}</span>
+        <span className="font-mono text-2xs opacity-60">{tip.label}</span>
         {!tip.before && (
           <span className="font-mono text-md leading-none font-medium tabular-nums">
             {tip.amount}

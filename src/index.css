@@ -359,7 +359,7 @@
 /* Patrones que el prototipo repite inline. Acá una vez, no en cada pantalla. */
 @layer components {
   .eyebrow {
-    @apply text-2xs font-medium tracking-widest text-muted-foreground uppercase;
+    @apply text-xs font-medium text-muted-foreground;
   }
   /* Superficie chip de los toolbars: buscar, filtros, segmented (Tabs/ToggleGroup). Una sola
      definición; el activo dentro de un chip es siempre `bg-muted`. */

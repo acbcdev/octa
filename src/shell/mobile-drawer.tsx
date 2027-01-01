@@ -112,7 +112,7 @@ export function MobileDrawer({
               ([label, list, isPinned]) =>
                 list.length > 0 && (
                   <section key={label} className="mt-2">
-                    <div className="flex h-8 items-end px-3 pb-1 text-2xs font-medium tracking-widest text-muted-foreground uppercase">
+                    <div className="flex h-8 items-end px-3 pb-1 text-xs font-medium text-muted-foreground">
                       {label}
                       <span className="ml-auto font-mono tracking-normal">{list.length}</span>
                     </div>
