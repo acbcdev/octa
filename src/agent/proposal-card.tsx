@@ -54,13 +54,15 @@ function OpView({ op, view, tabs }: { op: Op; view: "diff" | "nota"; tabs?: Reac
   const before = op.before as Record<string, unknown> | null
   const md = (d: unknown) => docToMarkdown(d as TiptapDoc)
   const edit = isEdit(op)
-  const kind = op.entity === "notes" ? (edit ? "Nota editada" : "Nota nueva") : "Cambio"
+  const noun = after.kind === "flashcard" ? "Flashcard" : "Nota"
+  const kind = op.entity === "notes" ? `${noun} ${edit ? "editada" : "nueva"}` : "Cambio"
   const fields = Object.keys(after).filter(
     (k) =>
       k !== "id" &&
       k !== "deleted_at" &&
       k !== "content" &&
       k !== "title" &&
+      !(k === "kind" && op.entity === "notes") &&
       (!before || before[k] !== after[k]),
   )
   return (

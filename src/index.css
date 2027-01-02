@@ -553,6 +553,46 @@
   }
 }
 
+/* Flashcards en el diálogo: la carta que entra, la que sube en el mazo y la que se tira a un lado. */
+.study-deal {
+  animation: study-deal 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.study-rise {
+  animation: study-rise 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.study-throw {
+  animation: study-throw 260ms ease-in forwards;
+}
+@keyframes study-deal {
+  from {
+    opacity: 0;
+    transform: translateY(32px) rotate(-3deg);
+  }
+}
+@keyframes study-rise {
+  from {
+    transform: translateY(14px) scale(0.95);
+  }
+}
+@keyframes study-throw {
+  from {
+    transform: translateX(var(--from)) rotate(calc(var(--from) / 28px * 1deg));
+  }
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--to) * 130%)) rotate(calc(var(--to) * 18deg));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-deal,
+  .study-rise {
+    animation: none;
+  }
+  .study-throw {
+    animation-duration: 1ms;
+  }
+}
+
 /* Overlays tw-animate: solo fade, sin escala ni desplazamiento. */
 @media (prefers-reduced-motion: reduce) {
   [data-slot] {

@@ -17,14 +17,15 @@ import {
   readStats,
   reviewQueue,
 } from "@/core/store/derive"
-import { cn } from "@/core/lib/utils"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { Notebooks } from "@/notebooks/notebooks"
 import { AddSections, useEmptySections } from "@/review/add-sections"
+import { ReviewCard } from "@/review/review-card"
 import { ReadChip, ReviewStats } from "@/review/review-stats"
 import { ReadGoalForm } from "@/review/read-goal-form"
 import { HabitTiles } from "@/habits/habit-tiles"
+import { Flashcards } from "@/flashcards/flashcards-section"
 import { Saved } from "@/saved/saved"
 import { DueSection } from "@/due/due-section"
 import { Goals } from "@/goals/goals-today"
@@ -37,7 +38,7 @@ import { ArrangeDock, WidgetGrid } from "@/review/widget-grid"
 // Desde la card de una nota NO se marca leído: ahí solo se ve el preview. Eso vive en el dialog,
 // gateado a haber llegado al final (CONTEXT.md), y desde ahí sí avanza. El footer de la card es
 // navegación y nada más — las mismas ←/→ como botones, que sin teclado son la única salida.
-// El repaso, la tira de hábitos, Ver luego, Suscripciones y fechas, Metas, Inversiones y la lista de
+// El repaso (con las Flashcards unidas a su card), la tira de hábitos, Ver luego, Suscripciones y fechas, Metas, Inversiones y la lista de
 // notebooks son widgets: su orden, ancho y visibilidad los elige el usuario con `?arrange=1` (home-layout.ts).
 // El diálogo arrastra el editor (tiptap): se baja recién al abrir una nota.
 const NoteDialog = lazy(() =>
@@ -72,6 +73,7 @@ function useReviewSectionFocus(loading: boolean, shown: string) {
 // El parámetro con el que se pide algo de una sección desde cualquier lado (⌘K, `N`).
 const ASKS: [param: string, WidgetId][] = [
   ["new", "notebooks"],
+  ["flashcard", "repaso"],
   ["save", "guardados"],
   ["due", "fechas"],
   ["goal", "metas"],
@@ -113,7 +115,7 @@ function useArranging() {
   useSafeHotkeys("v", () => ask("save"), removed("guardados"))
   useSafeHotkeys("s", () => ask("due"), removed("fechas"))
 
-  return { arranging, stopArranging, params, setParams, widgets, customized }
+  return { arranging, stopArranging, params, setParams, widgets, customized, revealed }
 }
 
 export function Review() {
@@ -135,13 +137,16 @@ export function Review() {
   // ←/→/Enter los comparten la cola y la lista de notebooks embebida: los tiene la sección con
   // más px visibles. intersectionRect ya viene recortado por el scroll de <main>.
   const loading = isLoading || forceLoading()
-  const { arranging, stopArranging, params, setParams, widgets, customized } = useArranging()
+  const { arranging, stopArranging, params, setParams, widgets, customized, revealed } =
+    useArranging()
   const shown = widgets.filter((w) => !w.hidden).map((w) => w.id)
   const { data: hasQueue } = useSnapshot((s) => reviewQueue(s).length > 0)
+  const { data: hasFlashcards } = useSnapshot((s) => s.notes.some((n) => n.kind === "flashcard"))
   // La sesión conserva su cola aunque las notas ya no estén.
   const hasNotes = !!hasQueue || session.length > 0
   // La cola se congela un render después de llegar: con length 0 todavía no terminó.
   const finished = session.done && session.length > 0
+  const showReview = hasNotes || !!hasFlashcards || revealed === "repaso"
   // Ver luego se escribe en su propio campo: sin guardados, se muestra desde que se pide.
   const [saving, setSaving] = useState(false)
   if (params.has("save") && !saving) setSaving(true)
@@ -152,24 +157,21 @@ export function Review() {
     (id) => !(id === "guardados" && saving) && !(id === "notebooks" && params.has("new")),
   )
   const first =
-    missing.length > 0 && shown.every((id) => (id === "repaso" ? !hasNotes : missing.includes(id)))
+    missing.length > 0 &&
+    shown.every((id) => (id === "repaso" ? !showReview : missing.includes(id)))
   useSaveSample(!!empty && hasQueue !== undefined, {
-    review: hasNotes,
+    review: showReview,
     adding: missing.length > 0 && !first,
   })
   const { cardRef, listRef, listFocused } = useReviewSectionFocus(
     loading,
-    [...shown, hasNotes, finished, ...missing].join(),
+    [...shown, showReview, finished, ...missing].join(),
   )
-  // Con Repaso arriba a todo el ancho, la esquina queda libre para el botón del Agente. En otro orden
-  // puede caer ahí un botón de la sección: baja la página para que no se tapen.
-  const page = cn(
-    "fade-in mx-auto max-w-shell px-4 pb-16 max-md:pt-3 sm:px-8",
-    arranging || customized ? "pt-14" : "pt-9",
-  )
+  // Arriba a la derecha puede caer un botón de la sección: la página baja para que no lo tape el del Agente.
+  const page = "fade-in mx-auto max-w-shell px-4 pt-14 pb-16 max-md:pt-3 sm:px-8"
   // Sin la card a la vista, Enter abriría una nota que nadie está viendo.
   const keysEnabled =
-    !dialogOpen && !listFocused && !arranging && hasNotes && shown.includes("repaso")
+    !dialogOpen && !listFocused && !arranging && hasNotes && !finished && shown.includes("repaso")
 
   // Cada ítem nuevo arranca sin la nota abierta.
   useEffect(() => {
@@ -244,7 +246,7 @@ export function Review() {
         widgets={widgets}
         arranging={arranging}
         content={{
-          repaso: hasNotes && (
+          repaso: showReview && (
             <>
               {/* Cabecera para la barra de mobile: ahí la de ReviewStats no se muestra. */}
               <div data-section="repaso" />
@@ -252,45 +254,45 @@ export function Review() {
 
               {/* Sin meta todavía (usuario nuevo): se pide acá, donde se usa. Después vive en Ajustes.
                   Con meta, el progreso vive en el ReadChip de la card. */}
-              {!goal && (
+              {!goal && hasNotes && (
                 <Card className="mb-8 flex-row items-center justify-between gap-4 px-5 py-4">
                   <p className="text-sm">¿Cuántas notas querés leer por día?</p>
                   <ReadGoalForm />
                 </Card>
               )}
 
-              {/* La card que importa (ADR 0023): --hero sube por luminancia en dark y por sombra en light.
-                  `relative`: el target de abrir es un overlay sobre la Card entera (abajo). */}
-              {finished ? (
-                <div className="mb-8 flex items-baseline gap-3">
-                  <h2 className="text-xl font-semibold tracking-tight">Repasaste todo</h2>
-                  <span className="mono-dim">
-                    {readToday} {readToday === 1 ? "leída" : "leídas"} hoy
-                  </span>
-                </div>
-              ) : (
-                <Card ref={cardRef} className="relative mb-8 rounded-2xl bg-hero py-5 shadow-hero">
-                  {session.retry ? (
-                    <LoadError onRetry={session.retry} />
-                  ) : !noteCard ? (
-                    <ReviewCardSkeleton />
-                  ) : (
-                    <div className="w-full px-5 sm:px-10">
-                      <NoteCard
-                        note={cardNote}
-                        notebook={notebook}
-                        position={noteCard.position}
-                        stats={readChip}
-                        onOpen={() => setDialogOpen(true)}
-                        onOpenExpanded={openExpanded}
-                        onPrev={prev}
-                        onNext={next}
-                        isFirst={noteCard.isFirst}
-                      />
-                    </div>
-                  )}
-                </Card>
-              )}
+              <ReviewCard ref={cardRef} empty={!hasNotes || finished} flashcards={<Flashcards />}>
+                {!hasNotes ? (
+                  <p className="px-5 py-6 text-sm text-muted-foreground sm:px-10">
+                    Sin notas todavía.
+                  </p>
+                ) : finished ? (
+                  <div className="flex items-baseline gap-3 px-5 py-6 sm:px-10">
+                    <h2 className="text-xl font-semibold tracking-tight">Repasaste todo</h2>
+                    <span className="mono-dim">
+                      {readToday} {readToday === 1 ? "leída" : "leídas"} hoy
+                    </span>
+                  </div>
+                ) : session.retry ? (
+                  <LoadError onRetry={session.retry} />
+                ) : !noteCard ? (
+                  <ReviewCardSkeleton />
+                ) : (
+                  <div className="w-full px-5 sm:px-10">
+                    <NoteCard
+                      note={cardNote}
+                      notebook={notebook}
+                      position={noteCard.position}
+                      stats={readChip}
+                      onOpen={() => setDialogOpen(true)}
+                      onOpenExpanded={openExpanded}
+                      onPrev={prev}
+                      onNext={next}
+                      isFirst={noteCard.isFirst}
+                    />
+                  </div>
+                )}
+              </ReviewCard>
             </>
           ),
           habitos: <HabitTiles />,

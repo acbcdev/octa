@@ -8,6 +8,7 @@ import { SAVED_SHOWN } from "@/saved/saved.api"
 import { DUE_SHOWN } from "@/due/due.api"
 import { PAGE_SIZE, PAGE_SIZE_MOBILE } from "@/notebooks/notebooks.api"
 import { useHomeLayout } from "@/review/home-layout"
+import { ReviewCard } from "@/review/review-card"
 import { WidgetGrid } from "@/review/widget-grid"
 
 // Placeholders con la forma del contenido real, no rectángulos genéricos. Se muestran solo en el
@@ -165,6 +166,21 @@ export function SidebarGroupSkeleton({
             </div>
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+// Flashcards: la parte de la card de Repaso, con sus acciones y la pregunta.
+export function FlashcardsSkeleton() {
+  return (
+    <div className="flex h-full min-h-60 flex-col p-5 @max-xs:p-4">
+      <Skeleton className="mb-4 h-8 w-12" />
+      {readSample().flashcards > 0 && (
+        <>
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="mt-auto h-11 w-full rounded-pill" />
+        </>
       )}
     </div>
   )
@@ -371,9 +387,9 @@ export function ReviewSkeleton() {
               </div>
 
               {/* Hero card (NoteCard): mismo radio, padding y sombra que la real */}
-              <Card className="mb-8 rounded-2xl bg-hero py-5 shadow-hero">
+              <ReviewCard flashcards={<FlashcardsSkeleton />}>
                 <ReviewCardSkeleton />
-              </Card>
+              </ReviewCard>
             </>
           ),
           habitos: <HabitsSkeleton />,

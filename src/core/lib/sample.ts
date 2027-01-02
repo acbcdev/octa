@@ -14,6 +14,7 @@ type Sample = {
   notebooks: number
   // Activos con Operaciones.
   investments: number
+  flashcards: number
   // Guardados pendientes de Ver luego.
   saved: number
   // Suscripciones y fechas.
@@ -30,6 +31,7 @@ const DEFAULTS: Sample = {
   habits: 3,
   notebooks: 6,
   investments: 0,
+  flashcards: 0,
   saved: 0,
   due: 0,
   goals: 0,

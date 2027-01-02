@@ -15,6 +15,7 @@ import { useIsMobile } from "@/core/hooks/use-mobile"
 type SurfaceState = {
   open: boolean
   pending: Picked[]
+  pendingText: string
   dialogHost: boolean
   dialogNote: DialogNote
   dialogMin: boolean
@@ -26,6 +27,7 @@ type SurfaceState = {
 const initialState: SurfaceState = {
   open: false,
   pending: [],
+  pendingText: "",
   dialogHost: false,
   dialogNote: null,
   dialogMin: false,
@@ -41,6 +43,7 @@ type SurfaceAction =
   | { type: "toggleMin" }
   | { type: "toggleWide" }
   | { type: "ask"; picked: Picked; surface: SurfaceMode }
+  | { type: "compose"; text: string; surface: SurfaceMode }
   | { type: "clearPending" }
   | { type: "mountDialogNote"; note: DialogNote }
   | { type: "consumeDialogReset" }
@@ -90,7 +93,9 @@ const reducers: {
     ...askTransition[a.surface](s),
     pending: [...s.pending, a.picked],
   }),
-  clearPending: (s) => (s.pending.length === 0 ? s : { ...s, pending: [] }),
+  compose: (s, a) => ({ ...s, ...askTransition[a.surface](s), pendingText: a.text }),
+  clearPending: (s) =>
+    s.pending.length === 0 && !s.pendingText ? s : { ...s, pending: [], pendingText: "" },
   mountDialogNote: (s, a) => reduceMountDialogNote(s, a.note),
   consumeDialogReset: (s) => (s.pendingDialogReset ? { ...s, pendingDialogReset: false } : s),
 }
@@ -204,6 +209,11 @@ export function AgentSurface({
 
   const ask = useCallback((picked: Picked) => dispatch({ type: "ask", picked, surface }), [surface])
 
+  const compose = useCallback(
+    (text: string) => dispatch({ type: "compose", text, surface }),
+    [surface],
+  )
+
   // ⌘. abre/cierra el Agente (también dentro del editor).
   useHotkeys(
     "mod+period",
@@ -237,6 +247,8 @@ export function AgentSurface({
       syncChatRoute,
       openSettings: onOpenSettings,
       ask,
+      compose,
+      pendingText: state.pendingText,
       pending: state.pending,
       clearPending,
     }),
@@ -260,6 +272,8 @@ export function AgentSurface({
       syncChatRoute,
       onOpenSettings,
       ask,
+      compose,
+      state.pendingText,
       state.pending,
       clearPending,
     ],

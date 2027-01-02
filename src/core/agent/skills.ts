@@ -23,6 +23,12 @@ export const BUILTIN_SKILLS: Skill[] = [
     prompt: "Explicame el tema o el texto que te indico de forma simple, con un ejemplo corto.",
   },
   {
+    name: "flashcards",
+    description: "Generar flashcards de una nota o notebook",
+    prompt:
+      "Generá flashcards del contenido que te indico (adjunto, abierto o buscado con find_notes; leé las notas enteras con read_note). Si no te indico nada, preguntame de qué. Antes mirá find_flashcards y no repitas. Entre 3 y 10 por nota, solo de lo que vale recordar: una idea por tarjeta, una pregunta concreta que se entienda sin ver la nota, y una respuesta de una o dos frases. Todo sale del texto. Creá cada una con create (entity flashcard), todas en el mismo paso.",
+  },
+  {
     name: "habitos",
     description: "Feedback de cómo te va",
     prompt:
