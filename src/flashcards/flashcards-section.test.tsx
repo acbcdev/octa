@@ -10,7 +10,10 @@ vi.mock("@/core/store", async () => {
   return { store: localStore() }
 })
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.removeItem("octa:flashcard-style")
+})
 
 const card = (id: string, title: string, answer: string, created_at: string) =>
   note({
@@ -29,37 +32,54 @@ const TWO = {
 }
 const button = (name: string | RegExp) => screen.findByRole("button", { name })
 
-test("F muestra la respuesta, → la da por sabida y sigue con la otra; al terminar lo dice", async () => {
-  const { store } = renderApp(<Flashcards />, TWO)
-  await screen.findByText("¿Capital de Perú?")
-  expect(screen.queryByText("Lima")).toBeNull()
-  fireEvent.keyDown(document, { key: "f", code: "KeyF" })
-  await screen.findByText("Lima")
-  const known = await button("La sabía")
-  expect(known).toHaveFocus()
-  fireEvent.keyDown(known, { key: "ArrowRight" })
-  await screen.findByText("¿Capital de Chile?")
-  const show = await button(/Ver respuesta/)
-  expect(show).toHaveFocus()
-  fireEvent.click(show)
-  await screen.findByText("Santiago")
-  fireEvent.click(await button("La sabía"))
-  await screen.findByText("Nada por repasar hoy.")
-  await waitFor(async () =>
-    expect((await store.snapshot()).reads.map((r) => [r.note_id, r.grade])).toEqual([
-      ["a", "correcto"],
-      ["b", "correcto"],
-    ]),
-  )
-})
+const style = async (name: string) => fireEvent.click(await screen.findByRole("radio", { name }))
 
-test("la única que queda, si no se supo, vuelve tapada", async () => {
+test.each(["carta", "mazo", "foco"])(
+  "%s: F abre y muestra la respuesta, → la da por sabida; al terminar se cierra",
+  async (name) => {
+    const { store } = renderApp(<Flashcards />, TWO)
+    await button(/Repasar/)
+    fireEvent.keyDown(document, { key: "f", code: "KeyF" })
+    const dialog = await screen.findByRole("dialog")
+    await style(name)
+    expect(screen.queryByText("Lima")).toBeNull()
+    fireEvent.keyDown(dialog, { key: "f" })
+    await within(dialog).findByText("Lima")
+    const known = await button("La sabía")
+    expect(known).toHaveFocus()
+    fireEvent.keyDown(known, { key: "ArrowRight" })
+
+    const show = await button(/Ver respuesta/)
+    expect(within(dialog).getAllByText("¿Capital de Chile?").length).toBeGreaterThan(0)
+    expect(screen.queryByText("Santiago")).toBeNull()
+    await waitFor(() => expect(show).toHaveFocus())
+    fireEvent.click(show)
+    await within(dialog).findByText("Santiago")
+    fireEvent.click(await button("La sabía"))
+    await screen.findByText("Nada por repasar hoy.")
+    expect(screen.queryByRole("dialog")).toBeNull()
+    await waitFor(async () =>
+      expect((await store.snapshot()).reads.map((r) => [r.note_id, r.grade])).toEqual([
+        ["a", "correcto"],
+        ["b", "correcto"],
+      ]),
+    )
+  },
+)
+
+test("la única que queda, si no se supo, vuelve tapada; el estilo elegido se recuerda", async () => {
   renderApp(<Flashcards />, { notes: [TWO.notes[0]] })
+  fireEvent.click(await button(/Repasar/))
+  await style("foco")
   fireEvent.click(await button(/Ver respuesta/))
-  fireEvent.click(await button("No la sabía"))
+  fireEvent.click(await button(/No la sabía/))
   await button(/Ver respuesta/)
   expect(screen.queryByText("Lima")).toBeNull()
-  expect(screen.getByText("¿Capital de Perú?")).toBeInTheDocument()
+
+  fireEvent.click(await button("Cerrar"))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  fireEvent.click(await button(/Repasar/))
+  expect(await screen.findByRole("radio", { name: "foco" })).toBeChecked()
 })
 
 test("crear deja el formulario listo para otra; si falla, lo escrito sigue", async () => {
@@ -107,7 +127,7 @@ test("desde Todas se edita y se borra", async () => {
 
 test("Enter y las flechas de la sección no llegan a los atajos de Repaso", async () => {
   renderApp(<Flashcards />, TWO)
-  const show = await button(/Ver respuesta/)
+  const show = await button(/Repasar/)
   const reached = vi.fn()
   document.addEventListener("keydown", reached)
   for (const key of ["Enter", "ArrowLeft", "ArrowRight"]) fireEvent.keyDown(show, { key })
