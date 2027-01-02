@@ -1,0 +1,5 @@
+# Principios y patrones
+
+- [ ] **Las reglas de una meta válida viven solo en el form** — `src/habits/habit-form.tsx:L129-L141`, `src/habits/habits.tools.ts:L16-L21`, `src/habits/habits.tools.ts:L60-L97`, `supabase/functions/mcp/validation.ts:L42`
+  **Por qué:** "check = meta 1", "meta mínima 1" y "tiempo en minutos enteros" están en `HabitForm`; `create_habit` y `update_habit` copian los args tal cual (`pick`) y el validador del MCP acepta `target >= 0`. Desde el chat o el MCP se puede crear un hábito con meta 0 (se cumple solo y suma racha todos los días, `meets` en `derive.ts:L249-L250`), un `check` con meta 5 (nunca se cumple) o una meta de tiempo que la tira muestra como "0 min/día". Tampoco impiden cambiar métrica o período de "Leer notas", que asume `count` por día.
+  **Para qué:** una sola definición de hábito válido para la app, el agente y el MCP. Propuesta: un `habitGoal(input, prev)` en `habits.ts` (módulo profundo: normaliza o devuelve el error) que usen el form y las dos tools, y que `update_habit` valide el hábito resultante (`{ ...h, ...after }`).

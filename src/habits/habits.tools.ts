@@ -115,6 +115,9 @@ export const habitsTools: AgentTool[] = [
       const snap = await view.snapshot()
       const h = snap.habits.find((x) => x.id === args.habit_id)
       if (!h) throw new Error(`No existe el hábito ${args.habit_id}`)
+      // Su log sale de read_log (habitLog en derive): una fila acá se sumaría a las lecturas del día.
+      if (h.tracks === "reads")
+        throw new Error(`«${h.name}» se registra solo al marcar notas como leídas`)
       const day = (args.day as string | undefined) ?? dayKey(now)
       const prev = snap.habitLog.find((r) => r.habit_id === h.id && r.day === day)
       const after = {

@@ -35,3 +35,15 @@
 - [x] **Export .md rompe tildes y ñ en el nombre del archivo** — `src/core/lib/tiptap-markdown.ts:L515-L525`
   **Por qué:** `replace(/[^\w-]+/g, "-")` trata `\w` como ASCII: "Canción del año" bajaba como `Canci-n-del-a-o.md` y "¿Qué?" como `-Qu-.md`.
   **Para qué:** que el archivo exportado se llame como la nota. Resuelto: `markdownFileName` usa `\p{L}\p{M}\p{N}` (también con tildes en NFD), quita guiones de los bordes y cae a "nota" si no queda nada (prueba en `tiptap-markdown.test.ts`).
+
+- [x] **↓ sobre un selector del hábito cambia de hábito y borra lo editado** — `src/habits/habits-dialog.tsx:L69-L80`
+  **Por qué:** los atajos ↑/↓ del diálogo solo se apagaban en inputs; los Select de Radix son un `<button>` y abren con ↓, así que la misma tecla abría "Se mide en" o "Frecuencia" y saltaba al hábito siguiente, descartando el borrador.
+  **Para qué:** que elegir la métrica o la frecuencia con el teclado funcione. Resuelto: ↑/↓ se ignoran sobre un `combobox` o la lista de un Select (prueba en `habits-dialog.test.tsx`).
+
+- [x] **Una meta de tiempo que no es minutos enteros se reescribe sola** — `src/habits/habit-form.tsx:L132-L141`
+  **Por qué:** el form muestra `round(target / 60)` y al guardar escribía `minutos × 60`; una meta de 90 s (el agente y el MCP escriben en segundos) abría el form ya "con cambios" y cambiar solo el nombre la subía a 120 s.
+  **Para qué:** que editar el nombre o el ícono no toque la meta. Resuelto: si la métrica y el número no cambiaron se guarda la meta guardada tal cual (prueba en `habits-dialog.test.tsx`).
+
+- [x] **El agente puede registrar "Leer notas" a mano y el día cuenta doble** — `src/habits/habits.tools.ts:L114-L121`, `src/core/store/derive.ts:L439-L449`
+  **Por qué:** `get_habits` lista el hábito de lectura (`tracks = 'reads'`) y `log_habit_day` le escribía una fila en `habit_log`; `habitLog()` suma esas filas a las que salen de `read_log`, así que el día mostraba lecturas + lo registrado.
+  **Para qué:** que la racha y el cumplimiento de lectura salgan solo de las notas leídas. Resuelto: `log_habit_day` rechaza ese hábito con un mensaje que el modelo lee (prueba en `habits.tools.test.ts`).

@@ -66,18 +66,18 @@ export function HabitsDialog({ startNew, onClose }: { startNew: boolean; onClose
   }
   useHotkeys("alt+j", () => step(1), hotkeys, [index, creating, habits])
   useHotkeys("alt+k", () => step(-1), hotkeys, [index, creating, habits])
-  // ↑/↓ globales en el dialog, sin foco en la lista. SIN enableOnFormTags: en el input numérico y
-  // los Select las flechas son del control.
-  useHotkeys("down", () => step(1), { preventDefault: true, enabled: !archiving }, [
-    index,
-    creating,
-    habits,
-  ])
-  useHotkeys("up", () => step(-1), { preventDefault: true, enabled: !archiving }, [
-    index,
-    creating,
-    habits,
-  ])
+  // ↑/↓ globales en el dialog, sin foco en la lista. SIN enableOnFormTags: en el input numérico las
+  // flechas son del control. Los Select de Radix son un <button> (no es form tag) y abren con ↓:
+  // sobre el trigger o su lista, la flecha es del Select y no cambia de hábito.
+  const arrows = {
+    preventDefault: true,
+    enabled: !archiving,
+    ignoreEventWhen: (e: KeyboardEvent) =>
+      e.target instanceof Element &&
+      !!e.target.closest('[role="combobox"], [data-slot="select-content"]'),
+  }
+  useHotkeys("down", () => step(1), arrows, [index, creating, habits])
+  useHotkeys("up", () => step(-1), arrows, [index, creating, habits])
 
   return (
     <Drialog open onOpenChange={(next) => !next && onClose()}>
@@ -115,10 +115,14 @@ export function HabitsDialog({ startNew, onClose }: { startNew: boolean; onClose
                 Todavía no hay hábitos. Creá el primero.
               </p>
             ) : (
+              // Foco en la lista y la opción activa por aria-activedescendant: con ↑/↓ el lector de
+              // pantalla anuncia el hábito seleccionado (las opciones no reciben foco propio).
               <div
                 role="listbox"
                 aria-label="Hábitos"
-                className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 pt-1"
+                tabIndex={0}
+                aria-activedescendant={current ? `habit-opt-${current.id}` : undefined}
+                className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto rounded-md p-2 pt-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
               >
                 {habits.map((h, i) => {
                   const streak = deriveHabit(h, log).streak
