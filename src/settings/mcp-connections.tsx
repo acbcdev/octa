@@ -159,7 +159,7 @@ function GrantsList({ grants }: { grants: OAuthGrant[] }) {
 
   if (grants.length === 0) {
     return (
-      <Empty className="hatch flex-none rounded-xl py-10 ring-1 ring-foreground/10">
+      <Empty className="flex-none rounded-xl py-10 ring-1 ring-foreground/10">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Plug />
