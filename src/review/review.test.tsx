@@ -143,13 +143,7 @@ test("sesión continua: pasa de 3 sin corte, i / vistas, fin sin Cargar más", a
   fireEvent.keyDown(document, { code: "ArrowRight" })
   await screen.findByText("Nota cuatro")
   fireEvent.keyDown(document, { code: "ArrowRight" })
-  await screen.findByText("Repasaste todo.")
-  expect(screen.queryByRole("button", { name: "Cargar más" })).toBeNull()
-})
-
-test("sin notas: invita a escribir, sin Cargar más", async () => {
-  renderReview({ notes: [] })
-  await screen.findByText("Sin notas todavía.")
+  await screen.findByText("Repasaste todo")
   expect(screen.queryByRole("button", { name: "Cargar más" })).toBeNull()
 })
 

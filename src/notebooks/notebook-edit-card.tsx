@@ -17,9 +17,11 @@ import type { Notebook } from "@/core/types/database"
 // adentro de un notebook es el header inline (NotebookHeader), no esto.
 export function NotebookEditCard({
   notebook,
+  initialName = "",
   onClose,
 }: {
   notebook: Notebook | null
+  initialName?: string
   onClose: () => void
 }) {
   const create = useCreateNotebook()
@@ -27,7 +29,7 @@ export function NotebookEditCard({
   const { sourceOptions, areaOptions } = useNotebookFieldSuggestions()
   const ref = useRef<HTMLFormElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
-  const [name, setName] = useState(notebook?.name ?? "")
+  const [name, setName] = useState(notebook?.name ?? initialName)
   const [icon, setIcon] = useState(notebook?.icon ?? null)
   const [source, setSource] = useState(notebook?.source ?? "")
   const [area, setArea] = useState(notebook?.area ?? "")

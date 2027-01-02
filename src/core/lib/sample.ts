@@ -6,6 +6,10 @@ import { useEffect } from "react"
 // Es solo una pista, así que si el JSON está roto o vacío se cae a los defaults.
 type SidebarGroup = { rows: number; open: boolean }
 type Sample = {
+  // Si hay notas para repasar.
+  review: boolean
+  // Si Hoy ofrecía agregar las secciones que faltan.
+  adding: boolean
   habits: number
   notebooks: number
   // Activos con Operaciones.
@@ -21,6 +25,8 @@ type Sample = {
 
 const KEY = "octa:sample"
 const DEFAULTS: Sample = {
+  review: true,
+  adding: false,
   habits: 3,
   notebooks: 6,
   investments: 0,

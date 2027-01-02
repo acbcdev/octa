@@ -111,3 +111,21 @@ test("lo pedido desde la paleta se atiende aunque su sección esté quitada", as
     unmount()
   }
 })
+
+test("N, V y S funcionan aunque su sección esté quitada", async () => {
+  const hidden = ["notebooks", "guardados", "fechas"].map((id) => ({ id, hidden: true }))
+  const keys = [
+    ["KeyN", "textbox", "Nombre"],
+    ["KeyV", "textbox", "Guardar para ver luego"],
+    ["KeyS", "dialog", "Agregar"],
+  ] as const
+  for (const [code, role, name] of keys) {
+    const { unmount } = renderApp(<Review />, seed)
+    act(() => setStored("octa:home-layout", JSON.stringify(hidden)))
+    await screen.findByRole("heading", { name: /Hábitos/ })
+    expect(screen.queryByRole(role, { name })).toBeNull()
+    fireEvent.keyDown(document, { code, key: code.slice(3).toLowerCase() })
+    await screen.findByRole(role, { name })
+    unmount()
+  }
+})

@@ -1,4 +1,3 @@
-import { NotebookEmpty } from "@/notebooks/notebook-empty"
 import { ItemIcon } from "@/core/components/icon"
 import { NotebookRowActions } from "@/notebooks/notebook-row-actions"
 import { linkInClickable, STATUS, STATUS_DOT } from "@/notebooks/notebook-status"
@@ -24,7 +23,7 @@ const HEADERS = [
 export function NotebookTable({
   rows,
   selected,
-  filtering,
+  empty,
   onOpen,
   onEdit,
   editing,
@@ -33,7 +32,8 @@ export function NotebookTable({
 }: {
   rows: NotebookRow[]
   selected: number
-  filtering: boolean
+  // Lo que se ve sin filas.
+  empty: React.ReactNode
   onOpen: (notebook: NotebookRow) => void
   onEdit: (notebook: NotebookRow) => void
   // Fila en edición inline: se reemplaza por el editor a todo el ancho.
@@ -129,10 +129,10 @@ export function NotebookTable({
               </TableRow>
             ),
           )}
-          {rows.length === 0 && (
+          {empty && (
             <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={HEADERS.length}>
-                <NotebookEmpty filtering={filtering} />
+              <TableCell colSpan={HEADERS.length} className="px-6">
+                {empty}
               </TableCell>
             </TableRow>
           )}

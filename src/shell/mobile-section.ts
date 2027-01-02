@@ -1,4 +1,6 @@
+// "hoy": Hoy sin ninguna sección todavía.
 export type Section =
+  | "hoy"
   | "repaso"
   | "habitos"
   | "ver-luego"

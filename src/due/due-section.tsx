@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useState } from "react"
-import { CalendarClock, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
-import { SectionEmpty } from "@/core/components/section-empty"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { shortDay } from "@/core/lib/day"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
@@ -49,53 +48,53 @@ export function DueSection() {
   const { rows, monthly } = data
   const shown = all ? rows : rows.slice(0, DUE_SHOWN)
 
+  // Sin nada guardado la sección no se dibuja, pero atiende su atajo y `?due=1`.
   return (
-    <section aria-labelledby={headingId} className="mb-8">
-      <div data-section="fechas" className="mb-4 flex min-h-8 items-center gap-3">
-        <div className="flex min-w-0 items-baseline gap-x-3 max-md:flex-col max-md:gap-y-0.5">
-          <h2 id={headingId} className="text-xl font-semibold tracking-tight">
-            Suscripciones y fechas
-          </h2>
-          {monthly.length > 0 && (
-            <span className="mono-dim">
-              {monthly.map((m) => amountText(m.amount, m.currency)).join(" + ")} al mes
-            </span>
-          )}
-        </div>
-        <Button
-          variant="secondary"
-          onClick={() => setEditing("new")}
-          onKeyDown={keepKeys}
-          className="ml-auto max-md:h-10"
-        >
-          <Plus />
-          Agregar
-        </Button>
-      </div>
-
-      {rows.length === 0 ? (
-        <SectionEmpty icon={<CalendarClock />} title="Sin suscripciones ni fechas." />
-      ) : (
-        <Card className="gap-0 p-2" onKeyDown={keepKeys}>
-          <ul>
-            {shown.map((due) => (
-              <li key={due.item.id}>
-                <DueRow due={due} onOpen={() => setEditing(due.item)} />
-              </li>
-            ))}
-          </ul>
-          {rows.length > shown.length && (
+    <>
+      {rows.length > 0 && (
+        <section aria-labelledby={headingId} className="mb-8">
+          <div data-section="fechas" className="mb-4 flex min-h-8 items-center gap-3">
+            <div className="flex min-w-0 items-baseline gap-x-3 max-md:flex-col max-md:gap-y-0.5">
+              <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+                Suscripciones y fechas
+              </h2>
+              {monthly.length > 0 && (
+                <span className="mono-dim">
+                  {monthly.map((m) => amountText(m.amount, m.currency)).join(" + ")} al mes
+                </span>
+              )}
+            </div>
             <Button
-              variant="ghost"
-              onClick={() => setAll(true)}
-              className="mt-1 self-center max-md:h-10"
+              variant="secondary"
+              onClick={() => setEditing("new")}
+              onKeyDown={keepKeys}
+              className="ml-auto max-md:h-10"
             >
-              Ver {rows.length - shown.length} más
+              <Plus />
+              Agregar
             </Button>
-          )}
-        </Card>
-      )}
+          </div>
 
+          <Card className="gap-0 p-2" onKeyDown={keepKeys}>
+            <ul>
+              {shown.map((due) => (
+                <li key={due.item.id}>
+                  <DueRow due={due} onOpen={() => setEditing(due.item)} />
+                </li>
+              ))}
+            </ul>
+            {rows.length > shown.length && (
+              <Button
+                variant="ghost"
+                onClick={() => setAll(true)}
+                className="mt-1 self-center max-md:h-10"
+              >
+                Ver {rows.length - shown.length} más
+              </Button>
+            )}
+          </Card>
+        </section>
+      )}
       {editing && (
         <Suspense fallback={null}>
           <DueForm
@@ -105,7 +104,7 @@ export function DueSection() {
           />
         </Suspense>
       )}
-    </section>
+    </>
   )
 }
 

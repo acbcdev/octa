@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode, type Ref } from "react"
 import { useSearchParams } from "react-router-dom"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
 import { NotebookCardsSkeleton } from "@/shell/skeletons"
@@ -18,23 +18,39 @@ import type { Notebook, NotebookRow } from "@/core/types/database"
 // y alternar tabla / tarjetas. Búsqueda, filtro, orden, paginado, clamping y atajos viven en
 // `useNotebookList`.
 // hotkeys: embebida en Repaso las teclas de la lista se prenden sólo cuando Review se las cede.
-export function Notebooks({ embed, hotkeys = !embed }: { embed?: boolean; hotkeys?: boolean }) {
+export function Notebooks({
+  embed,
+  hotkeys = !embed,
+  ref,
+}: {
+  embed?: boolean
+  hotkeys?: boolean
+  ref?: Ref<HTMLDivElement>
+}) {
   const [params, setParams] = useSearchParams()
   const del = useDeleteNotebook()
   const isMobile = useIsMobile()
 
   const [view, setView] = useState<"tabla" | "tarjetas">("tarjetas")
-  const [editing, setEditing] = useState<Notebook | null | "new">(null)
+  const [editing, setEditing] = useState<Notebook | null>(null)
+  // El nombre con el que arranca el alta: lo buscado, si se creó desde ahí.
+  const [newName, setNewName] = useState("")
   // `?new=1` derivado y no como estado inicial: si ya estás en el home, el link del sidebar
   // sólo cambia la URL (no remonta) y el form tiene que abrirse igual.
   const form = editing ?? (params.get("new") ? "new" : null)
   const [confirmingDelete, setConfirmingDelete] = useState<NotebookRow | null>(null)
 
+  function openNew(name = "") {
+    setEditing(null)
+    setNewName(name)
+    setParams({ new: "1" }, { replace: true })
+  }
+
   const list = useNotebookList({
     hotkeys,
     isMobile,
     formOpen: form !== null,
-    onNew: () => setEditing("new"),
+    onNew: () => openNew(),
     onEdit: setEditing,
     onDelete: setConfirmingDelete,
   })
@@ -49,11 +65,18 @@ export function Notebooks({ embed, hotkeys = !embed }: { embed?: boolean; hotkey
 
   function close() {
     setEditing(null)
+    setNewName("")
     if (params.get("new")) setParams({}, { replace: true })
   }
 
+  // En Hoy, sin ningún notebook la sección no se dibuja (add-sections.tsx).
+  if (embed && !list.isLoading && !list.filtering && list.total === 0 && !form) return null
+
   return (
-    <div className={embed ? "fade-in" : "fade-in mx-auto max-w-shell px-4 pt-9 pb-16 sm:px-8"}>
+    <div
+      ref={ref}
+      className={embed ? "mb-8 fade-in" : "fade-in mx-auto max-w-shell px-4 pt-9 pb-16 sm:px-8"}
+    >
       <div
         ref={headRef}
         data-section={embed ? "notebooks" : undefined}
@@ -83,7 +106,7 @@ export function Notebooks({ embed, hotkeys = !embed }: { embed?: boolean; hotkey
         onReverse={list.toggleReverse}
         view={view}
         onView={setView}
-        onNew={() => setEditing("new")}
+        onNew={() => openNew()}
       />
 
       {list.isLoading || forceLoading() ? (
@@ -93,8 +116,12 @@ export function Notebooks({ embed, hotkeys = !embed }: { embed?: boolean; hotkey
           table={view === "tabla" && !isMobile}
           rows={list.rows}
           selected={list.selected}
-          filtering={list.filtering}
+          empty={
+            list.filtering &&
+            list.rows.length === 0 && <NotebookEmpty q={list.q.trim()} onCreate={openNew} />
+          }
           form={form}
+          newName={newName}
           onClose={close}
           onOpen={list.open}
           onEdit={setEditing}
@@ -124,8 +151,9 @@ function NotebookResults({
   table,
   rows,
   selected,
-  filtering,
+  empty,
   form,
+  newName,
   onClose,
   onOpen,
   onEdit,
@@ -134,8 +162,9 @@ function NotebookResults({
   table: boolean
   rows: NotebookRow[]
   selected: number
-  filtering: boolean
+  empty: ReactNode
   form: Notebook | "new" | null
+  newName: string
   onClose: () => void
   onOpen: (notebook: NotebookRow) => void
   onEdit: (notebook: Notebook) => void
@@ -147,13 +176,13 @@ function NotebookResults({
       <>
         {form === "new" && (
           <div className="mb-3 max-w-md">
-            <NotebookEditCard notebook={null} onClose={onClose} />
+            <NotebookEditCard notebook={null} initialName={newName} onClose={onClose} />
           </div>
         )}
         <NotebookTable
           rows={rows}
           selected={selected}
-          filtering={filtering}
+          empty={empty}
           onOpen={onOpen}
           onEdit={onEdit}
           onDelete={onDelete}
@@ -165,7 +194,9 @@ function NotebookResults({
   }
   return (
     <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @2xl:grid-cols-3">
-      {form === "new" && <NotebookEditCard notebook={null} onClose={onClose} />}
+      {form === "new" && (
+        <NotebookEditCard notebook={null} initialName={newName} onClose={onClose} />
+      )}
       {rows.map((c, i) =>
         editing && editing.id === c.id ? (
           <NotebookEditCard key={c.id} notebook={editing} onClose={onClose} />
@@ -180,7 +211,7 @@ function NotebookResults({
           />
         ),
       )}
-      {rows.length === 0 && form !== "new" && <NotebookEmpty filtering={filtering} />}
+      {form !== "new" && empty}
     </div>
   )
 }

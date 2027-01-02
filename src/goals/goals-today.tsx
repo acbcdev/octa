@@ -1,8 +1,7 @@
 import { lazy, Suspense, useId, useState, type KeyboardEvent } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Flag, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
-import { SectionEmpty } from "@/core/components/section-empty"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { Button } from "@/core/ui/button"
 import { Drialog, DrialogContent, DrialogTitle } from "@/core/ui/drialog"
@@ -45,63 +44,64 @@ export function Goals() {
     if (params.has("goal")) setParams({}, { replace: true })
   }
 
+  // Sin ninguna meta la sección no se dibuja, pero atiende `?goal=new`.
   return (
-    <section aria-labelledby={headingId} onKeyDown={keepKeys} className="mb-8">
-      <div data-section="metas" className="mb-4 flex items-center gap-3">
-        <h2 id={headingId} className="text-xl font-semibold tracking-tight">
-          Metas
-        </h2>
-        <div className="ml-auto flex items-center gap-3 max-md:gap-2">
-          {data.ended.length > 0 && (
-            <ToggleGroup
-              type="single"
-              value={view}
-              onValueChange={(next) => next && setTab(next as typeof tab)}
-              aria-label="Mostrar"
-              className="max-md:h-10"
-            >
-              <ToggleGroupItem value="current" className="max-md:h-8">
-                En curso
-              </ToggleGroupItem>
-              <ToggleGroupItem value="ended" className="max-md:h-8">
-                Pasadas
-              </ToggleGroupItem>
-            </ToggleGroup>
+    <>
+      {data.current.length + data.ended.length > 0 && (
+        <section aria-labelledby={headingId} onKeyDown={keepKeys} className="mb-8">
+          <div data-section="metas" className="mb-4 flex items-center gap-3">
+            <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+              Metas
+            </h2>
+            <div className="ml-auto flex items-center gap-3 max-md:gap-2">
+              {data.ended.length > 0 && (
+                <ToggleGroup
+                  type="single"
+                  value={view}
+                  onValueChange={(next) => next && setTab(next as typeof tab)}
+                  aria-label="Mostrar"
+                  className="max-md:h-10"
+                >
+                  <ToggleGroupItem value="current" className="max-md:h-8">
+                    En curso
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="ended" className="max-md:h-8">
+                    Pasadas
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              )}
+              <Button
+                variant="secondary"
+                aria-label="Nueva meta"
+                onClick={() => setCreating(true)}
+                className="max-md:h-10 max-md:px-4"
+              >
+                <Plus />
+                Nueva
+              </Button>
+            </div>
+          </div>
+
+          {items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Ninguna en curso.</p>
+          ) : (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
+              {items.map((entry) => (
+                <li key={entry.goal.id} className="min-w-0">
+                  <GoalCard
+                    entry={entry}
+                    onOpen={() => setOpenId(entry.goal.id)}
+                    // Lo que se cuenta suma de a uno; la plata pide el monto.
+                    onAdd={() =>
+                      entry.goal.unit === "count" ? addOne(entry.goal) : setOpenId(entry.goal.id)
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
           )}
-          <Button
-            variant="secondary"
-            aria-label="Nueva meta"
-            onClick={() => setCreating(true)}
-            className="max-md:h-10 max-md:px-4"
-          >
-            <Plus />
-            Nueva
-          </Button>
-        </div>
-      </div>
-
-      {items.length === 0 ? (
-        <SectionEmpty
-          icon={<Flag />}
-          title={data.ended.length > 0 ? "Sin metas en curso." : "Sin metas."}
-        />
-      ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
-          {items.map((entry) => (
-            <li key={entry.goal.id} className="min-w-0">
-              <GoalCard
-                entry={entry}
-                onOpen={() => setOpenId(entry.goal.id)}
-                // Lo que se cuenta suma de a uno; la plata pide el monto.
-                onAdd={() =>
-                  entry.goal.unit === "count" ? addOne(entry.goal) : setOpenId(entry.goal.id)
-                }
-              />
-            </li>
-          ))}
-        </ul>
+        </section>
       )}
-
       <Suspense fallback={null}>
         {isNew && (
           <Panel onClose={closeNew}>
@@ -111,7 +111,7 @@ export function Goals() {
         )}
         {open && <OpenGoal key={open.goal.id} entry={open} onClose={() => setOpenId(null)} />}
       </Suspense>
-    </section>
+    </>
   )
 }
 

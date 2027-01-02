@@ -12,6 +12,7 @@ import { DailyBars } from "@/review/review-stats"
 const TITLE: Record<Section, string> = {
   repaso: "Repaso",
   habitos: "Hábitos",
+  hoy: "Hoy",
   "ver-luego": "Ver luego",
   fechas: "Suscripciones y fechas",
   metas: "Metas",

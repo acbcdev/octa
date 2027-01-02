@@ -12,7 +12,6 @@ import {
 } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { ViewPill } from "@/core/components/view-pill"
-import { SectionEmpty } from "@/core/components/section-empty"
 import { HabitDots, HabitTileActions } from "@/habits/habit-tile-actions"
 import { habitTileState, type HabitTileModel } from "@/habits/habit-tile-state"
 import { ItemIcon, parseIcon, stripIconTint } from "@/core/components/icon"
@@ -76,6 +75,7 @@ export function HabitTiles() {
   // congelado sale de ese mismo cache: con el log a medio cargar, un click escribiría `amount: 1`
   // sobre la fila real del día y le pisaría el target. Mostrar 0/3 mientras carga tampoco sirve.
   if (!logReady || forceLoading()) return <HabitsSkeleton />
+  if (entries.length === 0) return null
 
   const met = entries.filter((e) => e.state.met).length
   // Pendientes primero en las dos vistas: lo que falta queda en las 2 filas visibles del plegado.
@@ -111,34 +111,28 @@ export function HabitTiles() {
             Hábitos
             {/* `met` es por PERÍODO, no por día (ADR 0009): un `3 por semana` cuenta como cumplido
                 con la semana hecha. De ahí "cumplidos" y no "hoy". */}
-            {entries.length > 0 && (
-              <span className="mono-dim whitespace-nowrap transition-colors group-hover:text-foreground">
-                {met}/{entries.length} cumplidos
-              </span>
-            )}
+            <span className="mono-dim whitespace-nowrap transition-colors group-hover:text-foreground">
+              {met}/{entries.length} cumplidos
+            </span>
           </button>
         </h2>
 
         <div className="ml-auto flex items-center gap-3 max-md:gap-2">
-          {entries.length > 0 && (
-            <>
-              <ViewPill
-                value={view}
-                onChange={setView}
-                options={{ tarjetas: <LayoutGrid />, lista: <List /> }}
-                className="max-md:hidden"
-              />
-              <Button
-                variant="secondary"
-                className="max-md:h-10 max-md:px-4"
-                aria-label="Ver todos los hábitos"
-                onClick={() => openHabits("list")}
-              >
-                <Settings2 />
-                Todos
-              </Button>
-            </>
-          )}
+          <ViewPill
+            value={view}
+            onChange={setView}
+            options={{ tarjetas: <LayoutGrid />, lista: <List /> }}
+            className="max-md:hidden"
+          />
+          <Button
+            variant="secondary"
+            className="max-md:h-10 max-md:px-4"
+            aria-label="Ver todos los hábitos"
+            onClick={() => openHabits("list")}
+          >
+            <Settings2 />
+            Todos
+          </Button>
           <Button
             variant="secondary"
             onClick={() => openHabits("new")}
@@ -153,9 +147,7 @@ export function HabitTiles() {
 
       {/* Tarjetas: grid auto-fill 310px (3 por fila en desktop), plegado a 2 filas. Lista: el tile
           comprimido a una fila, 2 columnas — 8 hábitos entran sin plegar. */}
-      {entries.length === 0 ? (
-        <SectionEmpty icon={<Target />} title="Sin hábitos." />
-      ) : view === "lista" ? (
+      {view === "lista" ? (
         <div className="grid gap-2 @2xl:grid-cols-2">
           {sorted.map((e) => (
             <HabitListRow key={e.h.id} {...props(e)} />

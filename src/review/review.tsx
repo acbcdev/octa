@@ -10,12 +10,18 @@ import { useReviewSession } from "@/review/review-session"
 import { NoteCard } from "@/review/note-card"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { LoadError } from "@/core/components/load-error"
-import { dailyCompliance, EMPTY_READ_STATS, readGoal, readStats } from "@/core/store/derive"
+import {
+  dailyCompliance,
+  EMPTY_READ_STATS,
+  readGoal,
+  readStats,
+  reviewQueue,
+} from "@/core/store/derive"
 import { cn } from "@/core/lib/utils"
-import { forceLoading } from "@/core/lib/sample"
+import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { Notebooks } from "@/notebooks/notebooks"
-import { ReviewEmpty } from "@/review/review-empty"
+import { AddSections, useEmptySections } from "@/review/add-sections"
 import { ReadChip, ReviewStats } from "@/review/review-stats"
 import { ReadGoalForm } from "@/review/read-goal-form"
 import { HabitTiles } from "@/habits/habit-tiles"
@@ -69,6 +75,7 @@ const ASKS: [param: string, WidgetId][] = [
   ["save", "guardados"],
   ["due", "fechas"],
   ["goal", "metas"],
+  ["asset", "inversiones"],
 ]
 
 function useArranging() {
@@ -95,7 +102,18 @@ function useArranging() {
   const widgets = revealed
     ? layout.map((w) => (w.id === revealed ? { ...w, hidden: false } : w))
     : layout
-  return { arranging, stopArranging, setParams, widgets, customized }
+
+  // Con su sección quitada nadie más atiende estas teclas: piden lo mismo que ⌘K.
+  const ask = (param: string) => setParams({ [param]: "1" })
+  const removed = (id: WidgetId) => ({
+    preventDefault: true,
+    enabled: !arranging && widgets.some((w) => w.id === id && w.hidden),
+  })
+  useSafeHotkeys("n", () => ask("new"), removed("notebooks"))
+  useSafeHotkeys("v", () => ask("save"), removed("guardados"))
+  useSafeHotkeys("s", () => ask("due"), removed("fechas"))
+
+  return { arranging, stopArranging, params, setParams, widgets, customized }
 }
 
 export function Review() {
@@ -117,9 +135,32 @@ export function Review() {
   // ←/→/Enter los comparten la cola y la lista de notebooks embebida: los tiene la sección con
   // más px visibles. intersectionRect ya viene recortado por el scroll de <main>.
   const loading = isLoading || forceLoading()
-  const { arranging, stopArranging, setParams, widgets, customized } = useArranging()
+  const { arranging, stopArranging, params, setParams, widgets, customized } = useArranging()
   const shown = widgets.filter((w) => !w.hidden).map((w) => w.id)
-  const { cardRef, listRef, listFocused } = useReviewSectionFocus(loading, shown.join())
+  const { data: hasQueue } = useSnapshot((s) => reviewQueue(s).length > 0)
+  // La sesión conserva su cola aunque las notas ya no estén.
+  const hasNotes = !!hasQueue || session.length > 0
+  // La cola se congela un render después de llegar: con length 0 todavía no terminó.
+  const finished = session.done && session.length > 0
+  // Ver luego se escribe en su propio campo: sin guardados, se muestra desde que se pide.
+  const [saving, setSaving] = useState(false)
+  if (params.has("save") && !saving) setSaving(true)
+  const empty = useEmptySections()
+  // Lo que se quitó con Organizar no falta: no se vuelve a ofrecer.
+  const offered = empty?.filter((id) => shown.includes(id)) ?? []
+  const missing = offered.filter(
+    (id) => !(id === "guardados" && saving) && !(id === "notebooks" && params.has("new")),
+  )
+  const first =
+    missing.length > 0 && shown.every((id) => (id === "repaso" ? !hasNotes : missing.includes(id)))
+  useSaveSample(!!empty && hasQueue !== undefined, {
+    review: hasNotes,
+    adding: missing.length > 0 && !first,
+  })
+  const { cardRef, listRef, listFocused } = useReviewSectionFocus(
+    loading,
+    [...shown, hasNotes, finished, ...missing].join(),
+  )
   // Con Repaso arriba a todo el ancho, la esquina queda libre para el botón del Agente. En otro orden
   // puede caer ahí un botón de la sección: baja la página para que no se tapen.
   const page = cn(
@@ -127,7 +168,8 @@ export function Review() {
     arranging || customized ? "pt-14" : "pt-9",
   )
   // Sin la card a la vista, Enter abriría una nota que nadie está viendo.
-  const keysEnabled = !dialogOpen && !listFocused && !arranging && shown.includes("repaso")
+  const keysEnabled =
+    !dialogOpen && !listFocused && !arranging && hasNotes && shown.includes("repaso")
 
   // Cada ítem nuevo arranca sin la nota abierta.
   useEffect(() => {
@@ -189,7 +231,6 @@ export function Review() {
         <ReviewSkeleton />
       </div>
     )
-  const done = session.done
 
   return (
     <div className={page}>
@@ -209,15 +250,17 @@ export function Review() {
         </div>
       )}
 
+      {!arranging && <AddSections missing={missing} first={first} />}
+
       <WidgetGrid
         widgets={widgets}
         arranging={arranging}
         content={{
-          repaso: (
+          repaso: hasNotes && (
             <>
               {/* Cabecera para la barra de mobile: ahí la de ReviewStats no se muestra. */}
               <div data-section="repaso" />
-              {!arranging && <ReviewStats days={days} />}
+              {!arranging && !finished && <ReviewStats days={days} />}
 
               {/* Sin meta todavía (usuario nuevo): se pide acá, donde se usa. Después vive en Ajustes.
                   Con meta, el progreso vive en el ReadChip de la card. */}
@@ -228,58 +271,55 @@ export function Review() {
                 </Card>
               )}
 
-              {/* `relative`: el target de abrir es un overlay sobre la Card entera (abajo). */}
-              <Card
-                ref={cardRef}
-                className={cn(
-                  // La card que importa (ADR 0023): --hero sube por luminancia en dark y por sombra en light.
-                  "relative mb-8 rounded-2xl py-5",
-                  // Vacío no es "la card que importa": baja a hatch ("lo que falta"), igual que los tiles.
-                  done || !item ? "hatch bg-card shadow-card" : "bg-hero shadow-hero",
-                )}
-              >
-                {done || !item ? (
-                  <ReviewEmpty count={session.length} readToday={readToday} />
-                ) : session.retry ? (
-                  <LoadError onRetry={session.retry} />
-                ) : !noteCard ? (
-                  <ReviewCardSkeleton />
-                ) : (
-                  <div className="w-full px-5 sm:px-10">
-                    <NoteCard
-                      note={cardNote}
-                      notebook={notebook}
-                      position={noteCard.position}
-                      stats={readChip}
-                      onOpen={() => setDialogOpen(true)}
-                      onOpenExpanded={openExpanded}
-                      onPrev={prev}
-                      onNext={next}
-                      isFirst={noteCard.isFirst}
-                    />
-                  </div>
-                )}
-              </Card>
+              {/* La card que importa (ADR 0023): --hero sube por luminancia en dark y por sombra en light.
+                  `relative`: el target de abrir es un overlay sobre la Card entera (abajo). */}
+              {finished ? (
+                <div className="mb-8 flex items-baseline gap-3">
+                  <h2 className="text-xl font-semibold tracking-tight">Repasaste todo</h2>
+                  <span className="mono-dim">
+                    {readToday} {readToday === 1 ? "leída" : "leídas"} hoy
+                  </span>
+                </div>
+              ) : (
+                <Card ref={cardRef} className="relative mb-8 rounded-2xl bg-hero py-5 shadow-hero">
+                  {session.retry ? (
+                    <LoadError onRetry={session.retry} />
+                  ) : !noteCard ? (
+                    <ReviewCardSkeleton />
+                  ) : (
+                    <div className="w-full px-5 sm:px-10">
+                      <NoteCard
+                        note={cardNote}
+                        notebook={notebook}
+                        position={noteCard.position}
+                        stats={readChip}
+                        onOpen={() => setDialogOpen(true)}
+                        onOpenExpanded={openExpanded}
+                        onPrev={prev}
+                        onNext={next}
+                        isFirst={noteCard.isFirst}
+                      />
+                    </div>
+                  )}
+                </Card>
+              )}
             </>
           ),
           habitos: <HabitTiles />,
-          guardados: <Saved />,
+          guardados: <Saved hideEmpty={!saving} onCancel={() => setSaving(false)} />,
           fechas: <DueSection />,
           metas: <Goals />,
           inversiones: <InvestmentsToday />,
-          notebooks: (
-            <div ref={listRef}>
-              <Notebooks embed hotkeys={listFocused && !arranging} />
-            </div>
-          ),
+          notebooks: <Notebooks embed ref={listRef} hotkeys={listFocused && !arranging} />,
         }}
       />
 
-      {!arranging && (
+      {/* Con Hoy vacío no hay nada que organizar, salvo volver a mostrar lo quitado. */}
+      {!arranging && (!first || customized) && (
         <Button
           variant="secondary"
           onClick={() => setParams({ arrange: "1" })}
-          className="mx-auto mt-4 flex max-md:h-11 max-md:px-5"
+          className="mx-auto flex max-md:h-11 max-md:px-5"
         >
           <LayoutDashboard />
           Organizar

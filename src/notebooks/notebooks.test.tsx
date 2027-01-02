@@ -219,12 +219,14 @@ test("Enter en el buscador dispara la búsqueda sin esperar el debounce", async 
   await screen.findByText("11 notebooks")
 })
 
-test("sin resultados muestra el vacío de filtros", async () => {
+test("sin resultados, lo buscado se crea con ese nombre", async () => {
   renderNotebooks()
   await screen.findByText("Notebook móvil")
 
   fireEvent.change(screen.getByPlaceholderText("Buscar notebook…"), { target: { value: "zzz" } })
-  await screen.findByText("Sin notebooks que coincidan.")
+  await screen.findByText("Sin resultados.")
+  fireEvent.click(screen.getByRole("button", { name: "Crear “zzz”" }))
+  expect(await screen.findByLabelText("Nombre")).toHaveValue("zzz")
 })
 
 test('"n" abre el formulario inline de nuevo notebook', async () => {
@@ -242,7 +244,7 @@ test("Escape en el buscador limpia el texto y desenfoca el input", async () => {
   const search = screen.getByPlaceholderText("Buscar notebook…")
   search.focus()
   fireEvent.change(search, { target: { value: "zzz" } })
-  await screen.findByText("Sin notebooks que coincidan.")
+  await screen.findByText("Sin resultados.")
 
   fireEvent.keyDown(search, { key: "Escape" })
   expect(search).toHaveValue("")

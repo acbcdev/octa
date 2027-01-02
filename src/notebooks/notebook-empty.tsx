@@ -1,19 +1,21 @@
-import { BookOpen, SearchX } from "lucide-react"
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/core/ui/empty"
+import { Plus } from "lucide-react"
+import { Button } from "@/core/ui/button"
 
-// Estado vacío compartido por tabla y cards: distingue "no creaste nada" de "los filtros no
-// matchean" (con paginado en server no hay lista completa contra la cual comparar).
-// `col-span-full`: en cards vive dentro del grid y si no ocupa solo la primera columna.
-export function NotebookEmpty({ filtering }: { filtering: boolean }) {
+// Los filtros no dejan ningún notebook. Lo buscado se puede crear con ese nombre.
+export function NotebookEmpty({ q, onCreate }: { q: string; onCreate: (name: string) => void }) {
   return (
-    <Empty className="hatch col-span-full rounded-xl bg-card py-12 shadow-card">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">{filtering ? <SearchX /> : <BookOpen />}</EmptyMedia>
-        <EmptyTitle>{filtering ? "Sin notebooks que coincidan." : "Sin notebooks."}</EmptyTitle>
-        <EmptyDescription>
-          {filtering ? "Ajustá los filtros." : "Creá el primero."}
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <div className="col-span-full flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      Sin resultados.
+      {q && (
+        <Button
+          variant="ghost"
+          onClick={() => onCreate(q)}
+          className="max-w-full min-w-0 text-foreground max-md:h-11"
+        >
+          <Plus />
+          <span className="truncate">Crear “{q}”</span>
+        </Button>
+      )}
+    </div>
   )
 }

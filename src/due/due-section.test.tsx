@@ -45,8 +45,7 @@ const change = (label: string, value: string) =>
 const submit = () => fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
 
 test("agrega una Suscripción y la muestra con su monto y cuánto falta", async () => {
-  const { store } = renderApp(<DueSection />)
-  fireEvent.click(await screen.findByRole("button", { name: "Agregar" }))
+  const { store } = renderApp(<DueSection />, {}, { route: "/?due=1" })
   await screen.findByLabelText("Nombre")
   change("Nombre", " Spotify ")
   change("Monto", "12.5")

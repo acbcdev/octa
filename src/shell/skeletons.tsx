@@ -1,4 +1,3 @@
-import { SectionEmptySkeleton } from "@/core/components/section-empty"
 import { Card } from "@/core/ui/card"
 import { Skeleton } from "@/core/ui/skeleton"
 import { readSample } from "@/core/lib/sample"
@@ -72,6 +71,7 @@ export function NotebookCardsSkeleton() {
 export function HabitsSkeleton() {
   const count = readSample().habits
   const rest = Math.max(count - 6, 0)
+  if (count === 0) return null
   return (
     <div className="mb-8">
       {/* Cabecera: "Hábitos" + N/M cumplidos · ViewPill · Todos · Nuevo (medidas del DOM real) */}
@@ -86,7 +86,6 @@ export function HabitsSkeleton() {
           <Skeleton className="h-8 w-[85px] rounded-pill max-md:h-10 max-md:w-[91px]" />
         </div>
       </div>
-      {count === 0 && <SectionEmptySkeleton />}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
         {Array.from({ length: Math.min(count, 6) }, (_, i) => (
           // Mismo bloque que HabitTile vacío: hatch + card de 140px, así la tira no salta al cargar.
@@ -174,20 +173,18 @@ export function SidebarGroupSkeleton({
 // Ver luego: cabecera, el campo para guardar y una tarjeta por pendiente, plegado como la sección.
 export function SavedSkeleton() {
   const count = Math.min(readSample().saved, SAVED_SHOWN)
+  if (count === 0) return null
   return (
     <div className="mb-8">
       <div className="mb-4 flex h-8 items-center gap-3">
         <Skeleton className="h-5 w-[92px]" />
       </div>
       <Skeleton className="h-12 w-full rounded-xl" />
-      {count === 0 && <SectionEmptySkeleton className="mt-3" />}
-      {count > 0 && (
-        <div className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
-          {Array.from({ length: count }, (_, i) => (
-            <Skeleton key={i} className="h-32 rounded-xl" />
-          ))}
-        </div>
-      )}
+      <div className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
+        {Array.from({ length: count }, (_, i) => (
+          <Skeleton key={i} className="h-32 rounded-xl" />
+        ))}
+      </div>
     </div>
   )
 }
@@ -195,27 +192,25 @@ export function SavedSkeleton() {
 // Suscripciones y fechas: cabecera y una fila por cada una, plegado como la sección.
 export function DueSkeleton() {
   const count = readSample().due
+  if (count === 0) return null
   return (
     <div className="mb-8">
       <div className="mb-4 flex min-h-8 items-center gap-3 max-md:min-h-10">
         <Skeleton className="h-5 w-[210px]" />
         <Skeleton className="ml-auto h-8 w-[100px] rounded-pill max-md:h-10" />
       </div>
-      {count === 0 && <SectionEmptySkeleton />}
-      {count > 0 && (
-        <Card className="gap-0 p-2">
-          {Array.from({ length: Math.min(count, DUE_SHOWN) }, (_, i) => (
-            <div key={i} className="flex h-15 items-center gap-4 px-3 max-md:px-2">
-              <div className="flex flex-1 flex-col gap-2">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-3 w-20" />
-              </div>
-              <Skeleton className="h-4 w-16" />
+      <Card className="gap-0 p-2">
+        {Array.from({ length: Math.min(count, DUE_SHOWN) }, (_, i) => (
+          <div key={i} className="flex h-15 items-center gap-4 px-3 max-md:px-2">
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-20" />
             </div>
-          ))}
-          {count > DUE_SHOWN && <div className="mt-1 h-8 max-md:h-10" />}
-        </Card>
-      )}
+            <Skeleton className="h-4 w-16" />
+          </div>
+        ))}
+        {count > DUE_SHOWN && <div className="mt-1 h-8 max-md:h-10" />}
+      </Card>
     </div>
   )
 }
@@ -223,20 +218,18 @@ export function DueSkeleton() {
 // Metas: la cabecera y una tarjeta por meta de la última carga.
 export function GoalsSkeleton() {
   const count = readSample().goals
+  if (count === 0) return null
   return (
     <div className="mb-8">
       <div className="mb-4 flex h-8 items-center gap-3 max-md:h-10">
         <Skeleton className="h-5 w-[64px]" />
         <Skeleton className="ml-auto h-8 w-[85px] rounded-pill max-md:h-10 max-md:w-[91px]" />
       </div>
-      {count === 0 && <SectionEmptySkeleton />}
-      {count > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
-          {Array.from({ length: count }, (_, i) => (
-            <Skeleton key={i} className="h-[154px] rounded-xl" />
-          ))}
-        </div>
-      )}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
+        {Array.from({ length: count }, (_, i) => (
+          <Skeleton key={i} className="h-[154px] rounded-xl" />
+        ))}
+      </div>
     </div>
   )
 }
@@ -244,17 +237,7 @@ export function GoalsSkeleton() {
 // La sección de Inversiones: cabecera, la cuenta, dos filas de Activos y el desglose.
 export function InvestmentsSkeleton() {
   const count = readSample().investments
-  if (store.mode === "local") return null
-  if (count === 0)
-    return (
-      <div className="mb-8">
-        <div className="mb-4 flex h-8 items-center gap-3 max-md:h-10">
-          <Skeleton className="h-5 w-[110px]" />
-          <Skeleton className="ml-auto h-8 w-[100px] rounded-pill max-md:h-10" />
-        </div>
-        <SectionEmptySkeleton />
-      </div>
-    )
+  if (store.mode === "local" || count === 0) return null
   return (
     <div data-slot="investments-skeleton" className="@container mb-8">
       <div className="mb-4 flex h-8 items-center gap-3">
@@ -361,54 +344,59 @@ function ReviewCardSkeletonMobile() {
 
 // Pantalla Hoy completa, con los widgets en el orden y ancho del usuario y las mismas medidas que el
 // contenido real para que al cargar no salte nada.
+// Lo que la última vez estaba vacío no se dibuja.
 export function ReviewSkeleton() {
+  const { review, adding, notebooks } = readSample()
   return (
-    <WidgetGrid
-      widgets={useHomeLayout().layout}
-      content={{
-        repaso: (
-          <>
-            {/* ReviewStats: h2 "Repaso" · barras de cumplimiento 14d (h-7), alineadas al padding de la
+    <>
+      {adding && <div className="mb-4 h-10 max-md:h-11" />}
+      <WidgetGrid
+        widgets={useHomeLayout().layout}
+        content={{
+          repaso: review && (
+            <>
+              {/* ReviewStats: h2 "Repaso" · barras de cumplimiento 14d (h-7), alineadas al padding de la
                 card. Racha y meta viven ahora en el ReadChip de la card. */}
-            <div className="mb-4 flex h-[31.2px] items-center justify-between pe-5 max-md:hidden sm:pe-10">
-              <Skeleton className="h-5 w-[86px]" />
-              <span className="flex h-7 items-end gap-[3px] self-end">
-                {Array.from({ length: HISTORY_DAYS }, (_, i) => (
-                  <Skeleton key={i} className="h-full w-1 rounded-xs" />
-                ))}
-              </span>
-            </div>
+              <div className="mb-4 flex h-[31.2px] items-center justify-between pe-5 max-md:hidden sm:pe-10">
+                <Skeleton className="h-5 w-[86px]" />
+                <span className="flex h-7 items-end gap-[3px] self-end">
+                  {Array.from({ length: HISTORY_DAYS }, (_, i) => (
+                    <Skeleton key={i} className="h-full w-1 rounded-xs" />
+                  ))}
+                </span>
+              </div>
 
-            {/* Hero card (NoteCard): mismo radio, padding y sombra que la real */}
-            <Card className="mb-8 rounded-2xl bg-hero py-5 shadow-hero">
-              <ReviewCardSkeleton />
-            </Card>
-          </>
-        ),
-        habitos: <HabitsSkeleton />,
-        guardados: <SavedSkeleton />,
-        fechas: <DueSkeleton />,
-        metas: <GoalsSkeleton />,
-        inversiones: <InvestmentsSkeleton />,
-        notebooks: (
-          <>
-            {/* Notebooks embebido: título + contador, toolbar de chips (buscar · estado · orden · ViewPill · nuevo) */}
-            <div className="mb-4 flex h-[31.2px] items-center gap-3">
-              <Skeleton className="h-5 w-[129px]" />
-              <Skeleton className="h-3 w-[86px]" />
+              {/* Hero card (NoteCard): mismo radio, padding y sombra que la real */}
+              <Card className="mb-8 rounded-2xl bg-hero py-5 shadow-hero">
+                <ReviewCardSkeleton />
+              </Card>
+            </>
+          ),
+          habitos: <HabitsSkeleton />,
+          guardados: <SavedSkeleton />,
+          fechas: <DueSkeleton />,
+          metas: <GoalsSkeleton />,
+          inversiones: <InvestmentsSkeleton />,
+          notebooks: notebooks > 0 && (
+            <div className="mb-8">
+              {/* Notebooks embebido: título + contador, toolbar de chips (buscar · estado · orden · ViewPill · nuevo) */}
+              <div className="mb-4 flex h-[31.2px] items-center gap-3">
+                <Skeleton className="h-5 w-[129px]" />
+                <Skeleton className="h-3 w-[86px]" />
+              </div>
+              <div className="mb-5 flex items-center gap-2 max-md:flex-wrap @max-3xl:flex-wrap">
+                <Skeleton className="h-8 flex-1 rounded-pill max-md:h-10 max-md:basis-full sm:w-60 sm:flex-none @max-3xl:flex-1 @max-3xl:basis-full" />
+                <Skeleton className="h-8 w-[120px] rounded-pill max-md:h-10 max-md:w-[116px]" />
+                <Skeleton className="h-8 w-[140px] rounded-pill max-md:h-10 max-md:w-[106px]" />
+                <Skeleton className="ml-auto h-8 w-[74px] rounded-pill max-md:hidden" />
+                <Skeleton className="h-8 w-[141px] rounded-pill @max-3xl:w-[85px] max-md:ml-auto max-md:h-10 max-md:w-[91px]" />
+              </div>
+              <NotebookCardsSkeleton />
             </div>
-            <div className="mb-5 flex items-center gap-2 max-md:flex-wrap @max-3xl:flex-wrap">
-              <Skeleton className="h-8 flex-1 rounded-pill max-md:h-10 max-md:basis-full sm:w-60 sm:flex-none @max-3xl:flex-1 @max-3xl:basis-full" />
-              <Skeleton className="h-8 w-[120px] rounded-pill max-md:h-10 max-md:w-[116px]" />
-              <Skeleton className="h-8 w-[140px] rounded-pill max-md:h-10 max-md:w-[106px]" />
-              <Skeleton className="ml-auto h-8 w-[74px] rounded-pill max-md:hidden" />
-              <Skeleton className="h-8 w-[141px] rounded-pill @max-3xl:w-[85px] max-md:ml-auto max-md:h-10 max-md:w-[91px]" />
-            </div>
-            <NotebookCardsSkeleton />
-          </>
-        ),
-      }}
-    />
+          ),
+        }}
+      />
+    </>
   )
 }
 

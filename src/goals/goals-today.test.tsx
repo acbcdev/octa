@@ -19,8 +19,7 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
 test("sin hábitos, el alta arranca en Ahorro y guarda la meta hasta fin de año", async () => {
-  const { store } = renderApp(<Goals />)
-  fireEvent.click(await button("Nueva meta"))
+  const { store } = renderApp(<Goals />, {}, { route: "/?goal=new" })
   await screen.findByLabelText("Nombre")
   expect(screen.queryByRole("radio", { name: "Hábito" })).toBeNull()
   type("Nombre", "  Fondo de emergencia ")
@@ -42,11 +41,15 @@ test("sin hábitos, el alta arranca en Ahorro y guarda la meta hasta fin de año
 })
 
 test("con un hábito de tiempo, la meta va en horas y cuenta desde enero", async () => {
-  const { store } = renderApp(<Goals />, {
-    habits: [habit({ id: "h", name: "Leer", metric: "time" })],
-    habitLog: [habitLogRow({ habit_id: "h", day: today, amount: 7200, target: 1500 })],
-  })
-  fireEvent.click(await button("Nueva meta"))
+  const { store } = renderApp(
+    <Goals />,
+    {
+      habits: [habit({ id: "h", name: "Leer", metric: "time" })],
+      habitLog: [habitLogRow({ habit_id: "h", day: today, amount: 7200, target: 1500 })],
+    },
+    { route: "/?goal=new" },
+  )
+  await screen.findByLabelText("Nombre")
   type("Nombre", "Leer más")
   type("Horas", "100")
   fireEvent.click(await button("Crear"))

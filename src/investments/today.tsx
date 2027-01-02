@@ -1,9 +1,8 @@
 import { useCurrency } from "@/investments/currency"
-import { useEffect, useId, useState } from "react"
-import { Link } from "react-router-dom"
+import { lazy, Suspense, useEffect, useId, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { ROUTES, route } from "@/routes"
-import { ChartNoAxesColumn, CircleAlert, Plus, RotateCw } from "lucide-react"
-import { SectionEmpty } from "@/core/components/section-empty"
+import { CircleAlert, Plus, RotateCw } from "lucide-react"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { cn } from "@/core/lib/utils"
 import { store } from "@/core/store"
@@ -29,6 +28,11 @@ import { TodayMap } from "@/investments/today-map"
 import { TodayScatter } from "@/investments/today-scatter"
 import { InvestmentsSkeleton } from "@/shell/skeletons"
 
+// Se baja recién al abrirlo: Hoy es la carga inicial.
+const AddAsset = lazy(() =>
+  import("@/investments/add-asset").then((m) => ({ default: m.AddAsset })),
+)
+
 const ROW = "flex h-full min-w-0 flex-col rounded-lg bg-muted p-3 hover:bg-track"
 const VIEWS = { list: "Lista", scatter: "Dispersión", map: "Mapa" } as const
 type View = keyof typeof VIEWS
@@ -51,7 +55,12 @@ export type Row = {
 // La sección de Inversiones en Hoy: cuánto se ganó y dónde está la plata.
 export function InvestmentsToday() {
   // El modo local no tiene Inversiones.
-  return store.mode === "local" ? null : <Section />
+  return store.mode === "local" ? null : (
+    <>
+      <Section />
+      <NewAsset />
+    </>
+  )
 }
 
 function Section() {
@@ -60,6 +69,8 @@ function Section() {
   const market = useMarket()
   useSaveSample(!!data, { investments: data?.holdings.length ?? 0 })
   if (!data || forceLoading()) return <InvestmentsSkeleton />
+  // Sin ningún Activo la sección no se dibuja (add-sections.tsx).
+  if (data.holdings.length + data.watched.length === 0) return null
   if (data.holdings.length === 0) return <NoHoldings headingId={headingId} />
   const count = data.holdings.length
   const { holdings, watched, total, excluded, trm } = data
@@ -116,7 +127,28 @@ function Section() {
   )
 }
 
-// Sin nada invertido. La pantalla Inversiones es la que ofrece importar o agregar a mano.
+// `?asset=1`. Fuera de la sección: el Activo se guarda antes que su compra, y ese cambio no puede
+// desmontar el formulario.
+function NewAsset() {
+  const [params, setParams] = useSearchParams()
+  const { data } = useInvestments()
+  const close = () => setParams({}, { replace: true })
+  return (
+    data &&
+    params.has("asset") && (
+      <Suspense fallback={null}>
+        <AddAsset
+          open
+          onOpenChange={close}
+          assets={[...data.holdings.map((h) => h.asset), ...data.watched]}
+          onAdded={close}
+        />
+      </Suspense>
+    )
+  )
+}
+
+// Sigue Activos, pero no compró ninguno. La pantalla Inversiones es la que ofrece importar o agregar a mano.
 function NoHoldings({ headingId }: { headingId: string }) {
   return (
     <section aria-labelledby={headingId} className="mb-8">
@@ -131,7 +163,7 @@ function NoHoldings({ headingId }: { headingId: string }) {
           </Link>
         </Button>
       </div>
-      <SectionEmpty icon={<ChartNoAxesColumn />} title="Sin inversiones." />
+      <p className="text-sm text-muted-foreground">Sin inversiones.</p>
     </section>
   )
 }

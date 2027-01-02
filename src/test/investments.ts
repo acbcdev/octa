@@ -6,9 +6,10 @@ import {
   type MarketRefresh,
   type MarketGroup,
   type MarketSeries,
+  type Snapshot,
   type Store,
 } from "@/core/store/types"
-import type { Asset, Company, FiscalYear, Operation } from "@/core/types/database"
+import type { Asset, Company, FiscalYear, Habit, Notebook, Operation } from "@/core/types/database"
 
 // Filas de Inversiones para tests. `day` hace también de `created_at`.
 
@@ -140,10 +141,13 @@ export const market = {
 export const db = {
   assets: [] as Asset[],
   operations: [] as Operation[],
-  saved: [],
-  due: [],
-  goals: [],
-  goalLog: [],
+  notebooks: [] as Notebook[],
+  notes: [] as Snapshot["notes"],
+  habits: [] as Habit[],
+  saved: [] as Snapshot["saved"],
+  due: [] as Snapshot["due"],
+  goals: [] as Snapshot["goals"],
+  goalLog: [] as Snapshot["goalLog"],
 }
 
 type Row = { id: string; deleted_at: string | null }
@@ -174,6 +178,7 @@ export function fakeStore(): Pick<
     async snapshot() {
       return {
         ...EMPTY_SNAPSHOT,
+        ...db,
         assets: live(db.assets),
         operations: live(db.operations),
       }

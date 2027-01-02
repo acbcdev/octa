@@ -1,8 +1,8 @@
 import { useId, useState, type KeyboardEvent } from "react"
-import { Bookmark } from "lucide-react"
+import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
-import { SectionEmpty } from "@/core/components/section-empty"
+import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { Button } from "@/core/ui/button"
 import { Drialog, DrialogContent, DrialogTitle } from "@/core/ui/drialog"
@@ -20,7 +20,8 @@ function keepKeys(e: KeyboardEvent) {
 }
 
 // Ver luego en Hoy: guardar algo y tenerlo a la vista hasta verlo.
-export function Saved() {
+// hideEmpty: sin ningún guardado no se dibuja. onCancel: Esc con el campo vacío y nada guardado.
+export function Saved({ hideEmpty, onCancel }: { hideEmpty?: boolean; onCancel?: () => void }) {
   const headingId = useId()
   const { data } = useSaved()
   const setSeen = useSetSeen()
@@ -30,7 +31,13 @@ export function Saved() {
   const [open, setOpen] = useState<SavedItem | null>(null)
   const [deleting, setDeleting] = useState<SavedItem | null>(null)
   useSaveSample(!!data, { saved: data?.pending.length ?? 0 })
+  const none = data?.pending.length === 0 && data.seen.length === 0
+  const hidden = none && !!hideEmpty
+  const [, setParams] = useSearchParams()
+  // Con el campo a la vista, V es del campo (saved-composer.tsx).
+  useSafeHotkeys("v", () => setParams({ save: "1" }), { preventDefault: true, enabled: hidden })
   if (!data || forceLoading()) return <SavedSkeleton />
+  if (hidden) return null
 
   // Sin vistos no hay pestañas: la lista vuelve sola a los pendientes.
   const view = data.seen.length > 0 ? tab : "pending"
@@ -46,7 +53,16 @@ export function Saved() {
   }
 
   return (
-    <section aria-labelledby={headingId} onKeyDown={keepKeys} className="mb-8">
+    <section
+      aria-labelledby={headingId}
+      onKeyDown={(e) => {
+        keepKeys(e)
+        const field = e.target
+        if (e.key === "Escape" && none && field instanceof HTMLTextAreaElement && !field.value)
+          onCancel?.()
+      }}
+      className="mb-8"
+    >
       <div data-section="ver-luego" className="mb-4 flex min-h-8 items-center gap-3">
         <h2 id={headingId} className="text-xl font-semibold tracking-tight">
           Ver luego
@@ -77,7 +93,7 @@ export function Saved() {
       <SavedComposer onSaved={() => setTab("pending")} />
 
       {items.length === 0 ? (
-        <SectionEmpty icon={<Bookmark />} title="Nada por ver." className="mt-3" />
+        !none && <p className="mt-3 text-sm text-muted-foreground">Todo visto.</p>
       ) : (
         <ul className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
           {shown.map((item) => (

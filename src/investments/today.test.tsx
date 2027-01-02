@@ -8,8 +8,9 @@ import { Investments } from "@/investments/investments"
 import { InvestmentsToday } from "@/investments/today"
 import { Review } from "@/review/review"
 import { asset, buy, db, dividend, market, sell, shown } from "@/test/investments"
-import { renderApp } from "@/test/harness"
+import { goal, habit, note, notebook, renderApp } from "@/test/harness"
 import { stubTrm, trm } from "@/test/trm"
+import type { Snapshot } from "@/core/store/types"
 
 vi.mock("@/core/store", async () => {
   const { fakeStore } = await import("@/test/investments")
@@ -21,6 +22,7 @@ stubTrm()
 const reset = () => {
   db.assets = []
   db.operations = []
+  Object.assign(db, { notebooks: [], notes: [], habits: [], saved: [], due: [], goals: [] })
   market.refresh = async () => ({ updated: 0, failed: [] })
 }
 beforeEach(reset)
@@ -56,6 +58,20 @@ const absent = async () => {
   expect(screen.queryByRole("region", { name: /^Inversiones/ })).not.toBeInTheDocument()
   expect(document.querySelector("[data-slot=skeleton]")).toBeNull()
 }
+
+test("sin ningún Activo no se dibuja; ?asset=1 compra el primero y aparece", async () => {
+  renderApp(<InvestmentsToday />, {}, { route: "/?asset=1" })
+  const dialog = within(await screen.findByRole("dialog", { name: "Agregar activo" }))
+  expect(screen.queryByRole("region", { name: /^Inversiones/ })).toBeNull()
+  fireEvent.click(await dialog.findByText("Apple Inc."))
+  fireEvent.change(await dialog.findByLabelText("Cantidad"), { target: { value: "2" } })
+  fireEvent.change(dialog.getByLabelText(/^Precio/), { target: { value: "100" } })
+  fireEvent.click(dialog.getByRole("button", { name: /^(Comprar|Guardar|Agregar)/ }))
+  await section()
+  // El Activo se guarda antes que la compra: las dos tienen que llegar.
+  await waitFor(() => expect(db.operations).toHaveLength(1))
+  expect(db.assets).toHaveLength(1)
+})
 
 test("sin Operaciones lo dice y lleva a Inversiones, aunque se sigan Activos", async () => {
   db.assets = [asset({ id: "c", name: "Costco" })]
@@ -555,7 +571,7 @@ test("mientras carga muestra un skeleton con la forma de la sección", async () 
   // Y en el skeleton de todo Hoy.
   expect(loading(<Review />)).not.toBeNull()
   cleanup()
-  // Quien no tiene Inversiones ve el hueco del estado vacío, no el de un portafolio.
+  // Quien no tiene Inversiones no ve su hueco.
   localStorage.removeItem("octa:sample")
   expect(loading(<InvestmentsToday />)).toBeNull()
   pending.mockRestore()
@@ -563,6 +579,23 @@ test("mientras carga muestra un skeleton con la forma de la sección", async () 
 
 test("en Hoy va después de Metas y antes de Notebooks", async () => {
   fourLines()
+  db.habits = [habit()]
+  db.goals = [goal()]
+  db.notebooks = [notebook({ id: "c1" })]
+  const row = { user_id: "u", deleted_at: null, created_at: "2026-01-01T00:00:00Z" }
+  db.saved = [{ ...row, id: "s", text: "Una charla", image: null, seen_at: null }]
+  db.due = [
+    {
+      ...row,
+      id: "d",
+      name: "Netflix",
+      day: "2030-01-01",
+      cycle: "month",
+      amount: 20,
+      currency: "USD",
+      remind_days: null,
+    },
+  ]
   renderApp(<Review />)
 
   await section()
@@ -577,6 +610,8 @@ test("en Hoy va después de Metas y antes de Notebooks", async () => {
 
 test("Enter sobre un link de la sección es del link, no del atajo de Repaso", async () => {
   fourLines()
+  db.notebooks = [notebook({ id: "c1" })]
+  db.notes = [note({ notebook_id: "c1" })] as unknown as Snapshot["notes"]
   // El Shell pone cada pantalla dentro de <main>.
   renderApp(
     <main>

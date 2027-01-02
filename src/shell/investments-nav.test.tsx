@@ -2,7 +2,7 @@ import { focusManager } from "@tanstack/react-query"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { useLocation } from "react-router-dom"
 import { App } from "@/app"
-import { renderApp } from "@/test/harness"
+import { habit, notebook, renderApp } from "@/test/harness"
 import { stubTrm, trm } from "@/test/trm"
 import { asset, buy, db, market } from "@/test/investments"
 
@@ -142,6 +142,8 @@ test("en mobile, la barra superior dice Inversiones al pasar por la sección", a
   window.innerWidth = 390
   db.assets = [asset({ id: "a", name: "Apple" })]
   db.operations = [buy("a", 1, 100)]
+  db.habits = [habit()]
+  db.notebooks = [notebook()]
   // jsdom no hace layout: una cabecera "ya pasó" si está en la lista, y si no queda abajo.
   const passed: string[] = []
   const layout = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -167,4 +169,6 @@ test("en mobile, la barra superior dice Inversiones al pasar por la sección", a
   }
   layout.mockRestore()
   window.innerWidth = width
+  db.habits = []
+  db.notebooks = []
 })

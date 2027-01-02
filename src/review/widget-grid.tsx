@@ -22,7 +22,7 @@ const EDGE = 72
 
 type Point = { x: number; y: number }
 
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 // Las secciones de Hoy en el orden y ancho que eligió el usuario. Organizando, cada una es una miniatura
 // inerte que se arrastra; el árbol es el mismo, así que entrar y salir no remonta nada.
@@ -50,7 +50,7 @@ export function WidgetGrid({
               if (arranging && e.pointerType === "mouse") startDrag(id, e)
             }}
             className={cn(
-              "min-w-0",
+              "min-w-0 scroll-my-20",
               !half && FULL,
               // Una sección sin nada que mostrar no deja un hueco al lado de otra.
               !arranging && "has-[>div>div:empty]:hidden",
@@ -102,7 +102,7 @@ export function WidgetGrid({
               inert={arranging}
               className={cn(
                 arranging &&
-                  "pointer-events-none h-40 overflow-hidden mask-b-from-60% max-md:h-24 **:data-section:hidden",
+                  "pointer-events-none h-40 overflow-hidden has-[>div:empty]:hidden mask-b-from-60% max-md:h-24 **:data-section:hidden",
               )}
             >
               <div className={cn("@container", arranging && "zoom-50")}>{content[id]}</div>
