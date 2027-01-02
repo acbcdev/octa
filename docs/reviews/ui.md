@@ -11,3 +11,7 @@
 - [ ] **Type-to-focus se come la primera letra en Chrome y Firefox de escritorio** — `src/notes/use-type-to-focus.ts:L35-L41`, `src/core/editor/editor.tsx:L326-L328`
   **Por qué:** `focusEnd` usa `focus("end")` de Tiptap, que en escritorio fuera de Safari enfoca dentro de un `requestAnimationFrame` (`@tiptap/core` 3.31, `commands/focus.ts`). La letra se inserta en el mismo evento de teclado, antes de ese frame, así que cae en el `body` y se pierde; el `await setTimeout(0)` de después no cambia nada. La prueba lo tapa: espera el foco con `waitFor` y agrega la letra a mano.
   **Para qué:** que "entro a la nota y escribo" no pierda la primera letra (es el atajo central de ADR 0017). Propuesta: en `focusEnd` llamar también `editor.view.focus()` de forma síncrona y borrar el `await`; confirmarlo con una prueba de Playwright en Chromium (aquí no había navegador para correrla).
+
+- [x] **La lista de hábitos no se puede recorrer con lector de pantalla** — `src/habits/habits-dialog.tsx:L117-L126`
+  **Por qué:** era un `listbox` con `option` que no reciben foco ni tenían `aria-activedescendant` (los `id="habit-opt-…"` ya estaban pero nadie los usaba); ↑/↓ cambiaban la selección sin que nada lo anunciara.
+  **Para qué:** que con teclado y lector se sepa qué hábito está abierto. Resuelto: la lista es enfocable, con anillo de foco y `aria-activedescendant` en la opción activa (prueba en `habits-dialog.test.tsx`).

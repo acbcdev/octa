@@ -130,11 +130,14 @@ export function HabitForm({
   // cumpliría sola todos los días.
   // Para time, el input es minutos pero se guarda en segundos (0011) — la view hace la conversión.
   const rawTarget = metric === "check" ? 1 : Math.max(1, Number(target) || 1)
+  // Sin tocar métrica ni meta se guarda la meta guardada tal cual: una de tiempo que no es minutos
+  // enteros (el agente la escribe en segundos) se muestra redondeada y no debe reescribirse sola.
+  const untouched = !!habit && metric === habit.metric && target === initial.target
   const goal = {
-    kind: "good" as const,
+    kind: habit?.kind ?? "good",
     metric,
     period,
-    target: fromDisplay(metric, rawTarget),
+    target: untouched && habit ? habit.target : fromDisplay(metric, rawTarget),
   }
 
   const dirty = draftChanged(habit, draft, goal.target)
@@ -151,7 +154,7 @@ export function HabitForm({
         // La app sólo sirve para SOSTENER hábitos, no para dejarlos: `Evitar` salió del form. La
         // columna sigue en la DB y `deriveHabit` sigue sabiendo puntuar un `bad` — los hábitos malos
         // que ya existan siguen andando, pero no se crean más desde acá.
-        kind: habit?.kind ?? "good",
+        kind: goal.kind,
         metric,
         // Editar la meta no toca el log: cada fila lleva su target congelado (ADR 0009), así que
         // sólo el período actual se re-puntúa.

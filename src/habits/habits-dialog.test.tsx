@@ -104,6 +104,42 @@ test("↑ / ↓ mueven la selección sin foco en la lista", async () => {
   expect(title()).toBe("Read")
 })
 
+test("↓ sobre un Select del form es del Select y no cambia de hábito", async () => {
+  renderDialog()
+  await waitFor(() => expect(title()).toBe("Read"))
+  const trigger = screen.getByRole("combobox", { name: "Se mide en" })
+  trigger.focus()
+  fireEvent.keyDown(trigger, { key: "ArrowDown", code: "ArrowDown" })
+  expect(title()).toBe("Read")
+})
+
+test("la lista expone el hábito seleccionado por aria-activedescendant", async () => {
+  renderDialog()
+  await waitFor(() => expect(title()).toBe("Read"))
+  const list = screen.getByRole("listbox", { name: "Hábitos" })
+  expect(list).toHaveAttribute("tabindex", "0")
+  expect(list).toHaveAttribute("aria-activedescendant", "habit-opt-h1")
+  fireEvent.keyDown(document.body, { key: "ArrowDown", code: "ArrowDown" })
+  expect(list).toHaveAttribute("aria-activedescendant", "habit-opt-h2")
+})
+
+test("una meta de tiempo que no es minutos enteros no se reescribe al guardar", async () => {
+  // 90 s (el agente escribe en segundos) se muestra como 2 min; sin tocar la meta se guarda 90.
+  state.habits = [habit("h1", "Read", { metric: "time", target: 90, period: "day" })]
+  renderDialog()
+  await waitFor(() => expect(title()).toBe("Read"))
+  const guardar = screen.getByRole("button", { name: "Guardar" })
+  expect(guardar).toBeDisabled()
+  fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Leer" } })
+  fireEvent.click(guardar)
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      "habits",
+      expect.objectContaining({ id: "h1", name: "Leer", target: 90 }),
+    ),
+  )
+})
+
 test("Guardar arranca deshabilitado y al editar manda los campos nuevos", async () => {
   renderDialog()
   await waitFor(() => expect(title()).toBe("Read"))
