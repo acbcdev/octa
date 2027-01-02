@@ -146,7 +146,7 @@ export function HabitGraph({ habit, log }: { habit: Habit; log: HabitLogRow[] })
         >
           <SelectTrigger
             aria-label="Período del historial"
-            className="mono-dim h-auto w-fit gap-1 border-0 bg-transparent p-0 shadow-none"
+            className="mono-dim -ml-2 w-fit cursor-pointer gap-1 rounded-pill border-0 bg-transparent px-2 py-0.5 text-xs shadow-none hover:bg-foreground/6 hover:text-foreground data-[size=default]:h-auto dark:bg-transparent dark:hover:bg-foreground/6 [&_svg]:size-3.5"
           >
             <SelectValue />
           </SelectTrigger>
