@@ -109,6 +109,8 @@ export function Flashcards() {
   )
 }
 
+// El gris de los botones secundarios se pierde sobre el fondo de esta parte.
+const RAISED = "bg-hero shadow-card"
 // Una al lado de la otra, o apiladas si no entran.
 const ANSWER = "@min-xs:flex-1 @max-xs:h-11 max-md:@max-xs:h-13"
 
@@ -180,7 +182,12 @@ function Question({ card, answering }: { card: NoteRef; answering: React.RefObje
       <div className="mt-4 flex gap-2 @max-xs:flex-col-reverse">
         {revealed ? (
           <>
-            <Button variant="secondary" size="xl" onClick={() => answer(false)} className={ANSWER}>
+            <Button
+              variant="secondary"
+              size="xl"
+              onClick={() => answer(false)}
+              className={cn(ANSWER, RAISED)}
+            >
               No la sabía
             </Button>
             <Button ref={main} size="xl" onClick={() => answer(true)} className={ANSWER}>
@@ -193,7 +200,7 @@ function Question({ card, answering }: { card: NoteRef; answering: React.RefObje
             variant="secondary"
             size="xl"
             onClick={reveal}
-            className={cn(ANSWER, "@max-xs:px-3")}
+            className={cn(ANSWER, RAISED, "@max-xs:px-3")}
           >
             Ver respuesta
             <Kbd aria-hidden className="max-md:hidden">

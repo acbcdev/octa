@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from "react"
 import { cn } from "@/core/lib/utils"
 import { Card } from "@/core/ui/card"
 
-// Repaso: una sola card con dos partes, la nota (3/4) y las Flashcards (1/4, en negativo para que se note que son otra cosa).
+// Repaso: una sola card con dos partes, la nota (3/4) y las Flashcards (1/4, un tono más abajo y con una línea).
 // Si no entran lado a lado, las Flashcards quedan abajo, siempre unidas.
 export function ReviewCard({
   ref,
@@ -34,7 +34,9 @@ export function ReviewCard({
       >
         {children}
       </div>
-      <div className="inverted @container bg-background text-foreground">{flashcards}</div>
+      <div className="@container border-t bg-background @min-[800px]:border-t-0 @min-[800px]:border-l dark:bg-card">
+        {flashcards}
+      </div>
     </Card>
   )
 }

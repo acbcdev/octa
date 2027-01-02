@@ -29,7 +29,6 @@ y el concepto de hábitos), el modo light "dark invertido" (ilegible).
 | sidebar / borde | `#0e0e10` / `#232326` | `#ebebe7` / `#deded9` |
 | card | `#1b1b1d` | `#fff` + `0 1px 2px rgb(0 0 0/.05)` |
 | hero (card repaso) | `#242427` | `#fff` + `0 1px 2px rgb(0 0 0/.04), 0 12px 32px rgb(0 0 0/.07)` |
-| `.inverted` (Flashcards en la card de Repaso) | tokens del tema claro | tokens del tema oscuro |
 | chip / kbd | `#27272a` | `#efefeb` |
 | track | `#2d2d31` | `#e4e4df` |
 | hatch | `#222225` (2px) | `#f0f0ec` (1.5px) |

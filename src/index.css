@@ -161,10 +161,8 @@
   --radius-scale: 1.5;
 }
 
-/* Tema claro — hueso. `inverted`: una superficie con los tokens del otro tema. */
-:root,
-.dark .inverted {
-  color-scheme: light;
+/* Tema claro — hueso. */
+:root {
   --radius: 1rem;
   --display-weight: 550;
   --stat-weight: 400;
@@ -231,8 +229,7 @@
 }
 
 /* Tema oscuro — carbón, el default del diseño. */
-.dark,
-:root:not(.dark) .inverted {
+.dark {
   /* Los controles nativos (ícono de fecha) se pintan claros sobre fondo oscuro. */
   color-scheme: dark;
   --background: #131315;
