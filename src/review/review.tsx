@@ -29,8 +29,8 @@ import { Saved } from "@/saved/saved"
 import { DueSection } from "@/due/due-section"
 import { Goals } from "@/goals/goals-today"
 import { InvestmentsToday } from "@/investments/today"
-import { resetLayout, useHomeLayout, type WidgetId } from "@/review/home-layout"
-import { WidgetGrid } from "@/review/widget-grid"
+import { useHomeLayout, type WidgetId } from "@/review/home-layout"
+import { ArrangeDock, WidgetGrid } from "@/review/widget-grid"
 
 // Pantalla Hoy / Repaso (screen 1) — la que abre 2–3×/día. Keyboard-first:
 //   Enter = abrir la nota (adentro, Enter otra vez = leído + siguiente) · ← = volver · → = siguiente.
@@ -235,19 +235,7 @@ export function Review() {
   return (
     <div className={page}>
       {arranging && (
-        <div className="sticky top-0 z-20 mb-4 flex items-center gap-2 bg-background py-2 max-md:top-bar">
-          <h1 className="text-xl font-semibold tracking-tight max-md:sr-only">Organizar</h1>
-          <div className="ml-auto flex items-center gap-2">
-            {customized && (
-              <Button variant="ghost" onClick={resetLayout} className="max-md:h-11">
-                Restablecer
-              </Button>
-            )}
-            <Button onClick={stopArranging} className="max-md:h-11 max-md:px-5">
-              Listo
-            </Button>
-          </div>
-        </div>
+        <ArrangeDock widgets={widgets} customized={customized} onDone={stopArranging} />
       )}
 
       {!arranging && <AddSections missing={missing} first={first} />}

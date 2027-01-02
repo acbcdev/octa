@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
-import { Columns2, GripVertical, Plus, Square, X } from "lucide-react"
+import { ChevronDown, Columns2, EyeOff, GripVertical, Plus, RotateCcw, Square } from "lucide-react"
 import { Button } from "@/core/ui/button"
 import { trackPointer } from "@/core/lib/track-pointer"
 import { cn } from "@/core/lib/utils"
 import {
   placeWidget,
+  resetLayout,
   updateWidget,
   WIDGETS,
   type Widget,
@@ -24,8 +25,103 @@ type Point = { x: number; y: number }
 
 export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
-// Las secciones de Hoy en el orden y ancho que eligió el usuario. Organizando, cada una es una miniatura
-// inerte que se arrastra; el árbol es el mismo, así que entrar y salir no remonta nada.
+// Barra flotante del organizador: sigue el scroll pegada arriba con el popover de secciones ocultas.
+export function ArrangeDock({
+  widgets,
+  customized,
+  onDone,
+}: {
+  widgets: Widget[]
+  customized: boolean
+  onDone: () => void
+}) {
+  const [hiddenOpen, setHiddenOpen] = useState(false)
+  const dockRef = useRef<HTMLDivElement>(null)
+  const hidden = widgets.filter((w) => w.hidden)
+
+  useEffect(() => {
+    if (!hiddenOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!dockRef.current?.contains(e.target as Node)) setHiddenOpen(false)
+    }
+    window.addEventListener("pointerdown", onPointerDown)
+    return () => window.removeEventListener("pointerdown", onPointerDown)
+  }, [hiddenOpen])
+
+  return (
+    <div
+      ref={dockRef}
+      className="sticky top-3 z-30 mb-6 flex flex-col items-center max-md:top-bar max-md:pt-2"
+    >
+      <div className="flex max-w-full items-center gap-1.5 rounded-pill border border-border bg-popover/95 p-1.5 pl-4 shadow-hero backdrop-blur-md max-md:pl-2">
+        <h1 className="mr-1 text-sm font-semibold tracking-tight max-md:sr-only">Organizar</h1>
+
+        {hidden.length > 0 && (
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={hiddenOpen}
+            onClick={() => setHiddenOpen((o) => !o)}
+            className="gap-1.5 tabular-nums max-md:h-10 max-md:px-3.5"
+          >
+            Ocultas
+            <span className="font-mono text-xs text-muted-foreground">{hidden.length}</span>
+            <ChevronDown
+              className={cn(
+                "size-3.5 transition-transform duration-150",
+                hiddenOpen && "rotate-180",
+              )}
+            />
+          </Button>
+        )}
+
+        {customized && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Restablecer"
+            onClick={() => {
+              resetLayout()
+              setHiddenOpen(false)
+            }}
+            className="max-md:size-10 max-md:px-0"
+          >
+            <RotateCcw className="size-3.5" />
+            <span className="max-md:sr-only">Restablecer</span>
+          </Button>
+        )}
+
+        <Button size="sm" onClick={onDone} className="px-4 max-md:h-10 max-md:px-5">
+          Listo
+        </Button>
+      </div>
+
+      {hiddenOpen && hidden.length > 0 && (
+        <div className="mt-2 flex max-w-md flex-wrap justify-center gap-1.5 rounded-xl border border-border bg-popover p-2.5 shadow-hero">
+          {hidden.map(({ id }) => (
+            <Button
+              key={id}
+              variant="secondary"
+              size="sm"
+              aria-label={`Mostrar ${WIDGETS[id]}`}
+              onClick={() => {
+                updateWidget(id, { hidden: false })
+                if (hidden.length === 1) setHiddenOpen(false)
+              }}
+              className="max-w-full max-md:h-10 max-md:px-3.5"
+            >
+              <Plus className="size-3.5 shrink-0" />
+              <span className="truncate">{WIDGETS[id]}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Las secciones de Hoy en el orden y ancho que eligió el usuario. Organizando, quedan a escala 1:1
+// con controles flotantes en cada esquina; el árbol es el mismo, así que entrar y salir no remonta nada.
 export function WidgetGrid({
   widgets,
   content,
@@ -37,96 +133,111 @@ export function WidgetGrid({
 }) {
   const { grid, dragging, startDrag, step } = useArrange(widgets, arranging)
   const shown = widgets.filter((w) => !w.hidden)
+  const hidden = widgets.filter((w) => w.hidden)
 
   return (
     <div className="@container">
-      <ul ref={grid} className={cn(COLUMNS, arranging && "gap-y-4")}>
-        {shown.map(({ id, half }, i) => (
-          <li
-            key={id}
-            data-widget={id}
-            onPointerDown={(e) => {
-              // Con el dedo sólo arrastra la manija: el resto de la tarjeta hace scroll.
-              if (arranging && e.pointerType === "mouse") startDrag(id, e)
-            }}
-            className={cn(
-              "min-w-0 scroll-my-20",
-              !half && FULL,
-              // Una sección sin nada que mostrar no deja un hueco al lado de otra.
-              !arranging && "has-[>div>div:empty]:hidden",
-              arranging && "cursor-grab rounded-xl bg-card p-3 shadow-card select-none",
-              dragging === id && "z-10 cursor-grabbing shadow-hero ring-2 ring-ring/50",
-            )}
-          >
-            {arranging && (
-              <div className="mb-3 flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  data-grip
-                  aria-label={`Mover ${WIDGETS[id]}, ${i + 1} de ${shown.length}`}
-                  onPointerDown={(e) => {
-                    if (e.pointerType !== "mouse") startDrag(id, e)
-                  }}
-                  onKeyDown={(e) => step(id, e)}
-                  className="cursor-grab touch-none max-md:size-11"
-                >
-                  <GripVertical />
-                </Button>
-                <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{WIDGETS[id]}</h2>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title={half ? "Ancho completo" : "Medio ancho"}
-                  aria-label={`${half ? "Ancho completo" : "Medio ancho"}: ${WIDGETS[id]}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => updateWidget(id, { half: !half })}
-                  className="hidden @min-[920px]:inline-flex"
-                >
-                  {half ? <Square /> : <Columns2 />}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  title="Quitar"
-                  aria-label={`Quitar ${WIDGETS[id]}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => updateWidget(id, { hidden: true })}
-                  className="max-md:size-11"
-                >
-                  <X />
-                </Button>
-              </div>
-            )}
-            <div
-              inert={arranging}
-              className={cn(
-                arranging &&
-                  "pointer-events-none h-40 overflow-hidden has-[>div:empty]:hidden mask-b-from-60% max-md:h-24 **:data-section:hidden",
-              )}
-            >
-              <div className={cn("@container", arranging && "zoom-50")}>{content[id]}</div>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {arranging && shown.length < widgets.length && (
-        <div className="mt-6 flex flex-wrap gap-2">
-          {widgets
-            .filter((w) => w.hidden)
-            .map(({ id }) => (
+      {arranging && shown.length === 0 ? (
+        <div className="flex min-h-72 flex-col items-center justify-center gap-5 rounded-2xl border border-dashed border-border px-6 py-12 text-center">
+          <p className="text-sm font-medium text-fg-secondary">Sin secciones visibles</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {hidden.map(({ id }) => (
               <Button
                 key={id}
                 variant="secondary"
                 aria-label={`Mostrar ${WIDGETS[id]}`}
                 onClick={() => updateWidget(id, { hidden: false })}
-                className="max-md:h-11 max-md:px-4"
+                className="max-w-full max-md:h-11 max-md:px-4"
               >
-                <Plus />
-                {WIDGETS[id]}
+                <Plus className="size-3.5 shrink-0" />
+                <span className="truncate">{WIDGETS[id]}</span>
               </Button>
             ))}
+          </div>
+          <Button variant="ghost" size="sm" onClick={resetLayout} className="max-md:h-11">
+            <RotateCcw className="size-3.5" />
+            Restablecer
+          </Button>
         </div>
+      ) : (
+        <ul ref={grid} className={cn(COLUMNS, arranging && "gap-y-6")}>
+          {shown.map(({ id, half }, i) => (
+            <li
+              key={id}
+              data-widget={id}
+              onPointerDown={(e) => {
+                // Con el dedo sólo arrastra la manija: el resto de la tarjeta hace scroll.
+                if (arranging && e.pointerType === "mouse") startDrag(id, e)
+              }}
+              className={cn(
+                "min-w-0 scroll-my-20",
+                !half && FULL,
+                // Una sección sin nada que mostrar no deja un hueco al lado de otra.
+                !arranging && "has-[>div>div:empty]:hidden",
+                arranging &&
+                  "cursor-grab rounded-2xl border border-dashed border-border/80 p-3 transition-[border-color,box-shadow,background-color] duration-150 select-none hover:border-border-strong/50",
+                dragging === id &&
+                  "z-20 cursor-grabbing border-solid border-ring/50 bg-background/95 shadow-hero ring-2 ring-ring/40",
+              )}
+            >
+              {arranging && (
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      data-grip
+                      aria-label={`Mover ${WIDGETS[id]}, ${i + 1} de ${shown.length}`}
+                      onPointerDown={(e) => {
+                        if (e.pointerType !== "mouse") startDrag(id, e)
+                      }}
+                      onKeyDown={(e) => step(id, e)}
+                      className="cursor-grab touch-none max-md:size-11"
+                    >
+                      <GripVertical />
+                    </Button>
+                    <h2 className="eyebrow min-w-0 truncate">{WIDGETS[id]}</h2>
+                  </div>
+
+                  <div
+                    className="flex shrink-0 items-center gap-0.5 rounded-pill border border-border bg-popover/90 p-0.5 shadow-card"
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title={half ? "Ancho completo" : "Medio ancho"}
+                      aria-label={`${half ? "Ancho completo" : "Medio ancho"}: ${WIDGETS[id]}`}
+                      onClick={() => updateWidget(id, { half: !half })}
+                      className="hidden @min-[920px]:inline-flex"
+                    >
+                      {half ? <Square /> : <Columns2 />}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title="Quitar"
+                      aria-label={`Quitar ${WIDGETS[id]}`}
+                      onClick={() => updateWidget(id, { hidden: true })}
+                      className="max-md:size-10"
+                    >
+                      <EyeOff />
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <div
+                inert={arranging}
+                className={cn(
+                  arranging &&
+                    "pointer-events-none opacity-85 has-[>div:empty]:hidden **:data-section:hidden",
+                )}
+              >
+                <div className="@container">{content[id]}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )

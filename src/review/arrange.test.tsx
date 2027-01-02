@@ -57,6 +57,7 @@ test("quitar, volver a mostrar y restablecer", async () => {
   expect(screen.queryByRole("button", { name: "Restablecer" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "Quitar Hábitos" }))
   expect(order()).toEqual(["repaso", "guardados", "fechas", "metas", "inversiones", "notebooks"])
+  fireEvent.click(screen.getByRole("button", { name: /Ocultas/ }))
   fireEvent.click(screen.getByRole("button", { name: "Mostrar Hábitos" }))
   expect(order()).toEqual([
     "repaso",
@@ -71,6 +72,24 @@ test("quitar, volver a mostrar y restablecer", async () => {
   expect(screen.getByRole("button", { name: "Ancho completo: Hábitos" })).toBeInTheDocument()
   fireEvent.click(screen.getByRole("button", { name: "Restablecer" }))
   expect(screen.getByRole("button", { name: "Medio ancho: Hábitos" })).toBeInTheDocument()
+})
+
+test("ocultar todas las secciones muestra el estado vacío con acciones para restaurar", async () => {
+  await open()
+  for (const name of [
+    "Repaso",
+    "Hábitos",
+    "Ver luego",
+    "Suscripciones y fechas",
+    "Metas",
+    "Inversiones",
+    "Notebooks",
+  ]) {
+    fireEvent.click(screen.getByRole("button", { name: `Quitar ${name}` }))
+  }
+  expect(screen.getByText("Sin secciones visibles")).toBeInTheDocument()
+  fireEvent.click(screen.getByRole("button", { name: "Mostrar Hábitos" }))
+  expect(order()).toEqual(["habitos"])
 })
 
 test("con Repaso quitado, Enter no abre una nota que no se ve", async () => {
