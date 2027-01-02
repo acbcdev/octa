@@ -84,3 +84,49 @@ export function GoalCard({
     </div>
   )
 }
+
+export function GoalListRow({
+  entry,
+  onOpen,
+  onAdd,
+}: {
+  entry: GoalEntry
+  onOpen: () => void
+  onAdd: () => void
+}) {
+  const { goal, state } = entry
+  return (
+    <div className="relative flex items-center gap-3 rounded-xl bg-card px-4 py-3 shadow-card transition-colors duration-150 ease-out hover:bg-sunken dark:hover:bg-muted">
+      <GoalIcon entry={entry} className="size-4 shrink-0 text-muted-foreground" />
+      <button
+        type="button"
+        onClick={onOpen}
+        className="min-w-0 flex-1 cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+      >
+        <span className="block truncate text-sm font-medium">{goal.name}</span>
+      </button>
+      <div className="w-20 shrink-0">
+        <GoalBar state={state} />
+      </div>
+      <span className="shrink-0 font-mono text-xs tabular-nums text-fg-secondary">
+        {amountText(state.total, goal.unit)}
+      </span>
+      <span className="flex w-11 shrink-0 items-center justify-end gap-1 font-mono text-xs tabular-nums text-muted-foreground">
+        {state.met && <Check aria-hidden size={12} strokeWidth={3} className="text-signal" />}
+        {Math.floor(state.done * 100)}%
+      </span>
+      {!goal.habit_id && !state.met && !state.ended && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Sumar a ${goal.name}`}
+          title="Sumar"
+          onClick={onAdd}
+          className="relative"
+        >
+          <Plus />
+        </Button>
+      )}
+    </div>
+  )
+}

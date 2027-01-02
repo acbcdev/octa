@@ -73,7 +73,7 @@ test("cancelar un alta no deja la sección; crear la saca de la fila", async () 
   fireEvent.change(screen.getByLabelText("Monto"), { target: { value: "500" } })
   fireEvent.click(screen.getByRole("button", { name: "Crear" }))
   await screen.findByText("Viaje")
-  expect(sections()).toEqual(["Metas"])
+  expect(sections()).toEqual([expect.stringMatching(/^Metas/)])
   expect(screen.queryByRole("button", { name: "Meta" })).toBeNull()
 })
 

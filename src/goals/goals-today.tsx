@@ -1,26 +1,24 @@
 import { lazy, Suspense, useId, useState, type KeyboardEvent } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Plus } from "lucide-react"
-import { ConfirmDelete } from "@/core/components/confirm-delete"
+import { LayoutGrid, List, Plus, Settings2 } from "lucide-react"
+import { ViewPill } from "@/core/components/view-pill"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { Button } from "@/core/ui/button"
-import { Drialog, DrialogContent, DrialogTitle } from "@/core/ui/drialog"
-import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
-import { GoalCard } from "@/goals/goal-card"
-import { useAddOne, useDeleteGoal, useGoals } from "@/goals/goals.api"
-import type { GoalEntry } from "@/goals/goals"
+import { GoalCard, GoalListRow } from "@/goals/goal-card"
+import { useAddOne, useGoals } from "@/goals/goals.api"
 import { GoalsSkeleton } from "@/shell/skeletons"
 
-// Se bajan recién al abrir una meta: Hoy es la carga inicial.
-const GoalDetail = lazy(() =>
-  import("@/goals/goal-detail").then((m) => ({ default: m.GoalDetail })),
+// Se baja recién al abrir una meta o "Todas": Hoy es la carga inicial.
+const GoalsDialog = lazy(() =>
+  import("@/goals/goals-dialog").then((m) => ({ default: m.GoalsDialog })),
 )
-const GoalForm = lazy(() => import("@/goals/goal-form").then((m) => ({ default: m.GoalForm })))
 
 // Enter y las flechas son de la card de Repaso: con el foco en esta sección, no.
 function keepKeys(e: KeyboardEvent) {
   if (["ArrowLeft", "ArrowRight", "Enter"].includes(e.key)) e.stopPropagation()
 }
+
+type DialogState = { mode: "all" | "new"; goalId: string | null } | null
 
 // Metas en Hoy: cuánto va de cada una y qué falta para llegar.
 export function Goals() {
@@ -28,19 +26,17 @@ export function Goals() {
   const { data } = useGoals()
   const addOne = useAddOne()
   const [params, setParams] = useSearchParams()
-  const [tab, setTab] = useState<"current" | "ended">("current")
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [view, setView] = useState<"tarjetas" | "lista">("tarjetas")
+  const [dialog, setDialog] = useState<DialogState>(null)
   useSaveSample(!!data, { goals: data?.current.length ?? 0 })
   if (!data || forceLoading()) return <GoalsSkeleton />
 
-  const view = data.ended.length > 0 ? tab : "current"
-  const items = data[view]
-  const open = [...data.current, ...data.ended].find((e) => e.goal.id === openId)
-  const isNew = creating || params.get("goal") === "new"
+  const isNewParam = params.get("goal") === "new"
+  const activeDialog: DialogState = dialog ?? (isNewParam ? { mode: "new", goalId: null } : null)
+  const met = data.current.filter((e) => e.state.met).length
 
-  function closeNew() {
-    setCreating(false)
+  function closeDialog() {
+    setDialog(null)
     if (params.has("goal")) setParams({}, { replace: true })
   }
 
@@ -51,29 +47,42 @@ export function Goals() {
         <section aria-labelledby={headingId} onKeyDown={keepKeys} className="mb-8">
           <div data-section="metas" className="mb-4 flex items-center gap-3">
             <h2 id={headingId} className="text-xl font-semibold tracking-tight">
-              Metas
+              <button
+                type="button"
+                onClick={() => setDialog({ mode: "all", goalId: null })}
+                className="group flex cursor-pointer items-baseline gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:flex-col max-md:items-start max-md:gap-0.5"
+              >
+                Metas
+                {data.current.length > 0 && (
+                  <span className="mono-dim whitespace-nowrap transition-colors group-hover:text-foreground">
+                    {met}/{data.current.length} cumplidas
+                  </span>
+                )}
+              </button>
             </h2>
+
             <div className="ml-auto flex items-center gap-3 max-md:gap-2">
-              {data.ended.length > 0 && (
-                <ToggleGroup
-                  type="single"
+              {data.current.length > 0 && (
+                <ViewPill
                   value={view}
-                  onValueChange={(next) => next && setTab(next as typeof tab)}
-                  aria-label="Mostrar"
-                  className="max-md:h-10"
-                >
-                  <ToggleGroupItem value="current" className="max-md:h-8">
-                    En curso
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="ended" className="max-md:h-8">
-                    Pasadas
-                  </ToggleGroupItem>
-                </ToggleGroup>
+                  onChange={setView}
+                  options={{ tarjetas: <LayoutGrid />, lista: <List /> }}
+                  className="max-md:hidden"
+                />
               )}
               <Button
                 variant="secondary"
+                aria-label="Ver todas las metas"
+                onClick={() => setDialog({ mode: "all", goalId: null })}
+                className="max-md:h-10 max-md:px-4"
+              >
+                <Settings2 />
+                Todas
+              </Button>
+              <Button
+                variant="secondary"
                 aria-label="Nueva meta"
-                onClick={() => setCreating(true)}
+                onClick={() => setDialog({ mode: "new", goalId: null })}
                 className="max-md:h-10 max-md:px-4"
               >
                 <Plus />
@@ -82,18 +91,36 @@ export function Goals() {
             </div>
           </div>
 
-          {items.length === 0 ? (
+          {data.current.length === 0 ? (
             <p className="text-sm text-muted-foreground">Ninguna en curso.</p>
+          ) : view === "lista" ? (
+            <ul className="grid gap-2 @2xl:grid-cols-2">
+              {data.current.map((entry) => (
+                <li key={entry.goal.id} className="min-w-0">
+                  <GoalListRow
+                    entry={entry}
+                    onOpen={() => setDialog({ mode: "all", goalId: entry.goal.id })}
+                    onAdd={() =>
+                      entry.goal.unit === "count"
+                        ? addOne(entry.goal)
+                        : setDialog({ mode: "all", goalId: entry.goal.id })
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-3">
-              {items.map((entry) => (
+              {data.current.map((entry) => (
                 <li key={entry.goal.id} className="min-w-0">
                   <GoalCard
                     entry={entry}
-                    onOpen={() => setOpenId(entry.goal.id)}
+                    onOpen={() => setDialog({ mode: "all", goalId: entry.goal.id })}
                     // Lo que se cuenta suma de a uno; la plata pide el monto.
                     onAdd={() =>
-                      entry.goal.unit === "count" ? addOne(entry.goal) : setOpenId(entry.goal.id)
+                      entry.goal.unit === "count"
+                        ? addOne(entry.goal)
+                        : setDialog({ mode: "all", goalId: entry.goal.id })
                     }
                   />
                 </li>
@@ -103,60 +130,16 @@ export function Goals() {
         </section>
       )}
       <Suspense fallback={null}>
-        {isNew && (
-          <Panel onClose={closeNew}>
-            <DrialogTitle className="sr-only">Nueva meta</DrialogTitle>
-            <GoalForm goal={null} onClose={closeNew} />
-          </Panel>
+        {activeDialog && (
+          <GoalsDialog
+            current={data.current}
+            ended={data.ended}
+            initialId={activeDialog.goalId}
+            startNew={activeDialog.mode === "new"}
+            onClose={closeDialog}
+          />
         )}
-        {open && <OpenGoal key={open.goal.id} entry={open} onClose={() => setOpenId(null)} />}
       </Suspense>
     </>
-  )
-}
-
-function Panel({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  return (
-    <Drialog open onOpenChange={(next) => !next && onClose()}>
-      <DrialogContent
-        aria-describedby={undefined}
-        showCloseButton={false}
-        className="flex flex-col gap-0 p-0 max-md:max-h-[85dvh] md:max-h-[80vh] md:max-w-lg"
-      >
-        {children}
-      </DrialogContent>
-    </Drialog>
-  )
-}
-
-// Una meta abierta: su detalle, o el form para editarla en el mismo lugar.
-function OpenGoal({ entry, onClose }: { entry: GoalEntry; onClose: () => void }) {
-  const del = useDeleteGoal()
-  const [editing, setEditing] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  return (
-    <Panel onClose={onClose}>
-      {editing ? (
-        <>
-          <DrialogTitle className="sr-only">Editar {entry.goal.name}</DrialogTitle>
-          <GoalForm goal={entry.goal} onClose={() => setEditing(false)} />
-        </>
-      ) : (
-        <GoalDetail
-          entry={entry}
-          onEdit={() => setEditing(true)}
-          onDelete={() => setDeleting(true)}
-        />
-      )}
-      <ConfirmDelete
-        open={deleting}
-        onOpenChange={setDeleting}
-        what={entry.goal.name}
-        onConfirm={() => {
-          onClose()
-          del.mutate(entry.goal.id)
-        }}
-      />
-    </Panel>
   )
 }

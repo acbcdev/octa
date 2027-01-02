@@ -89,13 +89,13 @@ test("en ahorro, + pide el monto; un retiro resta y un avance se puede borrar", 
   fireEvent.click(dialog.getByRole("radio", { name: "Retiro" }))
   type("Monto en EUR", "100")
   fireEvent.click(dialog.getByRole("button", { name: "Agregar" }))
-  await dialog.findByText("50%")
+  expect(await dialog.findAllByText("50%")).toHaveLength(2)
   expect(dialog.getAllByRole("listitem")).toHaveLength(2)
   fireEvent.click(dialog.getByRole("button", { name: /^Borrar −EUR 100/ }))
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Borrar" }),
   )
-  await dialog.findByText("60%")
+  expect(await dialog.findAllByText("60%")).toHaveLength(2)
   await waitFor(() => {
     const rows = JSON.parse(localStorage.getItem("bita-local:goal_log")!)
     expect(rows.filter((r: { deleted_at: string | null }) => r.deleted_at)).toHaveLength(1)
@@ -147,7 +147,7 @@ test("si no se pudo guardar, el avance vuelve a lo que era", async () => {
   await screen.findByText("0%")
 })
 
-test("las pasadas salen de la vista y quedan en su pestaña", async () => {
+test("las pasadas salen de Hoy y quedan en Pasadas dentro de Todas", async () => {
   renderApp(<Goals />, {
     goals: [
       goal({ name: "Vieja", start_day: "2020-01-01", end_day: "2020-12-31" }),
@@ -156,9 +156,27 @@ test("las pasadas salen de la vista y quedan en su pestaña", async () => {
   })
   await button("Libros")
   expect(screen.queryByText("Vieja")).toBeNull()
-  fireEvent.click(screen.getByRole("radio", { name: "Pasadas" }))
-  await button("Vieja")
-  expect(screen.queryByRole("button", { name: "Sumar a Vieja" })).toBeNull()
+  fireEvent.click(await button("Ver todas las metas"))
+  const dialog = within(await screen.findByRole("dialog"))
+  fireEvent.click(dialog.getByRole("radio", { name: "Pasadas" }))
+  await dialog.findByRole("option", { name: /Vieja/ })
+  expect(dialog.queryByRole("button", { name: "Sumar a Vieja" })).toBeNull()
+})
+
+test("vista lista y Todas permiten alternar metas desde el modal maestro-detalle", async () => {
+  renderApp(<Goals />, {
+    goals: [
+      goal({ id: "g1", name: "Libros", target: 12, ...thisYear }),
+      goal({ id: "g2", name: "Ahorro", unit: "USD", target: 5000, ...thisYear }),
+    ],
+  })
+  await button("Libros")
+  fireEvent.click(screen.getByRole("radio", { name: "lista" }))
+  expect(await button("Ahorro")).toBeInTheDocument()
+  fireEvent.click(await button("Ver todas las metas"))
+  const dialog = within(await screen.findByRole("dialog"))
+  fireEvent.click(dialog.getByRole("option", { name: /Ahorro/ }))
+  expect(dialog.getByRole("heading", { name: "Ahorro" })).toBeInTheDocument()
 })
 
 test("?goal=new abre el alta", async () => {

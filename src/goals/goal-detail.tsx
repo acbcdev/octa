@@ -1,11 +1,10 @@
 import { useState } from "react"
-import { Check, Pencil, Trash2 } from "lucide-react"
+import { ArrowLeft, Check, Pencil, Trash2 } from "lucide-react"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
 import { todayKey } from "@/core/lib/day"
 import { cn } from "@/core/lib/utils"
 import type { Goal, GoalLog } from "@/core/types/database"
 import { Button } from "@/core/ui/button"
-import { DrialogTitle } from "@/core/ui/drialog"
 import { Input } from "@/core/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group"
 import { GoalBar } from "@/goals/goal-bar"
@@ -16,10 +15,12 @@ import { amountText, isMoney, leftText, paceText, targetText, type GoalEntry } f
 
 export function GoalDetail({
   entry,
+  onBack,
   onEdit,
   onDelete,
 }: {
   entry: GoalEntry
+  onBack?: () => void
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -27,11 +28,22 @@ export function GoalDetail({
   const remove = useDeleteProgress()
   const [deleting, setDeleting] = useState<GoalLog | null>(null)
   return (
-    <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-6 max-md:p-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-6 max-md:p-4">
       <div className="flex items-start gap-1">
-        <DrialogTitle className="min-w-0 flex-1 self-center text-xl leading-snug font-semibold wrap-break-word">
+        {onBack && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Volver"
+            onClick={onBack}
+            className="-ml-2 md:hidden max-md:size-11"
+          >
+            <ArrowLeft />
+          </Button>
+        )}
+        <h3 className="min-w-0 flex-1 self-center text-xl leading-snug font-semibold wrap-break-word">
           {goal.name}
-        </DrialogTitle>
+        </h3>
         <Button
           variant="ghost"
           size="icon"
