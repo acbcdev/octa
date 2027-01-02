@@ -73,22 +73,24 @@ export function MarketSkeleton({ group }: { group: MarketGroup }) {
         <Skeleton className="h-3 w-16" />
         <Skeleton className="ml-4 h-3 w-12" />
       </Line>
-      {INDICATORS[group].map(({ id, name }) => (
-        <div key={id} className="h-14 py-2">
-          <Line className="h-5">
-            <Skeleton className="h-3.5" style={{ width: name.length * 7 }} />
-            {group !== "sectors" && <Skeleton className="ml-auto h-3 w-16" />}
-            <Line className="w-39 shrink-0 justify-end gap-7">
-              <Skeleton className="h-3 w-11" />
-              <Skeleton className="h-3 w-11" />
+      <div className="flex flex-col gap-1">
+        {INDICATORS[group].map(({ id, name }) => (
+          <div key={id} className="h-14 py-2">
+            <Line className="h-5">
+              <Skeleton className="h-3.5" style={{ width: name.length * 7 }} />
+              {group !== "sectors" && <Skeleton className="ml-auto h-3 w-16" />}
+              <Line className="w-39 shrink-0 justify-end gap-7">
+                <Skeleton className="h-3 w-11" />
+                <Skeleton className="h-3 w-11" />
+              </Line>
             </Line>
-          </Line>
-          <Line className="mt-1 h-4">
-            <Skeleton className="h-2.5 w-24" />
-            <Skeleton className="h-1.5 w-39 rounded-xs" />
-          </Line>
-        </div>
-      ))}
+            <Line className="mt-1 h-4">
+              <Skeleton className="h-2.5 w-24" />
+              <Skeleton className="h-1.5 w-39 rounded-xs" />
+            </Line>
+          </div>
+        ))}
+      </div>
       <Line className="mt-6 h-lh">
         <Skeleton className="h-4 w-24" />
       </Line>

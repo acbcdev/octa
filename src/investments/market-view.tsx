@@ -207,7 +207,7 @@ function Group({ group, range }: { group: MarketGroup; range: Range }) {
               ),
             )}
           </div>
-          <ul className="-mx-3">
+          <ul className="-mx-3 flex flex-col gap-1">
             {rows.map((r) => (
               <li key={r.id}>
                 <button
