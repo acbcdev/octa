@@ -6,11 +6,11 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
 ## Arquitectura
 
 - **Reuso directo de `src/agent/tools.ts`:** [`deno.json`](./deno.json) mapea los aliases `@/*`
-  del grafo de las 8 `agentTools` (y de `src/investments/`) hacia `../../../src/*.ts` sin duplicar lógica ni schemas. El
+  del grafo de las 9 `agentTools` (y de `src/investments/`) hacia `../../../src/*.ts` sin duplicar lógica ni schemas. El
   helper puro `dayKey` se extrajo a `src/core/lib/day-key.ts` para evitar el import de `react` en
   `day.ts`. `deno.json` incluye `"lib": ["deno.window", "dom"]` porque `tiptap-markdown.ts`
   referencia `document` dentro de `downloadMarkdown()` (nunca invocada por las tools).
-- **`delete`:** soft delete de notebook, nota o hábito. Requiere la migración `0017_oauth_soft_delete.sql`.
+- **`delete`:** soft delete de notebook, nota, flashcard o hábito. Requiere la migración `0017_oauth_soft_delete.sql`.
 - **`import_operations`:** sólo existe en este servidor (el Agente del browser no propone
   Inversiones). Las reglas están en `src/investments/import.ts`; la escritura es la función SQL
   `import_operations`, que corre con los permisos del caller. Requiere las migraciones
@@ -36,7 +36,7 @@ autenticado con el OAuth 2.1 Server de Supabase Auth y aislado exclusivamente po
   o `import_operations` (y llamar a `read_note` antes de `update` de una nota). Las descripciones de
   las 5 tools de escritura repiten la misma regla.
 - **Validación estricta (`validation.ts`):** antes de abrir sesión de DB se validan `entity`,
-  claves permitidas/requeridas, strings no vacíos (`title`, `name`, `id`, `notebook_id`,
+  claves permitidas/requeridas, strings no vacíos (`title`, `name`, `question`, `answer`, `id`, `notebook_id`,
   `habit_id`), `day` (`YYYY-MM-DD` real), `amount`/`target` (finito `>= 0`), `limit` (entero
   `>= 1`), `offset` (entero `>= 0`) y enums derivados de los schemas de dominio. Las listas de objetos
   (`operations`) se validan fila por fila y el error dice cuál falló.

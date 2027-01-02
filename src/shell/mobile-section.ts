@@ -1,6 +1,5 @@
 export type Section =
   | "repaso"
-  | "flashcards"
   | "habitos"
   | "ver-luego"
   | "fechas"

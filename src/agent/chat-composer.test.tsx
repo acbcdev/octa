@@ -362,3 +362,28 @@ test("casos borde: mail con @ no abre menciones, Shift+Enter no envía, multilí
   fireEvent.keyDown(input, { key: "ArrowUp" })
   expect(input.value).toBe("línea 1\nlínea 2")
 })
+
+test("compose() deja el texto escrito sin enviarlo", async () => {
+  const onSend = vi.fn()
+  function Harness() {
+    const { compose } = useAgentUi()
+    return (
+      <>
+        <button type="button" onClick={() => compose("/resumir ")}>
+          Generar
+        </button>
+        <ChatComposer {...baseProps({ onSend })} />
+      </>
+    )
+  }
+  renderApp(
+    <AgentSurface onOpenSettings={vi.fn()}>
+      <Harness />
+    </AgentSurface>,
+  )
+  fireEvent.click(screen.getByRole("button", { name: "Generar" }))
+  const input = screen.getByLabelText("Mensaje al Agente")
+  await waitFor(() => expect(input).toHaveValue("/resumir "))
+  expect(input).toHaveFocus()
+  expect(onSend).not.toHaveBeenCalled()
+})

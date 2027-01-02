@@ -250,7 +250,7 @@ Deno.test("mcp: initialize returns instructions requiring confirmation before wr
   assert.match(instructions, /import_operations[^.]*lote completo[^.]*confirmaci/i)
 })
 
-Deno.test("mcp: tools/list returns the 8 agentTools plus the investment tools, with annotations and write confirmation notices", async () => {
+Deno.test("mcp: tools/list returns the 9 agentTools plus the investment tools, with annotations and write confirmation notices", async () => {
   const handle = makeHandler()
   const body = await rpc(handle, "tools/list")
   const tools = body.result?.tools as Array<{
@@ -264,6 +264,7 @@ Deno.test("mcp: tools/list returns the 8 agentTools plus the investment tools, w
       "get_overview",
       "find_notes",
       "read_note",
+      "find_flashcards",
       "get_habits",
       "log_habit_day",
       "create",
@@ -280,6 +281,7 @@ Deno.test("mcp: tools/list returns the 8 agentTools plus the investment tools, w
     "get_overview",
     "find_notes",
     "read_note",
+    "find_flashcards",
     "get_habits",
     "get_portfolio",
     "get_company",
@@ -348,6 +350,9 @@ Deno.test("mcp: tools/call rejects invalid arguments before touching view or app
     { name: "create", arguments: { entity: "notebook", name: "N", status: "invalid" } },
     { name: "create", arguments: { entity: "habit", name: "H", period: "decade" } },
     { name: "find_notes", arguments: { query: 42 } },
+    { name: "create", arguments: { entity: "flashcard", question: "¿Q?" } },
+    { name: "create", arguments: { entity: "flashcard", question: " ", answer: "R" } },
+    { name: "create", arguments: { entity: "flashcard", question: "¿Q?", answer: "R", notebook_id: "nb1" } },
     { name: "delete", arguments: { entity: "note" } },
     { name: "delete", arguments: { entity: "note", id: " " } },
     { name: "delete", arguments: { entity: "skill", id: "s1" } },
@@ -496,7 +501,18 @@ Deno.test("mcp: tools/call executes find_notes, create, log_habit_day and delete
   assert.equal(missingRes.result?.isError, true)
   assert.equal(applied.length, 5)
 
-  assert.deepEqual(seenTokens, Array(7).fill("valid-jwt"))
+  const cardRes = await rpc(handle, "tools/call", {
+    name: "create",
+    arguments: { entity: "flashcard", question: "¿Qué hace useEffect?", answer: "Sincroniza." },
+  })
+  assert.equal(cardRes.result?.isError, false)
+  const card = applied.at(-1)!
+  assert.equal(card.entity, "notes")
+  assert.equal(card.before, null)
+  const { kind, title } = card.after as { kind?: string; title?: string }
+  assert.deepEqual([kind, title], ["flashcard", "¿Qué hace useEffect?"])
+
+  assert.deepEqual(seenTokens, Array(8).fill("valid-jwt"))
 
   const unknownRes = await rpc(handle, "tools/call", { name: "delete_note", arguments: {} })
   assert.equal(unknownRes.result?.isError, true)

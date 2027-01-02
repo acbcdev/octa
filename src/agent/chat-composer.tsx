@@ -321,13 +321,15 @@ export function ChatComposer({
   const taken = [...takenKeys(picked), ...(turnOpen ? [contextRefKey(turnOpen)] : [])]
 
   // "Preguntar a la IA" desde el editor: el adjunto pendiente se consume una vez y enfoca el input.
-  const { pending, clearPending } = useAgentUi()
+  // Lo mismo con un texto a medio escribir (`compose`).
+  const { pending, pendingText, clearPending } = useAgentUi()
   useEffect(() => {
-    if (!pending.length) return
-    dispatch({ type: "pick", items: pending.map(identify) })
+    if (!pending.length && !pendingText) return
+    if (pending.length) dispatch({ type: "pick", items: pending.map(identify) })
+    if (pendingText) dispatch({ type: "fill", text: pendingText })
     clearPending()
     input.current?.focus()
-  }, [pending, clearPending])
+  }, [pending, pendingText, clearPending])
 
   // Flujo único de adjuntos y referencias compartidos entre `@` y `+`.
   const pick = (p: Picked) => dispatch({ type: "pick", items: [identify(p)] })

@@ -1,17 +1,18 @@
 import type { AgentTool, WriteTool } from "@/core/agent/tool"
 import type { NoteInput } from "@/core/store/types"
+import { flashcardsTools } from "@/flashcards/flashcards.tools"
 import { habitsTools } from "@/habits/habits.tools"
 import { notebooksTools } from "@/notebooks/notebooks.tools"
 import { notesTools } from "@/notes/notes.tools"
 
 // Único lugar que conoce a los módulos de dominio: imports estáticos, sin registry global ni
 // side-effects de import. Un módulo nuevo = una línea acá.
-const domain: AgentTool[] = [...notebooksTools, ...notesTools, ...habitsTools]
+const domain: AgentTool[] = [...notebooksTools, ...notesTools, ...flashcardsTools, ...habitsTools]
 
-const ENTITIES = ["notebook", "note", "habit"] as const
+const ENTITIES = ["notebook", "note", "flashcard", "habit"] as const
 type Schema = { properties: Record<string, unknown>; required?: string[] }
 
-// Al modelo le exponemos `create` / `update` + `entity` en vez de 6 tools casi idénticas. Las tools
+// Al modelo le exponemos `create` / `update` + `entity` en vez de 8 tools casi idénticas. Las tools
 // de dominio `<acción>_<entity>` siguen siendo la fuente de verdad: de sus schemas salen los campos
 // válidos y los requeridos, y la fachada solo despacha. `risk` es fijo por acción (create = safe,
 // update = unsafe), así que el nivel de aprobación no necesita saber de args.
@@ -54,7 +55,8 @@ function facade(action: "create" | "update", risk: "safe" | "unsafe", intro: str
 
 const DELETABLE = {
   notebook: { table: "notebooks", noun: "notebook" },
-  note: { table: "notes", noun: "nota" },
+  note: { table: "notes", noun: "nota", kind: "note" },
+  flashcard: { table: "notes", noun: "flashcard", kind: "flashcard" },
   habit: { table: "habits", noun: "hábito" },
 } as const
 
@@ -64,7 +66,7 @@ const DELETABLE = {
 const deleteTool: WriteTool = {
   name: "delete",
   description:
-    "Propone borrar un notebook, una nota o un hábito según `entity`, por id. Solo si el usuario lo pidió. Borrar un notebook no borra sus notas.",
+    "Propone borrar un notebook, una nota, una flashcard o un hábito según `entity`, por id. Solo si el usuario lo pidió. Borrar un notebook no borra sus notas.",
   risk: "unsafe",
   schema: {
     type: "object",
@@ -75,9 +77,11 @@ const deleteTool: WriteTool = {
   async plan({ entity, id }, { view, now }) {
     if (!Object.hasOwn(DELETABLE, entity as string))
       throw new Error(`entity inválida «${entity}». Válidas: ${ENTITIES.join(", ")}`)
-    const { table, noun } = DELETABLE[entity as keyof typeof DELETABLE]
-    const rows: { id: string; name?: string; title?: string }[] = (await view.snapshot())[table]
-    const row = rows.find((r) => r.id === id)
+    const { table, noun, ...only } = DELETABLE[entity as keyof typeof DELETABLE]
+    const rows: { id: string; name?: string; title?: string; kind?: string }[] = (
+      await view.snapshot()
+    )[table]
+    const row = rows.find((r) => r.id === id && (!("kind" in only) || r.kind === only.kind))
     if (!row) throw new Error(`No existe ${noun} con id ${id}`)
     return {
       entity: table,
@@ -93,12 +97,12 @@ export const agentTools: AgentTool[] = [
   facade(
     "create",
     "safe",
-    "Propone crear un notebook, una nota o un hábito según `entity`. Devuelve su id: usalo para crear notas adentro.",
+    "Propone crear un notebook, una nota, una flashcard o un hábito según `entity`. Devuelve su id: el de un notebook sirve para crear notas adentro. Una flashcard por llamada; podés hacer varias en el mismo paso.",
   ),
   facade(
     "update",
     "unsafe",
-    "Propone editar un notebook, nota o hábito según `entity`; solo se tocan los campos que pasás. En note, `content` REEMPLAZA el cuerpo entero (Markdown): leé la nota con read_note y devolvé el texto completo con tu cambio. El formato que Markdown no conserva se pierde.",
+    "Propone editar un notebook, nota, flashcard o hábito según `entity`; solo se tocan los campos que pasás. En note, `content` REEMPLAZA el cuerpo entero (Markdown): leé la nota con read_note y devolvé el texto completo con tu cambio. El formato que Markdown no conserva se pierde.",
   ),
   deleteTool,
 ]

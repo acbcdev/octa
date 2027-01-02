@@ -78,3 +78,22 @@ describe("mobile", () => {
     expect(onApprove).not.toHaveBeenCalled()
   })
 })
+
+test("una flashcard se nombra como tal y no muestra su kind", () => {
+  render(
+    card({
+      entity: "notes",
+      label: "Crear flashcard «¿Qué es CAP?»",
+      before: null,
+      after: {
+        id: "f1",
+        kind: "flashcard",
+        title: "¿Qué es CAP?",
+        content: markdownToDoc("Un límite"),
+      },
+    }),
+  )
+  expect(screen.getByText("Flashcard nueva")).toBeInTheDocument()
+  expect(screen.getByText("Un límite")).toBeInTheDocument()
+  expect(screen.queryByText(/kind/)).toBeNull()
+})

@@ -26,7 +26,7 @@ const ref = (n: NoteRef, snap: Snapshot, pending: ReadonlySet<string>, fragmento
     fragmento,
   )
 
-const pagingProps = {
+export const pagingProps = {
   limit: {
     type: "number",
     description: `Máx. por página (default ${DEFAULT_LIMIT}, tope ${MAX_LIST})`,
@@ -35,13 +35,16 @@ const pagingProps = {
 }
 
 // Ventana [offset, offset+limit) + cabecera que dice cuánto hay y cómo pedir lo que falta.
-function page<T>(label: string, items: T[], args: Record<string, unknown>, fmt: (t: T) => string) {
+export function page<T>(label: string, items: T[], args: Record<string, unknown>) {
   const limit = Math.min(Math.max(Number(args.limit) || DEFAULT_LIMIT, 1), MAX_LIST)
   const offset = Math.max(Number(args.offset) || 0, 0)
   const slice = items.slice(offset, offset + limit)
   const next = offset + slice.length
   const more = next < items.length ? `\n(+${items.length - next} más: offset=${next})` : ""
-  return [`${label}: ${items.length}`, ...slice.map(fmt)].join("\n") + more
+  return {
+    shown: slice,
+    text: (rows: string[]) => [`${label}: ${items.length}`, ...rows].join("\n") + more,
+  }
 }
 
 // ~100 chars alrededor del primer match, en una línea.
@@ -80,7 +83,8 @@ export const notesTools: AgentTool[] = [
       const pool = id ? notebookNotes(snap, id) : noteRefs(snap)
       const raw = typeof args.query === "string" ? args.query.trim() : ""
       if (!raw) {
-        return page("Notas", pool, args, (n) => ref(n, snap, view.pending()))
+        const { shown, text } = page("Notas", pool, args)
+        return text(shown.map((n) => ref(n, snap, view.pending())))
       }
       const q = raw.toLowerCase()
       const byTitle = (n: NoteRef) => n.title.toLowerCase().includes(q)
@@ -101,9 +105,8 @@ export const notesTools: AgentTool[] = [
         rest.length > BODY_SCAN
           ? `\n(cuerpo escaneado en ${BODY_SCAN} de ${rest.length} notas: pasá notebook_id para acotar)`
           : ""
-      return (
-        page("Coincidencias", hits, args, (n) => ref(n, snap, view.pending(), frag.get(n.id))) + cut
-      )
+      const { shown, text } = page("Coincidencias", hits, args)
+      return text(shown.map((n) => ref(n, snap, view.pending(), frag.get(n.id)))) + cut
     },
   },
   {

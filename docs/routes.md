@@ -17,7 +17,7 @@ Fuente de verdad del routing. Si agregás o cambiás una ruta, actualizá acá y
 
 | Path | Component | Archivo | Notas |
 |---|---|---|---|
-| `/` | `<Review />` | `src/review/review.tsx` | **Hoy**: header (racha + cumplimiento diario), tira de hábitos, Flashcards (`src/flashcards/flashcards-section.tsx`, `?flashcard=new` abre el alta), Ver luego (`src/saved/saved.tsx`, `?save=1` enfoca su campo), Suscripciones y fechas (`src/due/due-section.tsx`, `?due=1` abre el alta), Metas (`src/goals/goals-today.tsx`, `?goal=new` abre el alta), sección de Inversiones (`src/investments/today.tsx`), card de Repaso one-by-one y lista de notebooks (`?new=1` abre creación, `?arrange=1` organiza las secciones como widgets) |
+| `/` | `<Review />` | `src/review/review.tsx` | **Hoy**: header (racha + cumplimiento diario), tira de hábitos, Ver luego (`src/saved/saved.tsx`, `?save=1` enfoca su campo), Suscripciones y fechas (`src/due/due-section.tsx`, `?due=1` abre el alta), Metas (`src/goals/goals-today.tsx`, `?goal=new` abre el alta), sección de Inversiones (`src/investments/today.tsx`), card de Repaso one-by-one con las Flashcards unidas (`src/flashcards/flashcards-section.tsx`, `?flashcard=new` abre el alta) y lista de notebooks (`?new=1` abre creación, `?arrange=1` organiza las secciones como widgets) |
 | `/notebook/:id` | `<Notebook />` | `src/notebooks/notebook.tsx` | Notebook + índice de notas + pestaña del Agente (lazy) |
 | `/notebook/:id/:noteId` | `<Notebook />` | `src/notebooks/notebook.tsx` | Misma pantalla con nota abierta (`?focus=1` entra en focus mode) |
 | `/note/:id` | `<Note />` | `src/notes/note.tsx` | Solo notas sin notebook (`notebook_id` null, lazy). Con notebook, usar `/notebook/:id/:noteId` |

@@ -1,4 +1,5 @@
 import type { AgentTool } from "@/core/agent/tool"
+import { flashcardsTools } from "@/flashcards/flashcards.tools"
 import { habitsTools } from "@/habits/habits.tools"
 import { notebooksTools } from "@/notebooks/notebooks.tools"
 import { notesTools } from "@/notes/notes.tools"
@@ -10,8 +11,8 @@ type JsonObjectSchema = {
   required?: readonly string[]
 }
 
-const DOMAIN_TOOLS: AgentTool[] = [...notebooksTools, ...notesTools, ...habitsTools]
-const ENTITIES = ["notebook", "note", "habit"] as const
+const DOMAIN_TOOLS: AgentTool[] = [...notebooksTools, ...notesTools, ...flashcardsTools, ...habitsTools]
+const ENTITIES = ["notebook", "note", "flashcard", "habit"] as const
 
 type FieldValidator = (key: string, value: unknown) => void
 
@@ -61,6 +62,8 @@ const FIELD_VALIDATORS: Record<string, FieldValidator> = {
     }
   },
   title: assertNonEmptyString,
+  question: assertNonEmptyString,
+  answer: assertNonEmptyString,
   name: assertNonEmptyString,
   id: assertNonEmptyString,
   notebook_id: assertNonEmptyString,

@@ -64,7 +64,8 @@ test("la única que queda, si no se supo, vuelve tapada", async () => {
 
 test("crear deja el formulario listo para otra; si falla, lo escrito sigue", async () => {
   const { store } = renderApp(<Flashcards />)
-  fireEvent.click(await button("Nueva flashcard"))
+  fireEvent.click(await button("Todas las flashcards"))
+  fireEvent.click(await button("Nueva"))
   const question = await screen.findByRole("textbox", { name: "Pregunta" })
   const answer = screen.getByRole("textbox", { name: "Respuesta" })
   const create = screen.getByRole("button", { name: "Crear" })
@@ -88,7 +89,7 @@ test("crear deja el formulario listo para otra; si falla, lo escrito sigue", asy
 
 test("desde Todas se edita y se borra", async () => {
   const { store } = renderApp(<Flashcards />, TWO)
-  fireEvent.click(await button("Todas"))
+  fireEvent.click(await button("Todas las flashcards"))
   const list = await screen.findByRole("dialog")
   fireEvent.click(within(list).getByRole("button", { name: "¿Capital de Perú?" }))
   const answer = await screen.findByRole("textbox", { name: "Respuesta" })

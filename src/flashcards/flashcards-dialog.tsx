@@ -39,6 +39,9 @@ export function FlashcardsDialog({
                 Nueva
               </Button>
             </div>
+            {cards.length === 0 && (
+              <p className="p-6 text-center text-sm text-muted-foreground">Sin flashcards.</p>
+            )}
             <ul className="min-h-0 overflow-y-auto p-2">
               {cards.map((card) => (
                 <li key={card.id}>

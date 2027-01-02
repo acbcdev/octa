@@ -11,7 +11,6 @@ import { DailyBars } from "@/review/review-stats"
 // Chrome de mobile (md:hidden): barra pegada arriba + tab bar pegada abajo, en la zona del pulgar. En desktop no existe.
 const TITLE: Record<Section, string> = {
   repaso: "Repaso",
-  flashcards: "Flashcards",
   habitos: "Hábitos",
   "ver-luego": "Ver luego",
   fechas: "Suscripciones y fechas",

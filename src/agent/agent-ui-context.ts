@@ -32,6 +32,9 @@ export type AgentUi = {
   openSettings: () => void
   // "Preguntar a la IA": adjunto pendiente para el composer del chat activo (AgentPanel lo consume).
   ask: (p: Picked) => void
+  // Abre el Agente con esto ya escrito en el composer, sin enviarlo.
+  compose: (text: string) => void
+  pendingText: string
   pending: Picked[]
   clearPending: () => void
 }
@@ -58,6 +61,8 @@ export const noopAgentUi: AgentUi = {
   syncChatRoute: noop,
   openSettings: noop,
   ask: noop,
+  compose: noop,
+  pendingText: "",
   pending: [],
   clearPending: noop,
 }

@@ -2,7 +2,7 @@
 
 **Status:** Accepted (implementado 2026-07-30, commit `bcb4267`). §3 y "Por qué la key va en una Edge Function" reemplazados por ADR 0027 (BYOK en el cliente).
 
-**Enmienda (2027-01-02):** las flashcards se habían borrado (2026-11-17) y vuelven como una sección de Hoy, escritas a mano. §1-2 siguen igual, sin migración. Cambian: no se intercalan en la Cola de repaso, no suman a la Meta de lectura, y se agregó el intervalo que acá quedaba para después, derivado de `grade`.
+**Enmienda (2027-01-02):** las flashcards se habían borrado (2026-11-17) y vuelven dentro de la card de Repaso. Las genera el Agente con sus tools (`create`, entity `flashcard`), en la app o por MCP; no hay una Edge Function propia. §1-2 siguen igual, sin migración. Cambian: no se intercalan en la Cola de repaso, no suman a la Meta de lectura, y se agregó el intervalo que acá quedaba para después, derivado de `grade`.
 
 ## Contexto
 
