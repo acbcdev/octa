@@ -170,19 +170,23 @@ export function SidebarGroupSkeleton({
   )
 }
 
-// Ver luego: cabecera, el campo para guardar y una tarjeta por pendiente, plegado como la sección.
+// Ver luego: cabecera con el campo integrado y filas planas en dos columnas.
 export function SavedSkeleton() {
   const count = Math.min(readSample().saved, SAVED_SHOWN)
   if (count === 0) return null
   return (
     <div className="mb-8">
-      <div className="mb-4 flex h-8 items-center gap-3">
+      <div className="mb-3 flex h-8 items-center gap-3">
         <Skeleton className="h-5 w-[92px]" />
+        <Skeleton className="h-8 w-56 rounded-pill" />
       </div>
-      <Skeleton className="h-12 w-full rounded-xl" />
-      <div className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
+      <div className={`grid grid-cols-1 gap-x-8 ${count > 1 ? "@min-[640px]:grid-cols-2" : ""}`}>
         {Array.from({ length: count }, (_, i) => (
-          <Skeleton key={i} className="h-32 rounded-xl" />
+          <div key={i} className="flex h-10 items-center gap-2.5 border-b border-border/35">
+            <Skeleton className="size-4 shrink-0 rounded-xs" />
+            <Skeleton className="h-3.5 flex-1" />
+            <Skeleton className="h-3 w-10 shrink-0" />
+          </div>
         ))}
       </div>
     </div>

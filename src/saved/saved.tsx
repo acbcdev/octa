@@ -63,11 +63,16 @@ export function Saved({ hideEmpty, onCancel }: { hideEmpty?: boolean; onCancel?:
       }}
       className="mb-8"
     >
-      <div data-section="ver-luego" className="mb-4 flex min-h-8 items-center gap-3">
-        <h2 id={headingId} className="text-xl font-semibold tracking-tight">
-          Ver luego
-        </h2>
-        {data.pending.length > 0 && <span className="mono-dim">{data.pending.length}</span>}
+      <div data-section="ver-luego" className="mb-3 flex min-h-8 flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+            Ver luego
+          </h2>
+          {data.pending.length > 0 && (
+            <span className="mono-dim tabular-nums">{data.pending.length}</span>
+          )}
+        </div>
+        <SavedComposer onSaved={() => setTab("pending")} />
         {data.seen.length > 0 && (
           <ToggleGroup
             type="single"
@@ -90,12 +95,12 @@ export function Saved({ hideEmpty, onCancel }: { hideEmpty?: boolean; onCancel?:
         )}
       </div>
 
-      <SavedComposer onSaved={() => setTab("pending")} />
-
       {items.length === 0 ? (
-        !none && <p className="mt-3 text-sm text-muted-foreground">Todo visto.</p>
+        !none && <p className="py-2 text-sm text-muted-foreground">Todo visto.</p>
       ) : (
-        <ul className="mt-3 grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[920px]:grid-cols-3">
+        <ul
+          className={`grid grid-cols-1 gap-x-8 ${shown.length > 1 ? "@min-[640px]:grid-cols-2" : ""}`}
+        >
           {shown.map((item) => (
             <li key={item.id} className="min-w-0">
               <SavedCard
@@ -109,7 +114,7 @@ export function Saved({ hideEmpty, onCancel }: { hideEmpty?: boolean; onCancel?:
         </ul>
       )}
       {items.length > shown.length && (
-        <div className="mt-3 flex justify-center">
+        <div className="mt-2 flex justify-center">
           <Button variant="ghost" onClick={() => setAll(true)} className="max-md:h-10">
             Ver {items.length - shown.length} más
           </Button>

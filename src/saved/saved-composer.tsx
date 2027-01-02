@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { ImagePlus } from "lucide-react"
+import { ImagePlus, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { store } from "@/core/store"
+import { cn } from "@/core/lib/utils"
 import { Button } from "@/core/ui/button"
 import { useAddSaved } from "@/saved/saved.api"
 
 // Los tipos que acepta el bucket. Con esta lista el iPhone convierte sus HEIC a JPEG.
 const IMAGES = ["image/png", "image/jpeg", "image/webp", "image/gif"]
 
-// Un solo campo para todo: se escribe, se pega un link o se pega una imagen.
+// Campo compacto integrado en la cabecera de Ver luego: texto, link o imagen pegada.
 export function SavedComposer({ onSaved }: { onSaved: () => void }) {
   const add = useAddSaved()
   const [text, setText] = useState("")
@@ -19,6 +20,7 @@ export function SavedComposer({ onSaved }: { onSaved: () => void }) {
   const file = useRef<HTMLInputElement>(null)
   const [params, setParams] = useSearchParams()
   const asked = params.has("save")
+  const hasText = text.trim().length > 0
 
   // `?save=1` llega desde ⌘K, también con Hoy ya abierto.
   useEffect(() => {
@@ -58,10 +60,14 @@ export function SavedComposer({ onSaved }: { onSaved: () => void }) {
       aria-busy={uploading}
       onSubmit={(e) => {
         e.preventDefault()
-        if (text.trim() && !uploading) save(null)
+        if (hasText && !uploading) save(null)
       }}
-      className="flex items-end gap-1 rounded-xl bg-card p-2 shadow-card transition-shadow focus-within:ring-3 focus-within:ring-ring/50"
+      className={cn(
+        "flex items-center gap-1 rounded-pill bg-sunken/70 py-1 pr-1.5 pl-3 transition-[width,background-color,box-shadow] duration-150 ease-out hover:bg-sunken focus-within:bg-card focus-within:shadow-card focus-within:ring-3 focus-within:ring-ring/50 max-md:order-last max-md:w-full dark:bg-card/70 dark:hover:bg-card",
+        hasText ? "w-80" : "w-56 focus-within:w-80",
+      )}
     >
+      <Plus className="size-3.5 shrink-0 text-muted-foreground" />
       <textarea
         ref={field}
         rows={1}
@@ -84,7 +90,7 @@ export function SavedComposer({ onSaved }: { onSaved: () => void }) {
           e.preventDefault()
           void saveImage(image)
         }}
-        className="field-sizing-content max-h-48 min-h-8 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground max-md:min-h-10 max-md:py-2 max-md:text-md"
+        className="field-sizing-content max-h-24 min-h-6 min-w-0 flex-1 resize-none bg-transparent py-0.5 text-sm leading-snug outline-none placeholder:text-muted-foreground max-md:min-h-8 max-md:py-1.5 max-md:text-md"
       />
       <input
         ref={file}
@@ -102,23 +108,28 @@ export function SavedComposer({ onSaved }: { onSaved: () => void }) {
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         aria-label="Guardar una imagen"
         title="Guardar una imagen"
         disabled={uploading}
         onClick={() => file.current!.click()}
-        className="max-md:size-10"
+        className="size-7 text-muted-foreground hover:text-foreground max-md:size-9"
       >
-        <ImagePlus className={uploading ? "animate-pulse motion-reduce:animate-none" : undefined} />
+        <ImagePlus
+          className={cn("size-3.5", uploading && "animate-pulse motion-reduce:animate-none")}
+        />
       </Button>
-      <Button
-        type="submit"
-        variant="secondary"
-        disabled={!text.trim() || uploading}
-        className="max-md:h-10 max-md:px-4"
-      >
-        Guardar
-      </Button>
+      {hasText && (
+        <Button
+          type="submit"
+          variant="secondary"
+          size="sm"
+          disabled={uploading}
+          className="h-7 px-2.5 text-xs max-md:h-9 max-md:px-3.5"
+        >
+          Guardar
+        </Button>
+      )}
     </form>
   )
 }
