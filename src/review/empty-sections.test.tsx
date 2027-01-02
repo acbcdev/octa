@@ -19,6 +19,7 @@ test("sin datos, cada sección de Hoy lo dice; al guardar algo, su vacío se va"
   renderApp(<Review />)
   for (const text of [
     "Sin notas todavía.",
+    "Sin flashcards.",
     "Sin hábitos.",
     "Nada por ver.",
     "Sin suscripciones ni fechas.",

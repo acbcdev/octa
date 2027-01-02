@@ -98,11 +98,11 @@ test("crear un notebook muestra su formulario aunque la lista esté quitada", as
 })
 
 test("lo pedido desde la paleta se atiende aunque su sección esté quitada", async () => {
-  const hidden = ["guardados", "fechas", "metas"].map((id) => ({ id, hidden: true }))
+  const hidden = ["repaso", "guardados", "fechas", "metas"].map((id) => ({ id, hidden: true }))
   setStored("octa:home-layout", JSON.stringify(hidden))
-  const asked = { save: "textbox", due: "dialog", goal: "dialog" } as const
+  const asked = { save: "textbox", due: "dialog", goal: "dialog", flashcard: "dialog" } as const
   for (const [param, role] of Object.entries(asked)) {
-    const value = param === "goal" ? "new" : "1"
+    const value = param === "goal" || param === "flashcard" ? "new" : "1"
     const { unmount } = renderApp(<Review />, seed, { route: `/?${param}=${value}` })
     const target = await screen.findByRole(role, param === "save" ? { name: /ver luego/i } : {})
     if (param === "save") await waitFor(() => expect(target).toHaveFocus())

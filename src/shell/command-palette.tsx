@@ -9,6 +9,7 @@ import {
   Command as CommandIcon,
   Flag,
   LogOut,
+  Layers,
   LayoutDashboard,
   Maximize2,
   Moon,
@@ -129,6 +130,12 @@ function usePaletteActions({
         hint: "gestionar",
         icon: <Target />,
         run: () => onOverlay("habits-list"),
+      },
+      {
+        group: "Acciones",
+        label: "Nueva flashcard",
+        icon: <Layers />,
+        run: () => navigate(route.home({ newFlashcard: true })),
       },
       {
         group: "Acciones",

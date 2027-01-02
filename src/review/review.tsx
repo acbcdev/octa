@@ -11,14 +11,15 @@ import { NoteCard } from "@/review/note-card"
 import { useSnapshot } from "@/core/lib/snapshot"
 import { LoadError } from "@/core/components/load-error"
 import { dailyCompliance, EMPTY_READ_STATS, readGoal, readStats } from "@/core/store/derive"
-import { cn } from "@/core/lib/utils"
 import { forceLoading } from "@/core/lib/sample"
 import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { Notebooks } from "@/notebooks/notebooks"
+import { ReviewCard } from "@/review/review-card"
 import { ReviewEmpty } from "@/review/review-empty"
 import { ReadChip, ReviewStats } from "@/review/review-stats"
 import { ReadGoalForm } from "@/review/read-goal-form"
 import { HabitTiles } from "@/habits/habit-tiles"
+import { Flashcards } from "@/flashcards/flashcards-section"
 import { Saved } from "@/saved/saved"
 import { DueSection } from "@/due/due-section"
 import { Goals } from "@/goals/goals-today"
@@ -31,7 +32,7 @@ import { WidgetGrid } from "@/review/widget-grid"
 // Desde la card de una nota NO se marca leído: ahí solo se ve el preview. Eso vive en el dialog,
 // gateado a haber llegado al final (CONTEXT.md), y desde ahí sí avanza. El footer de la card es
 // navegación y nada más — las mismas ←/→ como botones, que sin teclado son la única salida.
-// El repaso, la tira de hábitos, Ver luego, Suscripciones y fechas, Metas, Inversiones y la lista de
+// El repaso (con las Flashcards unidas a su card), la tira de hábitos, Ver luego, Suscripciones y fechas, Metas, Inversiones y la lista de
 // notebooks son widgets: su orden, ancho y visibilidad los elige el usuario con `?arrange=1` (home-layout.ts).
 // El diálogo arrastra el editor (tiptap): se baja recién al abrir una nota.
 const NoteDialog = lazy(() =>
@@ -66,6 +67,7 @@ function useReviewSectionFocus(loading: boolean, shown: string) {
 // El parámetro con el que se pide algo de una sección desde cualquier lado (⌘K, `N`).
 const ASKS: [param: string, WidgetId][] = [
   ["new", "notebooks"],
+  ["flashcard", "repaso"],
   ["save", "guardados"],
   ["due", "fechas"],
   ["goal", "metas"],
@@ -120,12 +122,8 @@ export function Review() {
   const { arranging, stopArranging, setParams, widgets, customized } = useArranging()
   const shown = widgets.filter((w) => !w.hidden).map((w) => w.id)
   const { cardRef, listRef, listFocused } = useReviewSectionFocus(loading, shown.join())
-  // Con Repaso arriba a todo el ancho, la esquina queda libre para el botón del Agente. En otro orden
-  // puede caer ahí un botón de la sección: baja la página para que no se tapen.
-  const page = cn(
-    "fade-in mx-auto max-w-shell px-4 pb-16 max-md:pt-3 sm:px-8",
-    arranging || customized ? "pt-14" : "pt-9",
-  )
+  // Arriba a la derecha puede caer un botón de la sección: la página baja para que no lo tape el del Agente.
+  const page = "fade-in mx-auto max-w-shell px-4 pt-14 pb-16 max-md:pt-3 sm:px-8"
   // Sin la card a la vista, Enter abriría una nota que nadie está viendo.
   const keysEnabled = !dialogOpen && !listFocused && !arranging && shown.includes("repaso")
 
@@ -228,16 +226,7 @@ export function Review() {
                 </Card>
               )}
 
-              {/* `relative`: el target de abrir es un overlay sobre la Card entera (abajo). */}
-              <Card
-                ref={cardRef}
-                className={cn(
-                  // La card que importa (ADR 0023): --hero sube por luminancia en dark y por sombra en light.
-                  "relative mb-8 rounded-2xl py-5",
-                  // Vacío no es "la card que importa": baja a hatch ("lo que falta"), igual que los tiles.
-                  done || !item ? "hatch bg-card shadow-card" : "bg-hero shadow-hero",
-                )}
-              >
+              <ReviewCard ref={cardRef} empty={done || !item} flashcards={<Flashcards />}>
                 {done || !item ? (
                   <ReviewEmpty count={session.length} readToday={readToday} />
                 ) : session.retry ? (
@@ -259,7 +248,7 @@ export function Review() {
                     />
                   </div>
                 )}
-              </Card>
+              </ReviewCard>
             </>
           ),
           habitos: <HabitTiles />,

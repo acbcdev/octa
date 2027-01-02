@@ -179,7 +179,9 @@ export function supabaseStore(): Store {
           .from("notes")
           .select("id, title, notebook_id, position, kind, created_at, updated_at")
           .is("deleted_at", null),
-        supabase.from("read_log").select("note_id, read_at, grade"),
+        allRows((from, to) =>
+          supabase.from("read_log").select("note_id, read_at, grade").order("id").range(from, to),
+        ),
         supabase.from("habits").select("*").is("deleted_at", null),
         supabase.from("habit_log").select("habit_id, day, amount, target"),
         supabase.from("assets").select("*").is("deleted_at", null),
@@ -249,12 +251,12 @@ export function supabaseStore(): Store {
           ),
         ),
       ])
-      const failed = [notebooks, notes, reads, habits, habitLog, assets].find((r) => r.error)
+      const failed = [notebooks, notes, habits, habitLog, assets].find((r) => r.error)
       if (failed?.error) throw failed.error
       return {
         notebooks: notebooks.data ?? [],
         notes: notes.data ?? [],
-        reads: reads.data ?? [],
+        reads,
         habits: habits.data ?? [],
         habitLog: habitLog.data ?? [],
         assets: assets.data ?? [],
