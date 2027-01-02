@@ -27,11 +27,11 @@ const targetLabel = (source: Source, habit: Habit | undefined, unit: string) =>
     ? "Horas"
     : source === "money"
       ? "Monto"
-      : habit?.tracks
-        ? "Notas"
-        : source === "habit"
-          ? "Veces"
-          : "Cantidad"
+      : source === "count"
+        ? "Cantidad"
+        : habit?.tracks
+          ? "Notas"
+          : "Veces"
 
 const sourceOf = (goal: Goal): Source =>
   goal.habit_id ? "habit" : isMoney(goal.unit) ? "money" : "count"

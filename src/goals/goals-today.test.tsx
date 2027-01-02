@@ -164,3 +164,11 @@ test("?goal=new abre el alta", async () => {
   fireEvent.click(await button("Cancelar"))
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
 })
+
+test("Número pide una cantidad aunque el primer hábito sea el de lectura", async () => {
+  const habits = [habit({ id: "h", name: "Leer notas", tracks: "reads" })]
+  renderApp(<Goals />, { habits }, { route: "/?goal=new" })
+  await screen.findByLabelText("Notas")
+  fireEvent.click(screen.getByRole("radio", { name: "Número" }))
+  expect(screen.getByLabelText("Cantidad")).toBeInTheDocument()
+})
