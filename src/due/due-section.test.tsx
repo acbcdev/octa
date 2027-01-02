@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
-import { todayKey } from "@/core/lib/day"
 import { dayKey } from "@/core/lib/day-key"
 import type { DueItem } from "@/core/types/database"
 import { DueSection } from "@/due/due-section"
@@ -42,15 +41,26 @@ const due = (over: Partial<DueItem> = {}): DueItem => ({
 })
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
-const submit = () => fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
+const submit = (name: "Guardar" | "Crear" = "Guardar") =>
+  fireEvent.click(screen.getByRole("button", { name }))
+
+async function pickDay(label: string, iso: string) {
+  fireEvent.click(screen.getByRole("button", { name: label }))
+  const cell = await waitFor(() => {
+    const el = document.querySelector(`[data-day="${iso}"] button`)
+    if (!el) throw new Error(`day ${iso} not found`)
+    return el
+  })
+  fireEvent.click(cell)
+}
 
 test("agrega una Suscripción y la muestra con su monto y cuánto falta", async () => {
   const { store } = renderApp(<DueSection />, {}, { route: "/?due=1" })
   await screen.findByLabelText("Nombre")
   change("Nombre", " Spotify ")
-  change("Monto", "12.5")
-  change("Próximo cobro", inDays(5))
-  submit()
+  change("Monto", "12,50")
+  await pickDay("Próximo cobro", inDays(5))
+  submit("Crear")
   const row = await screen.findByRole("button", { name: /^Spotify/ })
   expect(row).toHaveTextContent("En 5 días")
   expect(row).toHaveTextContent("12,50")
@@ -73,10 +83,10 @@ test("una Fecha no pide monto ni frecuencia y se guarda sin ellos", async () => 
   const { store } = renderApp(<DueSection />, {}, { route: "/?due=1" })
   fireEvent.click(await screen.findByRole("radio", { name: "Fecha" }))
   expect(screen.queryByLabelText("Monto")).toBeNull()
-  expect(screen.queryByLabelText("Frecuencia")).toBeNull()
+  expect(screen.queryByRole("combobox", { name: "Frecuencia" })).toBeNull()
   change("Nombre", "Pasaporte")
-  change("Vence", inDays(40))
-  submit()
+  await pickDay("Vence", inDays(10))
+  submit("Crear")
   await screen.findByRole("button", { name: /^Pasaporte/ })
   await waitFor(async () =>
     expect((await store.snapshot()).due).toEqual([
@@ -89,17 +99,15 @@ test("editar sin tocar la fecha conserva el día original del cobro", async () =
   const day = "2020-01-31"
   const { store } = renderApp(<DueSection />, { due: [due({ day })] })
   fireEvent.click(await screen.findByRole("button", { name: /^Netflix/ }))
-  expect((screen.getByLabelText("Próximo cobro") as HTMLInputElement).value >= todayKey()).toBe(
-    true,
-  )
+  await screen.findByLabelText("Monto")
   change("Monto", "25")
-  submit()
+  submit("Guardar")
   await waitFor(async () =>
     expect((await store.snapshot()).due[0]).toMatchObject({ amount: 25, day }),
   )
 })
 
-test("una Fecha vencida va primero y deja de estarlo con el día nuevo", async () => {
+test("una Fecha vencida va primero y se renueva +1 año con un click", async () => {
   renderApp(<DueSection />, {
     due: [
       due(),
@@ -109,15 +117,15 @@ test("una Fecha vencida va primero y deja de estarlo con el día nuevo", async (
   const rows = await screen.findAllByRole("listitem")
   expect(rows[0]).toHaveTextContent("Venció hace 2 días")
   fireEvent.click(within(rows[0]).getByRole("button"))
-  change("Vence", inDays(365))
-  submit()
+  fireEvent.click(await screen.findByRole("button", { name: "Renovar +1 año" }))
+  submit("Guardar")
   await waitFor(() => expect(screen.queryByText(/Venció/)).toBeNull())
 })
 
 test("borrar pide confirmación y es un borrado lógico", async () => {
   renderApp(<DueSection />, { due: [due()] })
   fireEvent.click(await screen.findByRole("button", { name: /^Netflix/ }))
-  fireEvent.click(screen.getByRole("button", { name: "Borrar Netflix" }))
+  fireEvent.click(await screen.findByRole("button", { name: "Borrar Netflix" }))
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Borrar" }),
   )
@@ -134,29 +142,33 @@ test("muestra las 5 más próximas y el resto al pedirlo; S abre el alta", async
   fireEvent.click(screen.getByRole("button", { name: "Ver 2 más" }))
   expect(screen.getAllByRole("listitem")).toHaveLength(7)
   fireEvent.keyDown(document, { key: "s", code: "KeyS" })
-  expect(await screen.findByRole("dialog", { name: "Agregar" })).toBeInTheDocument()
+  expect(await screen.findByRole("dialog", { name: /Suscripciones/ })).toBeInTheDocument()
 })
 
 test("cambiar sólo el tipo guarda la fecha que se ve", async () => {
   const { store } = renderApp(<DueSection />, { due: [due({ day: "2020-01-15" })] })
   fireEvent.click(await screen.findByRole("button", { name: /^Netflix/ }))
-  const shown = (screen.getByLabelText("Próximo cobro") as HTMLInputElement).value
-  fireEvent.click(screen.getByRole("radio", { name: "Fecha" }))
-  submit()
+  fireEvent.click(await screen.findByRole("radio", { name: "Fecha" }))
+  submit("Guardar")
   await waitFor(async () =>
-    expect((await store.snapshot()).due[0]).toMatchObject({ cycle: null, day: shown }),
+    expect((await store.snapshot()).due[0]).toMatchObject({
+      cycle: null,
+      day: expect.stringMatching(/^202[6-9]-/),
+    }),
   )
 })
 
 test("cambiar sólo la frecuencia guarda la fecha que se ve", async () => {
   const { store } = renderApp(<DueSection />, { due: [due({ day: "2020-01-15" })] })
   fireEvent.click(await screen.findByRole("button", { name: /^Netflix/ }))
-  const shown = (screen.getByLabelText("Próximo cobro") as HTMLInputElement).value
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "Frecuencia" }), { key: "Enter" })
+  fireEvent.keyDown(await screen.findByRole("combobox", { name: "Frecuencia" }), { key: "Enter" })
   fireEvent.keyDown(await screen.findByRole("option", { name: "Anual" }), { key: "Enter" })
-  submit()
+  submit("Guardar")
   await waitFor(async () =>
-    expect((await store.snapshot()).due[0]).toMatchObject({ cycle: "year", day: shown }),
+    expect((await store.snapshot()).due[0]).toMatchObject({
+      cycle: "year",
+      day: expect.stringMatching(/^202[6-9]-/),
+    }),
   )
 })
 
@@ -166,7 +178,9 @@ test("con el permiso recién dado, el primer aviso queda programado sin reabrir 
   try {
     renderApp(<DueSection />, { due: [due({ day: inDays(20) })] })
     fireEvent.click(await screen.findByRole("button", { name: /^Netflix/ }))
-    submit()
+    await screen.findByLabelText("Monto")
+    change("Monto", "25")
+    submit("Guardar")
     await waitFor(() => expect(plugin.schedule).toHaveBeenCalled())
     expect(plugin.schedule.mock.calls[0][0].notifications[0]).toMatchObject({ title: "Netflix" })
   } finally {

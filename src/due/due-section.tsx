@@ -5,7 +5,6 @@ import { useSafeHotkeys } from "@/core/hooks/use-safe-hotkeys"
 import { shortDay } from "@/core/lib/day"
 import { forceLoading, useSaveSample } from "@/core/lib/sample"
 import { cn } from "@/core/lib/utils"
-import type { DueItem } from "@/core/types/database"
 import { Button } from "@/core/ui/button"
 import { Card } from "@/core/ui/card"
 import { amountText, CYCLES, whenText, type Due } from "@/due/due"
@@ -13,8 +12,8 @@ import { DUE_SHOWN, useDue } from "@/due/due.api"
 import { keepKeys } from "@/investments/today-list"
 import { DueSkeleton } from "@/shell/skeletons"
 
-// El formulario se baja recién al abrirlo: Hoy es la carga inicial.
-const DueForm = lazy(() => import("@/due/due-form").then((m) => ({ default: m.DueForm })))
+// El dialog completo se baja recién al abrirlo: Hoy es la carga inicial.
+const DueDialog = lazy(() => import("@/due/due-dialog").then((m) => ({ default: m.DueDialog })))
 
 // A partir de acá ya se acerca: el texto deja de ser gris.
 const SOON = 7
@@ -25,16 +24,15 @@ export function DueSection() {
   const { data } = useDue()
   const [params, setParams] = useSearchParams()
   const [all, setAll] = useState(false)
-  // La fila abierta, "new" para el alta, null si ninguna.
-  const [editing, setEditing] = useState<DueItem | "new" | null>(null)
+  const [dialog, setDialog] = useState<{ id: string | null; startNew: boolean } | null>(null)
   useSaveSample(!!data, { due: data?.rows.length ?? 0 })
-  useSafeHotkeys("s", () => setEditing("new"), { preventDefault: true })
+  useSafeHotkeys("s", () => setDialog({ id: null, startNew: true }), { preventDefault: true })
 
   // `?due=1`: el alta pedida desde la paleta, en cualquier pantalla.
   const asked = params.has("due")
   useEffect(() => {
     if (!asked) return
-    setEditing("new")
+    setDialog({ id: null, startNew: true })
     setParams(
       (prev) => {
         prev.delete("due")
@@ -66,7 +64,7 @@ export function DueSection() {
             </div>
             <Button
               variant="secondary"
-              onClick={() => setEditing("new")}
+              onClick={() => setDialog({ id: null, startNew: true })}
               onKeyDown={keepKeys}
               className="ml-auto max-md:h-10"
             >
@@ -79,7 +77,10 @@ export function DueSection() {
             <ul>
               {shown.map((due) => (
                 <li key={due.item.id}>
-                  <DueRow due={due} onOpen={() => setEditing(due.item)} />
+                  <DueRow
+                    due={due}
+                    onOpen={() => setDialog({ id: due.item.id, startNew: false })}
+                  />
                 </li>
               ))}
             </ul>
@@ -95,12 +96,14 @@ export function DueSection() {
           </Card>
         </section>
       )}
-      {editing && (
+      {dialog && (
         <Suspense fallback={null}>
-          <DueForm
-            item={editing === "new" ? undefined : editing}
-            lastCurrency={monthly[0]?.currency}
-            onClose={() => setEditing(null)}
+          <DueDialog
+            rows={rows}
+            monthly={monthly}
+            initialId={dialog.id}
+            startNew={dialog.startNew}
+            onClose={() => setDialog(null)}
           />
         </Suspense>
       )}

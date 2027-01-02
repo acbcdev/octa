@@ -69,6 +69,23 @@ export function upcoming(items: DueItem[], today = dayKey(new Date())): Due[] {
     .toSorted((a, b) => a.day.localeCompare(b.day) || a.item.name.localeCompare(b.item.name))
 }
 
+// Lo que cuesta una Suscripción al mes (para derivar al mes / al año en la ficha).
+export function monthlyEquivalent(amount: number, cycle: DueCycle): number {
+  return cycle === "week" ? amount * (365 / 7 / 12) : amount / MONTHS[cycle]
+}
+
+// Meses del año (0..11) en los que cae al menos un cobro de la Suscripción.
+export function activeMonthsInYear(day: string, cycle: DueCycle, year: number): Set<number> {
+  const hit = new Set<number>()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return hit
+  const prefix = `${year}-`
+  const count = cycle === "week" ? 53 : 13
+  for (const d of nextDays({ day, cycle }, `${year}-01-01`, count)) {
+    if (d.startsWith(prefix)) hit.add(Number(d.slice(5, 7)) - 1)
+  }
+  return hit
+}
+
 // Lo que cuestan las Suscripciones por mes, una cifra por moneda: sin conversión no hay tasa que
 // explicar. La moneda con más Suscripciones va primero.
 export function monthlyCost(items: DueItem[]): { currency: string; amount: number }[] {
@@ -76,8 +93,10 @@ export function monthlyCost(items: DueItem[]): { currency: string; amount: numbe
   for (const { cycle, amount, currency } of items) {
     if (!cycle || amount === null || !currency) continue
     const total = totals.get(currency) ?? { amount: 0, count: 0 }
-    const perMonth = cycle === "week" ? 365 / 7 / 12 : 1 / MONTHS[cycle]
-    totals.set(currency, { amount: total.amount + amount * perMonth, count: total.count + 1 })
+    totals.set(currency, {
+      amount: total.amount + monthlyEquivalent(amount, cycle),
+      count: total.count + 1,
+    })
   }
   return [...totals]
     .toSorted(([a, x], [b, y]) => y.count - x.count || a.localeCompare(b))

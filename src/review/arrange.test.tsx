@@ -117,7 +117,7 @@ test("N, V y S funcionan aunque su sección esté quitada", async () => {
   const keys = [
     ["KeyN", "textbox", "Nombre"],
     ["KeyV", "textbox", "Guardar para ver luego"],
-    ["KeyS", "dialog", "Agregar"],
+    ["KeyS", "dialog", /Suscripciones/],
   ] as const
   for (const [code, role, name] of keys) {
     const { unmount } = renderApp(<Review />, seed)
