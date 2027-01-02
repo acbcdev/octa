@@ -1,5 +1,5 @@
 import type { Account, Movement } from "@/core/types/database"
-import { localCurrency } from "@/expenses/format"
+import { localCurrency, money } from "@/expenses/format"
 
 // Derivaciones de Gastos (ADR 0034). Cada moneda se suma aparte: octa no convierte.
 
@@ -134,3 +134,85 @@ export function usualCategory(description: string, movements: Movement[]): strin
 export const defaultCurrency = (accounts: Account[]) =>
   accounts.toSorted((a, b) => b.created_at.localeCompare(a.created_at))[0]?.currency ??
   localCurrency()
+
+// Activos líquidos consolidados por moneda a partir de las Cuentas.
+export function totalByCurrency(rows: Balance[]): Sums {
+  const totals = new Map<string, number>()
+  for (const { sums } of rows) {
+    for (const [currency, amount] of sums) add(totals, currency, amount)
+  }
+  return [...totals]
+}
+
+// Desglose de ingresos por categoría en la moneda elegida.
+export function incomeCategories(movements: Movement[], currency: string): CategorySpend[] {
+  const byCategory = new Map<string | null, number>()
+  for (const { type, currency: cur, amount, category } of movements) {
+    if (type !== "income" || cur !== currency) continue
+    byCategory.set(category, (byCategory.get(category) ?? 0) + amount)
+  }
+  return [...byCategory]
+    .map(([category, amount]) => ({ category, amount }))
+    .toSorted((a, b) => b.amount - a.amount)
+}
+
+export type MerchantTotal = {
+  name: string
+  amount: number
+  count: number
+  category: string | null
+}
+
+// Principales pagos del mes agrupados por comercio/descripción.
+export function topMerchants(movements: Movement[], currency: string): MerchantTotal[] {
+  const byKey = new Map<string, MerchantTotal>()
+  for (const m of movements) {
+    if (m.type !== "expense" || m.currency !== currency) continue
+    const name = m.description.trim() || m.category || "Sin descripción"
+    const key = name.toLowerCase()
+    const prev = byKey.get(key)
+    if (prev) {
+      prev.amount += m.amount
+      prev.count += 1
+    } else {
+      byKey.set(key, { name, amount: m.amount, count: 1, category: m.category })
+    }
+  }
+  return [...byKey.values()].toSorted((a, b) => b.amount - a.amount)
+}
+
+// Tasa implícita en una transferencia entre monedas distintas.
+export function impliedRate(
+  amount: number | null,
+  fromCurrency: string,
+  toAmount: number | null,
+  toCurrency: string,
+): string | null {
+  if (!amount || !toAmount || amount <= 0 || toAmount <= 0 || fromCurrency === toCurrency)
+    return null
+  if (amount >= toAmount) return `1 ${toCurrency} ≈ ${money(amount / toAmount, fromCurrency)}`
+  return `1 ${fromCurrency} ≈ ${money(toAmount / amount, toCurrency)}`
+}
+
+// Impacto proyectado sobre el saldo de la cuenta al crear o editar un movimiento.
+export function projectedBalance(
+  rows: Balance[],
+  accountId: string | null,
+  currency: string,
+  type: Movement["type"],
+  amount: number | null,
+  editing: Movement | null,
+): { current: number; next: number } | null {
+  if (!accountId || !amount || amount <= 0) return null
+  const row = rows.find((b) => b.account.id === accountId)
+  if (!row) return null
+  const current = row.sums.find(([c]) => c === currency)?.[1] ?? 0
+  const prevEffect =
+    editing && editing.account_id === accountId && editing.currency === currency
+      ? editing.type === "income"
+        ? editing.amount
+        : -editing.amount
+      : 0
+  const nextEffect = type === "income" ? amount : -amount
+  return { current, next: current - prevEffect + nextEffect }
+}

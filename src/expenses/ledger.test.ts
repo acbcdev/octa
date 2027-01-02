@@ -1,6 +1,17 @@
 import type { Account, Movement } from "@/core/types/database"
 import { amountText, localCurrency, money, parseAmount, shiftMonth } from "@/expenses/format"
-import { balances, categories, matching, summary, usualCategory } from "@/expenses/ledger"
+import {
+  balances,
+  categories,
+  impliedRate,
+  incomeCategories,
+  matching,
+  projectedBalance,
+  summary,
+  topMerchants,
+  totalByCurrency,
+  usualCategory,
+} from "@/expenses/ledger"
 import { account, movement } from "@/test/expenses"
 
 test.each([
@@ -116,4 +127,37 @@ test("la categoría de un comercio es la última que se le puso", () => {
   expect(usualCategory("ÉXITO", past)).toBe("Mercado")
   expect(usualCategory("Otro", past)).toBeNull()
   expect(categories([...past, movement({ category: "Casa" })])).toEqual(["Casa", "Mercado"])
+})
+
+test("totalByCurrency consolida por moneda, incomeCategories y topMerchants agrupan correctamente", () => {
+  const rows = balances(
+    [bank, savings, dollars],
+    [movement({ account_id: "savings", type: "income", amount: 50_000 })],
+  )
+  expect(totalByCurrency(rows)).toEqual([
+    ["COP", 150_000],
+    ["USD", 0],
+  ])
+
+  const list = [
+    movement({ type: "income", amount: 5_000_000, category: "Sueldo" }),
+    movement({ type: "income", amount: 500_000, category: "Freelance" }),
+    movement({ type: "expense", amount: 40_000, description: "Carulla", category: "Mercado" }),
+    movement({ type: "expense", amount: 60_000, description: "carulla ", category: "Mercado" }),
+    movement({ type: "expense", amount: 20_000, description: "Uber", category: "Transporte" }),
+  ]
+  expect(incomeCategories(list, "COP")).toEqual([
+    { category: "Sueldo", amount: 5_000_000 },
+    { category: "Freelance", amount: 500_000 },
+  ])
+  expect(topMerchants(list, "COP")).toEqual([
+    { name: "Carulla", amount: 100_000, count: 2, category: "Mercado" },
+    { name: "Uber", amount: 20_000, count: 1, category: "Transporte" },
+  ])
+  expect(impliedRate(800_000, "COP", 200, "USD")?.replace(/\s/gu, " ")).toBe("1 USD ≈ $4.000")
+  expect(impliedRate(100, "COP", 100, "COP")).toBeNull()
+  expect(projectedBalance(rows, "bank", "COP", "expense", 25_000, null)).toEqual({
+    current: 100_000,
+    next: 75_000,
+  })
 })
