@@ -41,8 +41,8 @@ export function liveNotebooks(snap: Snapshot): Notebook[] {
   )
 }
 
-// Las notas de un notebook, en orden de `position`. Las filas viejas `kind = 'flashcard'` (feature
-// borrada, quedan en la DB) no entran.
+// Las notas de un notebook, en orden de `position`. Las Flashcards (`kind =
+// 'flashcard'`) no entran.
 export function notebookNotes(snap: Snapshot, notebookId: string): NoteRef[] {
   return snap.notes
     .filter((n) => n.notebook_id === notebookId && n.kind === "note")
@@ -208,6 +208,8 @@ export const EMPTY_READ_STATS: ReadStats = {
 export function readStats(snap: Snapshot, now = new Date()): ReadStats {
   const byDay = new Map<string, number>()
   for (const r of snap.reads) {
+    // Sólo una Flashcard lleva `grade`: responderla no es leer una nota ni suma a la Meta de lectura.
+    if (r.grade) continue
     const day = dayKey(new Date(r.read_at))
     byDay.set(day, (byDay.get(day) ?? 0) + 1)
   }

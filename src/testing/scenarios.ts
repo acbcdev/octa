@@ -197,6 +197,50 @@ function library(seed: Seed) {
   history(seed, notes)
 }
 
+// Una por ver, una que se falló ayer, una que ya se sabe y no toca hoy. Van después de `library`.
+function flashcards({ now }: Seed) {
+  const rows = <T>(table: string): T[] =>
+    JSON.parse(localStorage.getItem(LOCAL_STORE_PREFIX + table) ?? "[]")
+  const card = (id: string, title: string, answer: string, ago: number): Note => ({
+    ...note(id, null, 0, title, answer, iso(now, ago)),
+    kind: "flashcard",
+  })
+  put("notes", [
+    ...rows<Note>("notes"),
+    card(
+      "f-cap",
+      "¿Qué dice el teorema CAP?",
+      "Con una partición de red hay que elegir: consistencia o disponibilidad.",
+      5,
+    ),
+    card(
+      "f-quorum",
+      "¿Cuándo se cruzan un quórum de lectura y uno de escritura?",
+      "Cuando R + W > N.",
+      9,
+    ),
+    card(
+      "f-idempotente",
+      "¿Qué es una operación idempotente?",
+      "La que da el mismo resultado si se repite.",
+      12,
+    ),
+  ])
+  const read = (note_id: string, ago: number, grade: ReadLog["grade"]): ReadLog => ({
+    id: `read-${note_id}-${ago}`,
+    user_id: USER_ID,
+    note_id,
+    read_at: iso(now, ago),
+    grade,
+  })
+  put("read_log", [
+    ...rows<ReadLog>("read_log"),
+    read("f-quorum", 1, "incorrecto"),
+    read("f-idempotente", 3, "correcto"),
+    read("f-idempotente", 1, "correcto"),
+  ])
+}
+
 function investments({ now }: Seed) {
   const at = iso(now, 400)
   const on = (ago: number, id: string) => ({ id, day: day(now, ago) })
@@ -348,10 +392,11 @@ export const SCENARIOS = {
   },
   demo: {
     description:
-      "Notebooks, notas, 60 días de hábitos y repasos, Ver luego, Inversiones, Gastos y un chat.",
+      "Notebooks, notas, 60 días de hábitos y repasos, Flashcards, Ver luego, Inversiones, Gastos y un chat.",
     path: "/",
     build(seed) {
       library(seed)
+      flashcards(seed)
       savedItems(seed)
       investments(seed)
       expenses(seed)

@@ -171,6 +171,31 @@ export function SidebarGroupSkeleton({
   )
 }
 
+// Flashcards: cabecera y la tarjeta con la pregunta.
+export function FlashcardsSkeleton() {
+  const count = readSample().flashcards
+  return (
+    <div className="mb-8">
+      <div className="mb-4 flex min-h-8 items-center gap-3 max-md:min-h-10">
+        <Skeleton className="h-5 w-[104px]" />
+        <Skeleton className="ml-auto h-8 w-[85px] rounded-pill max-md:h-10 max-md:w-[91px]" />
+      </div>
+      {count === 0 ? (
+        <SectionEmptySkeleton />
+      ) : (
+        <Card className="gap-0 rounded-2xl bg-hero p-5 shadow-hero">
+          <div className="min-h-28 md:min-h-62.5">
+            <Skeleton className="h-6 w-3/4" />
+          </div>
+          <div className="mt-5 border-t pt-5">
+            <Skeleton className="h-13 w-full rounded-pill" />
+          </div>
+        </Card>
+      )}
+    </div>
+  )
+}
+
 // Ver luego: cabecera, el campo para guardar y una tarjeta por pendiente, plegado como la sección.
 export function SavedSkeleton() {
   const count = Math.min(readSample().saved, SAVED_SHOWN)
@@ -385,6 +410,7 @@ export function ReviewSkeleton() {
             </Card>
           </>
         ),
+        flashcards: <FlashcardsSkeleton />,
         habitos: <HabitsSkeleton />,
         guardados: <SavedSkeleton />,
         fechas: <DueSkeleton />,

@@ -6,6 +6,7 @@ import { store } from "@/core/store"
 // después su contenido en review.tsx y su esqueleto en skeletons.tsx.
 export const WIDGETS = {
   repaso: "Repaso",
+  flashcards: "Flashcards",
   habitos: "Hábitos",
   guardados: "Ver luego",
   fechas: "Suscripciones y fechas",
@@ -19,6 +20,8 @@ export type WidgetId = keyof typeof WIDGETS
 export type Widget = { id: WidgetId; half: boolean; hidden: boolean }
 
 const DEFAULT_ORDER = Object.keys(WIDGETS) as WidgetId[]
+// Sin nada organizado, Flashcards va al lado de Repaso.
+const SIDE_BY_SIDE = new Set<WidgetId>(["repaso", "flashcards"])
 // Preferencia de este dispositivo, como los notebooks fijados: el celular y el escritorio se ordenan aparte.
 const KEY = "octa:home-layout"
 
@@ -42,10 +45,15 @@ export function parseLayout(raw: string | null): Widget[] {
     if (isWidget(x) && !layout.some((w) => w.id === x.id))
       layout.push({ id: x.id, half: x.half === true, hidden: x.hidden === true })
   }
+  const untouched = layout.length === 0
   DEFAULT_ORDER.forEach((id, i) => {
     if (layout.some((w) => w.id === id)) return
     const before = layout.findIndex((w) => w.id === DEFAULT_ORDER[i - 1])
-    layout.splice(before + 1, 0, { id, half: false, hidden: false })
+    layout.splice(before + 1, 0, {
+      id,
+      half: untouched && SIDE_BY_SIDE.has(id),
+      hidden: false,
+    })
   })
   return layout
 }

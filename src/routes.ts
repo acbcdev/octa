@@ -22,12 +22,14 @@ export const route = {
     save?: boolean
     newDue?: boolean
     newGoal?: boolean
+    newFlashcard?: boolean
   }) => {
     if (options?.newNotebook) return "/?new=1"
     if (options?.arrange) return "/?arrange=1"
     if (options?.save) return "/?save=1"
     if (options?.newDue) return "/?due=1"
     if (options?.newGoal) return "/?goal=new"
+    if (options?.newFlashcard) return "/?flashcard=new"
     return "/"
   },
   login: (next?: string) => (next ? `/login?next=${encodeURIComponent(next)}` : "/login"),

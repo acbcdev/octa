@@ -29,14 +29,20 @@ export function createUserSession(supabaseUrl: string, anonKey: string, jwt: str
           .from("notes")
           .select("id, title, notebook_id, position, kind, created_at, updated_at")
           .is("deleted_at", null),
-        db.from("read_log").select("note_id, read_at, grade"),
+        allRows((from, to) =>
+          db
+            .from("read_log")
+            .select("note_id, read_at, grade")
+            .order("id")
+            .range(from, to),
+        ),
         db.from("habits").select("*").is("deleted_at", null),
         db.from("habit_log").select("habit_id, day, amount, target"),
       ])
       return {
         notebooks: must(notebooks),
         notes: must(notes),
-        reads: must(reads),
+        reads,
         habits: must(habits),
         habitLog: must(habitLog),
         // Inversiones se lee aparte (`investments`), sólo para sus tools.

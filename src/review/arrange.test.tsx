@@ -35,14 +35,15 @@ const open = async () => {
 
 test("las flechas mueven un widget, conservan el foco y el orden queda al salir", async () => {
   await open()
-  const grip = screen.getByRole("button", { name: "Mover Notebooks, 7 de 7" })
+  const grip = screen.getByRole("button", { name: "Mover Notebooks, 8 de 8" })
   grip.focus()
-  for (let i = 0; i < 5; i++) fireEvent.keyDown(grip, { key: "ArrowUp" })
-  expect(screen.getByRole("button", { name: "Mover Notebooks, 2 de 7" })).toHaveFocus()
+  for (let i = 0; i < 6; i++) fireEvent.keyDown(grip, { key: "ArrowUp" })
+  expect(screen.getByRole("button", { name: "Mover Notebooks, 2 de 8" })).toHaveFocus()
   fireEvent.click(screen.getByRole("button", { name: "Listo" }))
   expect(order()).toEqual([
     "repaso",
     "notebooks",
+    "flashcards",
     "habitos",
     "guardados",
     "fechas",
@@ -56,10 +57,19 @@ test("quitar, volver a mostrar y restablecer", async () => {
   await open()
   expect(screen.queryByRole("button", { name: "Restablecer" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "Quitar Hábitos" }))
-  expect(order()).toEqual(["repaso", "guardados", "fechas", "metas", "inversiones", "notebooks"])
+  expect(order()).toEqual([
+    "repaso",
+    "flashcards",
+    "guardados",
+    "fechas",
+    "metas",
+    "inversiones",
+    "notebooks",
+  ])
   fireEvent.click(screen.getByRole("button", { name: "Mostrar Hábitos" }))
   expect(order()).toEqual([
     "repaso",
+    "flashcards",
     "habitos",
     "guardados",
     "fechas",
@@ -98,11 +108,11 @@ test("crear un notebook muestra su formulario aunque la lista esté quitada", as
 })
 
 test("lo pedido desde la paleta se atiende aunque su sección esté quitada", async () => {
-  const hidden = ["guardados", "fechas", "metas"].map((id) => ({ id, hidden: true }))
+  const hidden = ["flashcards", "guardados", "fechas", "metas"].map((id) => ({ id, hidden: true }))
   setStored("octa:home-layout", JSON.stringify(hidden))
-  const asked = { save: "textbox", due: "dialog", goal: "dialog" } as const
+  const asked = { save: "textbox", due: "dialog", goal: "dialog", flashcard: "dialog" } as const
   for (const [param, role] of Object.entries(asked)) {
-    const value = param === "goal" ? "new" : "1"
+    const value = param === "goal" || param === "flashcard" ? "new" : "1"
     const { unmount } = renderApp(<Review />, seed, { route: `/?${param}=${value}` })
     const target = await screen.findByRole(role, param === "save" ? { name: /ver luego/i } : {})
     if (param === "save") await waitFor(() => expect(target).toHaveFocus())
