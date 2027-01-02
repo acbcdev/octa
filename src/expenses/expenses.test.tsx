@@ -162,3 +162,34 @@ test("el primer gasto sale de la primera cuenta", async () => {
     expect((await store.snapshot()).movements.map((m) => m.account_id)).toEqual(["a"]),
   )
 })
+
+test("buscar movimientos filtra por descripción y muestra el impacto de saldo en el formulario", async () => {
+  renderApp(<Expenses />, {
+    accounts: [account({ id: "a", name: "Banco", initial: 500_000 })],
+    movements: [
+      movement({
+        day: today,
+        description: "Carulla",
+        category: "Mercado",
+        account_id: "a",
+        amount: 50_000,
+      }),
+      movement({
+        day: today,
+        description: "Uber",
+        category: "Transporte",
+        account_id: "a",
+        amount: 20_000,
+      }),
+    ],
+  })
+  await screen.findByRole("button", { name: /^Carulla/ })
+  type("Buscar movimientos", "uber")
+  expect(screen.queryByRole("button", { name: /^Carulla/ })).toBeNull()
+  expect(screen.getByRole("button", { name: /^Uber/ })).toBeInTheDocument()
+
+  click(/^Movimiento/)
+  const dialog = await screen.findByRole("dialog")
+  type("Monto", "30.000")
+  expect(plain(dialog)).toContain("Banco: $430.000 → $400.000")
+})

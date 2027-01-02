@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Trash2 } from "lucide-react"
+import { Pencil, Plus, Trash2 } from "lucide-react"
 import { ConfirmDelete } from "@/core/components/confirm-delete"
 import { cn } from "@/core/lib/utils"
 import { Button } from "@/core/ui/button"
@@ -12,6 +12,7 @@ import { useDeleteAccount, useSaveAccount } from "@/expenses/expenses.api"
 import { amountText, parseAmount } from "@/expenses/format"
 import { defaultCurrency } from "@/expenses/ledger"
 import { CONTROL } from "@/expenses/movement-form"
+import { AccountCardPreview } from "@/expenses/visuals"
 
 // Una tarjeta de crédito arranca debiendo: el saldo inicial acepta un menos.
 function parseInitial(text: string) {
@@ -61,75 +62,94 @@ export function AccountForm({
 
   return (
     <Drialog open onOpenChange={(open) => !open && onClose()}>
-      <DrialogContent aria-describedby={undefined} className="md:max-w-md">
-        <DrialogHeader>
+      <DrialogContent aria-describedby={undefined} className="md:max-w-2xl md:p-6">
+        <DrialogHeader className="flex-row items-center gap-2.5 pr-8">
+          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+            {account ? <Pencil className="size-3.5" /> : <Plus className="size-3.5" />}
+          </span>
           <DrialogTitle>{account ? "Editar cuenta" : "Nueva cuenta"}</DrialogTitle>
         </DrialogHeader>
-        <form onSubmit={submit} className="flex flex-col gap-4 p-1 max-md:px-4 max-md:pb-safe-4">
-          <div className="flex items-center gap-2">
-            <Input
-              aria-label="Nombre"
-              placeholder="Banco, efectivo, tarjeta…"
-              required
-              autoFocus={!account}
-              value={form.name}
-              onChange={(e) => set({ name: e.target.value })}
-              className={cn(CONTROL, "flex-1")}
-            />
-            <CurrencySelect value={form.currency} onChange={(currency) => set({ currency })} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field className="gap-1">
-              <FieldLabel htmlFor="account-initial">Saldo inicial</FieldLabel>
+
+        <form
+          onSubmit={submit}
+          className="grid grid-cols-1 items-center gap-6 p-1 max-md:px-4 max-md:pb-safe-4 md:grid-cols-2"
+        >
+          <AccountCardPreview
+            name={form.name}
+            currency={form.currency}
+            initial={initial}
+            cards={cards}
+          />
+
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-2">
               <Input
-                id="account-initial"
-                // `text`: el teclado decimal de Android no tiene el menos de una deuda.
-                placeholder="0"
-                autoComplete="off"
-                aria-invalid={initial === null || undefined}
-                value={form.initial}
-                onChange={(e) => set({ initial: e.target.value })}
-                onBlur={() => initial !== null && set({ initial: initialText(initial) })}
-                className={cn(CONTROL, "font-mono text-sm")}
+                aria-label="Nombre"
+                placeholder="Banco, efectivo, tarjeta…"
+                required
+                autoFocus={!account}
+                value={form.name}
+                onChange={(e) => set({ name: e.target.value })}
+                className={cn(CONTROL, "flex-1")}
               />
-            </Field>
-            <Field className="gap-1">
-              <FieldLabel htmlFor="account-cards">Últimos 4 de la tarjeta</FieldLabel>
-              <Input
-                id="account-cards"
-                inputMode="numeric"
-                placeholder="1234"
-                autoComplete="off"
-                aria-invalid={!cardsOk || undefined}
-                value={form.cards}
-                onChange={(e) => set({ cards: e.target.value })}
-                className={cn(CONTROL, "font-mono text-sm")}
-              />
-            </Field>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="submit"
-              disabled={initial === null || !cardsOk || !form.name.trim()}
-              className="max-md:h-11 max-md:flex-1"
-            >
-              Guardar
-            </Button>
-            {account && (
+              <CurrencySelect value={form.currency} onChange={(currency) => set({ currency })} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <Field className="gap-1">
+                <FieldLabel htmlFor="account-initial">Saldo inicial</FieldLabel>
+                <Input
+                  id="account-initial"
+                  // `text`: el teclado decimal de Android no tiene el menos de una deuda.
+                  placeholder="0"
+                  autoComplete="off"
+                  aria-invalid={initial === null || undefined}
+                  value={form.initial}
+                  onChange={(e) => set({ initial: e.target.value })}
+                  onBlur={() => initial !== null && set({ initial: initialText(initial) })}
+                  className={cn(CONTROL, "font-mono text-sm tabular-nums")}
+                />
+              </Field>
+              <Field className="gap-1">
+                <FieldLabel htmlFor="account-cards">Últimos 4 de la tarjeta</FieldLabel>
+                <Input
+                  id="account-cards"
+                  inputMode="numeric"
+                  placeholder="1234"
+                  autoComplete="off"
+                  aria-invalid={!cardsOk || undefined}
+                  value={form.cards}
+                  onChange={(e) => set({ cards: e.target.value })}
+                  className={cn(CONTROL, "font-mono text-sm tabular-nums")}
+                />
+              </Field>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
               <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Borrar cuenta"
-                title="Borrar cuenta"
-                onClick={() => setConfirming(true)}
-                className="ml-auto hover:text-destructive max-md:size-11"
+                type="submit"
+                disabled={initial === null || !cardsOk || !form.name.trim()}
+                className="flex-1 max-md:h-11"
               >
-                <Trash2 />
+                Guardar
               </Button>
-            )}
+              {account && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Borrar cuenta"
+                  title="Borrar cuenta"
+                  onClick={() => setConfirming(true)}
+                  className="hover:text-destructive max-md:size-11"
+                >
+                  <Trash2 />
+                </Button>
+              )}
+            </div>
           </div>
         </form>
+
         {account && (
           <ConfirmDelete
             open={confirming}
