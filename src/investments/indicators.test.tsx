@@ -265,12 +265,36 @@ test("cambiar el rango cambia el gráfico, la tabla y la comparación, y sigue a
   expect(detail.getByRole("button", { name: /^S&P 500/ })).toHaveTextContent("1 mes +10%")
   expect(detail.getByRole("img", { name: /^S&P 500, 1 mes:/ })).toBeInTheDocument()
   expect(detail.getByRole("img", { name: /^Comparación/ })).toHaveAccessibleName(
-    "Comparación en 1 mes: Nasdaq +20%, S&P 500 +10%",
+    "Comparación en 1 mes: Nasdaq +20%, S&P 500 +10%, Promedio +15%",
   )
   await choose("Cripto")
   expect(
     (await detail.findByText("Codicia extrema", { selector: "dt" })).parentElement,
   ).toHaveTextContent("Codicia extrema9")
+})
+
+test("el promedio de la comparación arrastra el último cierre si una serie no operó ese día", async () => {
+  market.series = async () => [
+    {
+      id: "sp500",
+      points: [
+        ["2026-03-09", 100],
+        ["2026-03-10", 110],
+      ],
+    },
+    {
+      id: "nasdaq",
+      points: [
+        ["2026-03-09", 100],
+        ["2026-03-11", 130],
+      ],
+    },
+  ]
+  open("/investments/mercado")
+  const detail = await panel()
+  expect(await detail.findByRole("img", { name: /^Comparación/ })).toHaveAccessibleName(
+    "Comparación en 1 año: Nasdaq +30%, S&P 500 +10%, Promedio +20%",
+  )
 })
 
 test("mientras carga, la forma de la vista ocupa su lugar y se va cuando llegan los datos", async () => {

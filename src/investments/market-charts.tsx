@@ -188,11 +188,39 @@ export function DropChart({ reading: { name, days, day } }: { reading: Reading }
   )
 }
 
+type CompareLine = {
+  id: string
+  name: string
+  points: { time: number; day: string; value: number }[]
+  now: number
+  average?: boolean
+}
+
+// Promedio equiponderado día a día; si una serie no operó ese día, mantiene su último cierre.
+function averageLine(lines: CompareLine[]): CompareLine {
+  const days = [...new Set(lines.flatMap((l) => l.points.map((p) => p.day)))].toSorted()
+  const cursor = lines.map(() => -1)
+  const points = days.map((day) => {
+    let sum = 0
+    let count = 0
+    for (let i = 0; i < lines.length; i++) {
+      const pts = lines[i].points
+      while (cursor[i] + 1 < pts.length && pts[cursor[i] + 1].day <= day) cursor[i]++
+      if (cursor[i] >= 0) {
+        sum += pts[cursor[i]].value
+        count++
+      }
+    }
+    return { time: at(day), day, value: sum / count }
+  })
+  return { id: "average", name: "Promedio", points, now: points.at(-1)!.value, average: true }
+}
+
 // Todos desde el mismo punto de partida, el comienzo del rango. El miedo y las tasas no entran: no son precios.
 export function CompareChart({ readings, picked }: { readings: Reading[]; picked: string }) {
   const [ref, size] = useSize<HTMLDivElement>()
   const [pointer, handlers] = usePointer()
-  const lines = readings
+  const series: CompareLine[] = readings
     .filter((r) => r.price)
     .map((r) => ({
       id: r.id,
@@ -205,18 +233,23 @@ export function CompareChart({ readings, picked }: { readings: Reading[]; picked
       now: (r.value / r.base - 1) * 100,
     }))
     .toSorted((a, b) => b.now - a.now)
-  if (lines.length < 2) return null
+  if (series.length < 2) return null
 
-  const values = lines.flatMap((l) => l.points.map((p) => p.value))
+  const average = averageLine(series)
+  const lines = [...series, average]
+  const values = series.flatMap((l) => l.points.map((p) => p.value))
   const lo = Math.min(0, ...values)
   const hi = Math.max(0, ...values)
-  const from = Math.min(...lines.map((l) => l.points[0].time))
-  const to = Math.max(...lines.map((l) => l.points.at(-1)!.time))
+  const from = Math.min(...series.map((l) => l.points[0].time))
+  const to = Math.max(...series.map((l) => l.points.at(-1)!.time))
   const ticks = ticksOf(lo, hi)
-  // Con muchas líneas se nombran la elegida y las dos puntas; las demás, al pasar por encima.
-  const named = lines.filter(
-    (l, i) => lines.length <= 6 || l.id === picked || i === 0 || i === lines.length - 1,
-  )
+  // Con muchas líneas se nombran la elegida, las dos puntas y el promedio; las demás, al pasar por encima.
+  const named = [
+    ...series.filter(
+      (l, i) => series.length <= 6 || l.id === picked || i === 0 || i === series.length - 1,
+    ),
+    average,
+  ]
   const gutter = Math.max(...named.map((l) => l.name.length)) * 5.6 + 12
   const start = axisWidth(ticks, wholePercent)
   const end = Math.max(start, (size?.w ?? 0) - gutter)
@@ -244,6 +277,7 @@ export function CompareChart({ readings, picked }: { readings: Reading[]; picked
   const rest = lines.some((l) => l.id === strong)
     ? "stroke-muted-foreground/40"
     : "stroke-muted-foreground"
+  const order = (l: CompareLine) => (l.id === strong ? 2 : l.average ? 1 : 0)
 
   return (
     <div
@@ -257,15 +291,23 @@ export function CompareChart({ readings, picked }: { readings: Reading[]; picked
         <svg width={size.w} height={height} className="absolute inset-0 overflow-visible">
           <GridY ticks={ticks} y={y} left={start} right={end} cur={wholePercent} />
           <line x1={start} x2={end} y1={y(0)} y2={y(0)} className="stroke-muted-foreground" />
-          {/* La destacada al final, para que quede encima. */}
+          {/* El promedio sobre el fondo, y la destacada al final para que quede encima. */}
           {lines
-            .toSorted((a, b) => Number(a.id === strong) - Number(b.id === strong))
+            .toSorted((a, b) => order(a) - order(b))
             .map((l) => (
               <path
                 key={l.id}
                 d={path(l.points.map((p) => [x(p.time), y(p.value)]))}
                 strokeLinejoin="round"
-                className={cn("fill-none", l.id === strong ? "stroke-foreground stroke-2" : rest)}
+                strokeDasharray={l.average ? "4 3" : undefined}
+                className={cn(
+                  "fill-none",
+                  l.id === strong
+                    ? "stroke-foreground stroke-2"
+                    : l.average
+                      ? "stroke-foreground/60 stroke-[1.5]"
+                      : rest,
+                )}
               />
             ))}
           <EndLabels
